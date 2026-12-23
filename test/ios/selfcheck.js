@@ -41,11 +41,19 @@
     location.hash = `#/${hash}`;
     await wait(500);
   };
+  /** Une feuille ne coupe son contenu que si elle occupe déjà toute la hauteur permise. */
+  const whole = () => {
+    const d = [...document.querySelectorAll('dialog[open]')].at(-1);
+    const c = d?.querySelector('.contenu');
+    const hidden = c ? c.scrollHeight - c.clientHeight : 0;
+    if (hidden > 1 && d.getBoundingClientRect().top > 100) throw new Error(`la feuille « ${d.getAttribute('aria-label')} » cache ${hidden} px de son contenu`);
+  };
   const shot = async (name) => {
     // Un simulateur sans carte graphique affiche avec retard : la photo attend deux images, puis une seconde et demie.
     await Promise.race([new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))), wait(5_000)]);
     await wait(1_500);
     await fetch(`${HOST}/capture?nom=${encodeURIComponent(name)}`, { method: 'POST' });
+    if (!name.startsWith('echec')) whole();
   };
   const tell = (result) => {
     count++;
@@ -72,14 +80,17 @@
   };
 
   /**
-   * Le trajet doit être dessiné, avec ou sans fond de carte. Les machines Apple de GitHub n'ont qu'une puce graphique virtuelle :
-   * WebKit y perd le dessin accéléré dès la première image. Le résultat dit donc ce qui était affiché, et le fond est contrôlé ailleurs.
+   * Les machines Apple de GitHub n'ont qu'une puce graphique virtuelle : le premier dessin accéléré y ferme la page. L'essai le coupe,
+   * comme sur un téléphone qui en serait privé, et le tracé de secours doit prendre la place de la carte. Le vrai fond de carte est
+   * contrôlé dans le Safari d'un Mac, par test/safari.
    */
-  const seeMap = async () => {
-    const drawn = await until('le tracé du trajet', () => document.querySelector('.fond-de-carte[data-pret=oui]') ?? document.querySelector('.schema path'), 20_000);
-    await wait(12_000);
-    const ready = document.querySelector('.fond-de-carte[data-pret=oui]');
-    return { trace: !!drawn, fond: ready ? 'OpenFreeMap' : 'absent, le schéma le remplace' };
+  const { getContext } = HTMLCanvasElement.prototype;
+  HTMLCanvasElement.prototype.getContext = function (kind, ...rest) {
+    return kind.startsWith('webgl') ? null : getContext.call(this, kind, ...rest);
+  };
+  const seeRoute = async () => {
+    await until('le tracé du trajet', () => document.querySelector('.fond-de-carte')?.hidden && document.querySelector('.schema path'), 20_000);
+    return 'tracé de secours, dessin accéléré coupé pour l’essai';
   };
 
   async function first() {
@@ -109,7 +120,13 @@
       await see('Prix ferme', 25_000);
       const estimated = document.body.innerText.includes('distance estimée');
       await shot('03-reserver');
-      return { prix: document.querySelector('.prix').innerText, source: estimated ? 'distance estimée, le service n’a pas répondu' : 'Géoplateforme de l’IGN' };
+      const price = document.querySelector('.prix').innerText;
+      for (const [button, name] of [['Voir le calcul', '03b-calcul'], ['1 passager', '03c-options'], ['Votre chauffeur attitré', '03d-avec-qui'], ['Demain', '03e-heure']]) {
+        await tap(button);
+        await shot(name);
+        await tap('Fermer');
+      }
+      return { prix: price, source: estimated ? 'distance estimée, le service n’a pas répondu' : 'Géoplateforme de l’IGN' };
     });
     await step('la recherche d’adresse interroge le vrai service', async () => {
       await tap('Départ');
@@ -150,7 +167,7 @@
       await wait(1_200);
       await role('Claire');
       await go(`trajet/${window.__course}`);
-      const value = await seeMap();
+      const value = await seeRoute();
       await shot('08-approche');
       return value;
     });
@@ -231,9 +248,17 @@
     await step('un trajet s’ouvre avec son tracé', async () => {
       await tap('Essai avec données fictives');
       await until('les trajets', () => location.hash === '#/trajets', 90_000);
+      await wait(5_500);
+      await shot('32-safari-trajets');
+      await go('reserver');
+      (await until('un trajet habituel', () => document.querySelector('.habitude'))).click();
+      await see('Prix ferme', 25_000);
+      await wait(900);
+      await shot('33-safari-reserver');
+      await go('trajets');
       (await until('un trajet à venir', () => document.querySelector('a.course'))).click();
-      const value = await seeMap();
-      await shot('32-safari-carte');
+      const value = await seeRoute();
+      await shot('34-safari-trajet');
       return value;
     });
     await step('l’application est gardée pour un usage sans réseau', async () => {

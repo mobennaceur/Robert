@@ -8,7 +8,7 @@
 | Parcours complets | Les mêmes scénarios sur le magasin en mémoire et sur PostgreSQL | `test/core/scenarios.ts` |
 | Serveur | API, droits, limites, transactions simultanées, migrations, commandes, exemple de la documentation, 1 800 requêtes tordues | `test/server/` |
 | Navigateurs | Deux téléphones qui échangent, mode connecté, coupures de réseau, tous les écrans | `test/e2e/` avec Chromium et WebKit, le moteur de Safari |
-| iPhone simulé | Application installée, services réels, une course de la demande à la facture, réouverture | `test/ios/`, sur une machine Apple de GitHub |
+| iPhone simulé | Application installée, services réels, une course de la demande à la facture, réouverture, puis le site dans Safari | `test/ios/`, sur une machine Apple de GitHub |
 | Déploiement | Image construite, HTTPS, sauvegarde puis restauration | `.github/workflows/controles.yml` |
 | Sécurité | CodeQL, qui échoue à la première alerte, et bibliothèques vulnérables | `.github/workflows/securite.yml` et `controles.yml` |
 | Services publics | IGN, OpenFreeMap et Wikipédia répondent sous la forme attendue | `test/live/`, chaque semaine |
@@ -48,6 +48,7 @@ Ces défauts existaient dans le code et ne se voyaient pas à la lecture. Chacun
 | Un emoji coupé en deux par une limite de longueur provoquait une erreur interne | Requêtes tordues |
 | Les codes présentés aux commerces favorisaient très légèrement certains chiffres | CodeQL |
 | Une recherche d'adresse en échec ne laissait aucune explication à l'écran | iPhone simulé |
+| Dans Safari 26, les feuilles qui s'ouvrent en bas de l'écran ne montraient que leur titre | iPhone simulé, dans Safari |
 | Au retour d'un guidage, la carte pouvait rester vide : le téléphone avait repris sa mémoire graphique | iPhone simulé |
 | Un signal perdu pendant une veille n'était jamais rattrapé | Relecture, puis essai de coupure du serveur |
 

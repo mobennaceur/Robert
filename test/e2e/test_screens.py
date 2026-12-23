@@ -1,7 +1,7 @@
 """Tous les écrans, dans les deux thèmes : accessibilité (WCAG 2.2 A et AA), débordement, erreurs. Les captures servent à la revue visuelle."""
 import re
 
-from harness import ROOT, Case
+from harness import CUT, ROOT, Case
 
 AXE = (ROOT / 'node_modules' / 'axe-core' / 'axe.min.js').read_text()
 WIDE = 'document.documentElement.scrollWidth - document.documentElement.clientWidth'
@@ -22,6 +22,9 @@ class Screens(Case):
           .violations.flatMap((v) => v.nodes.map((n) => `${v.id} : ${n.target.join(' ')} ${n.any[0]?.message ?? ''}`))""")
         for f in found:
             self.problems.append(f'{name}, {f}')
+        cut = p.page.evaluate(CUT)
+        if cut:
+            self.problems.append(f'{name}, {cut}')
         extra = p.page.evaluate(WIDE)
         if extra > 0:
             self.problems.append(f'{name}, déborde de {extra} px en largeur')

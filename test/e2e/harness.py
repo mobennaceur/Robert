@@ -310,6 +310,15 @@ class Phone:
         return self
 
 
+# Une feuille ne coupe son contenu que si elle occupe déjà toute la hauteur permise.
+CUT = """() => {
+  const d = [...document.querySelectorAll('dialog[open]')].at(-1), c = d?.querySelector('.contenu');
+  if (!c) return '';
+  const hidden = c.scrollHeight - c.clientHeight, above = d.getBoundingClientRect().top;
+  return hidden > 1 && above > 100 ? `la feuille cache ${hidden} px alors qu'il reste ${Math.round(above)} px au-dessus d'elle` : '';
+}"""
+
+
 class Case(unittest.TestCase):
     """Base des essais : un navigateur partagé, et aucune erreur tolérée dans les pages."""
     @classmethod
