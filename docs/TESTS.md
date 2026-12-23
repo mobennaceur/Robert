@@ -26,7 +26,7 @@ Mesurés sur les machines de GitHub, sauf mention contraire.
 | WebKit | 16 parcours réussis, 1 ignoré : la coupure du réseau ne se simule qu'avec Chromium |
 | Accessibilité | 36 écrans dans les deux thèmes, aucune anomalie aux règles automatiques WCAG 2.2 niveau AA |
 | Texte agrandi deux fois, écran de 320 points | Aucun débordement |
-| iPhone simulé | <!-- iphone --> |
+| iPhone simulé | Résultats détaillés dans l'onglet Actions, « iPhone », et captures dans la branche `screens` |
 | Déploiement | Image construite, HTTPS, sauvegarde, puis restauration dans une base vide |
 | Services publics | IGN, OpenFreeMap et Wikipédia répondent sous la forme attendue |
 | Bibliothèques et analyse du code | Aucune vulnérabilité connue, aucune alerte CodeQL |
