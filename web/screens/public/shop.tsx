@@ -1,4 +1,5 @@
 import { useState } from 'preact/hooks';
+import { NAME } from '../../design/brand.tsx';
 import { Button, Field, Loading, Notice } from '../../design/ui.tsx';
 import { euros } from '../../format.ts';
 import { call, useData } from '../../platform/session.ts';
@@ -50,7 +51,7 @@ export function ShopPage({ id }: { id: string }) {
           onInput={setPin}
           inputMode="numeric"
           autoComplete="off"
-          hint="Remis par ROBERT, retenu sur cet appareil."
+          hint={`Remis par ${NAME}, retenu sur cet appareil.`}
         />
         <Button disabled={!/^\d{6}$/.test(code.trim()) || pin.trim().length < 6} onClick={check}>
           Valider la visite

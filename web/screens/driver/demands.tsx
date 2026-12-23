@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { Output } from '../../../core/api/index.ts';
+import { NAME } from '../../design/brand.tsx';
 import { Gauge, RouteLine } from '../../design/ribbon.tsx';
 import { Button, confirm, Loading, Sheet, toast } from '../../design/ui.tsx';
 import { euros, km, minutes, place, time, town, when } from '../../format.ts';
@@ -43,14 +44,14 @@ function why(d: Demand) {
   if (d.reason === 'relay') return `Relais de ${d.by ?? 'un confrère'}`;
   if (d.origin === 'own') return 'Votre client';
   if (d.reason === 'chosen') return 'Un client vous a choisi';
-  return 'Réseau ROBERT';
+  return `Réseau ${NAME}`;
 }
 const RULE: Record<string, string> = {
   chosen: 'Le client a demandé votre nom.',
   relay: 'Votre confrère n’est pas libre et vous a désigné comme relais.',
   network:
     'Vous êtes le chauffeur disponible le plus proche du départ. À distance comparable, la demande va à celui qui a attendu le plus longtemps. Ni note ni refus passé n’entrent dans ce choix.',
-  operator: 'L’équipe ROBERT vous propose cette course.',
+  operator: `L’équipe ${NAME} vous propose cette course.`,
 };
 
 function DemandCard({ d }: { d: Demand }) {
@@ -126,7 +127,7 @@ function DemandCard({ d }: { d: Demand }) {
           <MoneyLine label="Frais techniques, 4 %" value={euros(-d.technical)} />
           {d.commission > 0 && (
             <MoneyLine
-              label={d.origin === 'peer' ? 'Commission de relais, 11 %' : 'Commission ROBERT, 16 %'}
+              label={d.origin === 'peer' ? 'Commission de relais, 11 %' : `Commission ${NAME}, 16 %`}
               value={euros(-d.commission)}
             />
           )}

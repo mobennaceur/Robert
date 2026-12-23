@@ -28,7 +28,7 @@ self.addEventListener('fetch', (e) => {
 self.addEventListener('push', (e) => {
   const data = e.data?.json() ?? {};
   e.waitUntil(
-    self.registration.showNotification(data.title || 'ROBERT', {
+    self.registration.showNotification(data.title || '__NAME__', {
       body: data.body,
       icon: 'icons/icon-192.png',
       data: { hash: data.hash },

@@ -2,7 +2,7 @@
 
 Réseau de chauffeurs VTC qui possèdent leur clientèle. Un client réserve son chauffeur à l'avance, au prix annoncé. Si ce chauffeur n'est pas libre, un confrère qu'il a choisi prend la course au même prix, et celui qui a amené le client touche un droit d'apport.
 
-Une seule application, trois espaces : client, chauffeur, pilotage. ROBERT est un nom de travail ; il se change à un seul endroit, `web/design/brand.tsx`.
+Une seule application, trois espaces : client, chauffeur, pilotage. ROBERT est un nom de travail ; il est écrit à un seul endroit, `core/name.ts`.
 
 ## Ouvrir l'application
 

@@ -196,7 +196,7 @@ export function makeServer(deps: {
     if (rideToken) {
       const ride = await platform.run('public.ride', { token: rideToken });
       rideId = ride.id;
-      accountId = await platform.store.tx(async (tx) => (await tx.get('ride', ride.id))?.clientId as string);
+      accountId = await platform.store.tx(async (tx) => (await tx.get('ride', ride.id))?.clientId as string, 'read');
     } else accountId = (await platform.run('me', {}, { token })).id;
     response.writeHead(200, {
       'content-type': 'text/event-stream; charset=utf-8',

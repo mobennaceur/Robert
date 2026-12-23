@@ -41,7 +41,9 @@
     await wait(500);
   };
   const shot = async (name) => {
-    await wait(500);
+    // Un simulateur sans carte graphique affiche avec retard : la photo attend deux images, puis une seconde et demie.
+    await Promise.race([new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))), wait(5_000)]);
+    await wait(1_500);
     await fetch(`${HOST}/capture?nom=${encodeURIComponent(name)}`, { method: 'POST' });
   };
   const step = async (what, work) => {
@@ -62,6 +64,29 @@
     const line = await until(name, () => [...document.querySelectorAll('button.ligne')].find((b) => b.innerText.includes(name)));
     line.click();
     await wait(600);
+  };
+
+  /** Ce qui empêche une carte de s'afficher : dessin accéléré, travail de fond, description des tuiles. */
+  const inspectMap = async () => {
+    const gl = document.createElement('canvas').getContext('webgl2');
+    const worker = (options) =>
+      new Promise((ok) => {
+        try {
+          const w = new Worker('map-worker.js', options);
+          w.onerror = (e) => ok(`erreur ${e.message ?? ''}`);
+          setTimeout(() => ok('démarré'), 2_000);
+        } catch (e) {
+          ok(`refus ${e.message}`);
+        }
+      });
+    return {
+      origine: [globalThis.origin, new URL('map-worker.js', document.baseURI).origin],
+      dessin: gl ? gl.getParameter(gl.VERSION) : 'webgl2 absent',
+      classique: await worker(),
+      module: await worker({ type: 'module' }),
+      tuiles: await fetch('https://tiles.openfreemap.org/planet').then((r) => r.status, (e) => e.message),
+      toile: !!document.querySelector('.maplibregl-canvas'),
+    };
   };
 
   async function first() {
@@ -133,7 +158,9 @@
       await role('Claire');
       await go(`trajet/${window.__course}`);
       const began = performance.now();
-      const map = await until('la carte', () => document.querySelector('.fond-de-carte[data-pret=oui]') ?? (document.querySelector('.fond-de-carte')?.hidden ? 'schema' : null), 60_000);
+      const map = await until('la carte', () => document.querySelector('.fond-de-carte[data-pret=oui]') ?? (document.querySelector('.fond-de-carte')?.hidden ? 'schema' : null), 60_000).catch(async (error) => {
+        throw new Error(`${JSON.stringify(await inspectMap())} ; ${error.message}`);
+      });
       const ms = Math.round(performance.now() - began);
       await wait(4_000);
       await shot('08-approche');
@@ -186,6 +213,18 @@
       await see('Factures');
       await shot('20-reouverture');
       return { ecran: at, roles, ouverture: Math.round(performance.getEntriesByType('navigation')[0]?.domContentLoadedEventEnd ?? 0) };
+    });
+    await step('le texte suit la taille choisie dans les réglages', async () => {
+      const size = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+      await role('Claire');
+      await go('reserver');
+      (await until('un trajet habituel', () => document.querySelector('.habitude'))).click();
+      await see('Prix ferme', 25_000);
+      await shot('21-grand-texte');
+      const extra = document.documentElement.scrollWidth - document.documentElement.clientWidth;
+      if (size < 20) throw new Error(`taille lue : ${size} px`);
+      if (extra > 0) throw new Error(`l’écran déborde de ${extra} px`);
+      return { taille: `${size} px au lieu de 16` };
     });
   }
 

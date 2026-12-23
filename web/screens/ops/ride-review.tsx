@@ -1,3 +1,4 @@
+import { NAME } from '../../design/brand.tsx';
 import { Button, confirm, Loading, Row } from '../../design/ui.tsx';
 import { euros, when } from '../../format.ts';
 import { call, useData } from '../../platform/session.ts';
@@ -36,7 +37,7 @@ export function RideReview({ id }: { id: string }) {
       }))
     )
       return;
-    await call('ops.cancel', { id: r.id, reason: 'Annulée par l’équipe ROBERT', waive });
+    await call('ops.cancel', { id: r.id, reason: `Annulée par l’équipe ${NAME}`, waive });
   };
   return (
     <Screen cap={`Course ${r.number}`} parent="pilotage" right={<span />} title={STATUS[r.status].text} sub={when(r.pickupAt)}>

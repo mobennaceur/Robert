@@ -46,6 +46,21 @@ test('adresses : lieux et rues dans une même liste, sans doublon, l’entrée d
   assert.match(asked[0], /lat=48\.8500&lon=2\.3500/);
 });
 
+test('adresses : un lieu nommé en entier passe avant une rue mieux notée', async () => {
+  answers({
+    features: [
+      {
+        geometry: { coordinates: [2.3712, 48.8437] },
+        properties: { _type: 'address', label: 'Rue de Lyon 75012 Paris', score: 0.97 },
+      },
+      poi('Gare de Lyon', ['gare voyageurs uniquement'], 2.3743, 48.8443, 0.8),
+    ],
+  });
+  const first = async (text: string) => (await makeGeo().search(text))[0].label;
+  assert.equal(await first('Gare de Lyon Paris'), 'Gare de Lyon, 75012 Paris');
+  assert.equal(await first('rue de lyon'), 'Rue de Lyon, 75012 Paris');
+});
+
 test('position : l’adresse la plus proche sert de libellé, le point exact est gardé', async () => {
   answers({
     features: [

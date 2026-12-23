@@ -4,8 +4,15 @@ import re
 from harness import ROOT, Case
 
 AXE = (ROOT / 'node_modules' / 'axe-core' / 'axe.min.js').read_text()
-# Zoom et police agrandie : le texte doit rester lisible sans défilement horizontal.
 WIDE = 'document.documentElement.scrollWidth - document.documentElement.clientWidth'
+# Éléments qui sortent de l'écran, ou boutons dont le texte est coupé. Les rangées qui défilent exprès et la carte sont mises à part.
+OUTSIDE = """() => {
+  const width = document.documentElement.clientWidth, scope = document.querySelector('dialog[open]') ?? document.querySelector('main');
+  const beyond = (e) => e.getBoundingClientRect().width && e.getBoundingClientRect().right > width + 1;
+  const out = [...scope.querySelectorAll('*')].filter((e) => beyond(e) && !e.closest('.jours, .carte, svg') && ![...e.children].some(beyond));
+  const cut = [...scope.querySelectorAll('button, a')].filter((e) => !e.closest('.tete') && e.scrollWidth > e.clientWidth + 3);
+  return [...out, ...cut].map((e) => `${e.tagName} ${e.className} « ${(e.innerText ?? '').slice(0, 30)} »`);
+}"""
 
 
 class Screens(Case):
@@ -90,6 +97,64 @@ class Screens(Case):
         self.check(p, f'{t}-60-introuvable')
         problems = sorted(set(self.problems))
         self.assertEqual(len(problems), 0, '\n' + '\n'.join(problems))
+
+    def sweep(self, width, text):
+        """Parcourt les écrans avec une largeur et une taille de texte données. Rien ne doit déborder ni être coupé."""
+        problems = []
+        p = self.phone(viewport={'width': width, 'height': 700})
+
+        def enlarge():
+            # Même chemin qu'un retour dans l'application après un changement dans les réglages du téléphone.
+            p.page.evaluate("""size => { document.documentElement.style.fontSize = `${size}px`; document.dispatchEvent(new Event('visibilitychange')); }""", text)
+
+        def look(name):
+            p.page.wait_for_timeout(350)
+            extra = p.page.evaluate(WIDE)
+            found = p.page.evaluate(OUTSIDE)
+            if extra > 0 or found:
+                problems.append(f'{name}, {extra} px en trop : {found[:4]}')
+                p.shot(f'{width}-{text}-{name}')
+
+        p.open()
+        enlarge()
+        look('accueil')
+        p.go('inscription/client')
+        look('inscription')
+        p.open()
+        enlarge()
+        p.tap('Essai avec données fictives').at('trajets', timeout=40_000)
+        look('trajets')
+        p.page.locator('a.course').first.click()
+        p.at('trajet/')
+        look('trajet')
+        p.go('reserver')
+        p.page.locator('.habitude').first.click()
+        p.see('Prix ferme')
+        look('reserver')
+        for opening, name in (('Voir le calcul', 'calcul'), ('Départ', 'adresse'), ('Quand', 'heure'), ('Avec', 'chauffeur')):
+            p.tap(opening)
+            look(name)
+            p.tap('Fermer')
+        for hash in ('avantages', 'notifications', 'compte', 'essai'):
+            p.go(hash)
+            look(hash)
+        p.page.locator('button.ligne', has_text='Karim').first.click()
+        p.at('agenda')
+        look('agenda')
+        for hash in ('demandes', 'revenus', 'factures', 'clientele', 'dossier', 'ma-page', 'tarif', 'horaires', 'confreres', 'pilotage'):
+            p.go(hash)
+            look(hash)
+        p.go('agenda')
+        p.page.locator('a[href^="#/course/"]').first.click()
+        p.at('course/')
+        look('course')
+        self.assertEqual(problems, [])
+
+    def test_text_twice_as_large(self):
+        self.sweep(390, 32)
+
+    def test_smallest_phone(self):
+        self.sweep(320, 16)
 
     def test_night(self):
         self.visit('nuit')

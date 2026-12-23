@@ -1,4 +1,5 @@
 import { PARAMS } from '../../../core/domain/params.ts';
+import { NAME } from '../../design/brand.tsx';
 import { Gauge } from '../../design/ribbon.tsx';
 import { Button, confirm, Loading, Notice, toast } from '../../design/ui.tsx';
 import { euros, gco2, km, plainDate, plural } from '../../format.ts';
@@ -185,7 +186,7 @@ export function Advantages() {
       <div class="section">
         <span class="repere">Financement des bons</span>
         <p class="doux">
-          Chaque course verse {PARAMS.loyalty.fundShare * 100}&nbsp;% de ce que ROBERT conserve à une cagnotte commune, qui
+          Chaque course verse {PARAMS.loyalty.fundShare * 100}&nbsp;% de ce que {NAME} conserve à une cagnotte commune, qui
           rembourse les bons. Votre chauffeur ne paie rien.
         </p>
         <div class="rang entre" style={{ marginTop: 14 }}>
@@ -222,7 +223,7 @@ export function Advantages() {
       <div class="section">
         <Notice>
           <span class="petit">
-            Les kilomètres n’ont pas de valeur en argent. Ils ne se vendent pas, ne se cèdent pas et ne servent que chez ROBERT.
+            Les kilomètres n’ont pas de valeur en argent. Ils ne se vendent pas, ne se cèdent pas et ne servent que chez {NAME}.
           </span>
         </Notice>
       </div>

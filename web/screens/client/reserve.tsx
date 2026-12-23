@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import { type Address, distanceM } from '../../../core/domain/geo.ts';
 import { PARAMS } from '../../../core/domain/params.ts';
 import { addDays, addMin, fromLocal, local } from '../../../core/domain/time.ts';
+import { NAME } from '../../design/brand.tsx';
 import { Icon } from '../../design/icons.tsx';
 import { Button, Field, Notice, Row, Sheet, toastError } from '../../design/ui.tsx';
 import { place, plural, time } from '../../format.ts';
@@ -52,7 +53,7 @@ export function Reserve() {
       <Screen
         cap="Réserver"
         title="Compte en cours de validation"
-        sub="ROBERT vérifie les informations de votre entreprise avant la première réservation."
+        sub={`${NAME} vérifie les informations de votre entreprise avant la première réservation.`}
       >
         <div class="section">
           <Notice>Vous recevrez une notification dès que votre compte est ouvert.</Notice>
@@ -187,7 +188,7 @@ function DriverSheet({ open, onClose }: { open: boolean; onClose: () => void }) 
         <Row
           icon="users"
           title="Un chauffeur du réseau"
-          text="Pièces vérifiées, au tarif de ROBERT"
+          text={`Pièces vérifiées, au tarif de ${NAME}`}
           end={draft.value.driver ? null : <Icon name="check" />}
           onClick={() => pick(null)}
         />

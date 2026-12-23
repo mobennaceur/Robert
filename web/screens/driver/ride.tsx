@@ -4,6 +4,7 @@ import { PARAMS } from '../../../core/domain/params.ts';
 import { waitingFee } from '../../../core/domain/pricing.ts';
 import { waitedMin } from '../../../core/domain/ride.ts';
 import { addMin, local } from '../../../core/domain/time.ts';
+import { NAME } from '../../design/brand.tsx';
 import { RideMap } from '../../design/map.tsx';
 import { StatusRibbon } from '../../design/ribbon.tsx';
 import { Button, Choice, confirm, Field, Loading, Notice, Row, Sheet, Switch, toast } from '../../design/ui.tsx';
@@ -116,7 +117,7 @@ export function DriverRide({ id }: { id: string }) {
           <div class="plein">
             <div class="fort">{r.passenger.name}</div>
             <div class="petit doux">
-              {r.originKind === 'own' ? 'Votre client' : r.originKind === 'peer' ? 'Client d’un confrère' : 'Client ROBERT'}
+              {r.originKind === 'own' ? 'Votre client' : r.originKind === 'peer' ? 'Client d’un confrère' : `Client ${NAME}`}
             </div>
           </div>
           {r.passenger.phone && <Contact phone={r.passenger.phone} name={first} />}
@@ -153,7 +154,7 @@ function useSharing(r: RideView | undefined): string | null {
   useEffect(() => {
     if (!live) return setMessage(null);
     let last = 0;
-    setMessage('Votre client voit votre position jusqu’à la fin de la course.');
+    setMessage('Votre client voit votre position tant que cette page reste à l’écran.');
     return track(
       (p) => {
         if (Date.now() - last < 5_000) return;
@@ -177,6 +178,9 @@ function Guide({ goal }: { goal: RideView['from'] }) {
         {guides(goal).map(([name, url]) => (
           <Row key={name} icon="navigate" title={name} href={url} />
         ))}
+        <p class="petit doux" style={{ marginTop: 16 }}>
+          Pendant le guidage, votre client ne voit plus votre voiture avancer. Revenez ici à votre arrivée pour le prévenir.
+        </p>
       </Sheet>
     </>
   );
@@ -228,8 +232,8 @@ function Money({ ride: r }: { ride: RideView }) {
       {r.waitingFee > 0 && <MoneyLine label={`Attente, ${r.waitedMin} min`} value={euros(r.waitingFee)} />}
       {r.split ? (
         <>
-          <MoneyLine label="Prélèvement ROBERT" value={euros(-(r.split.technicalFee + r.split.commission))} />
-          {r.fundCredit > 0 && <MoneyLine label="Payé par la cagnotte, pas par le client" value={euros(r.fundCredit)} />}
+          <MoneyLine label={`Prélèvement ${NAME}`} value={euros(-(r.split.technicalFee + r.split.commission))} />
+          {r.fundCredit > 0 && <MoneyLine label="Payé par la cagnotte commune" value={euros(r.fundCredit)} />}
           <MoneyLine label="Net pour vous" value={euros(r.split.driverNet + r.waitingFee)} strong />
           <div class="rang entre" style={{ minHeight: 48 }}>
             <span class={r.paid ? 'doux' : 'orange'}>{r.paid ? 'Payée' : `Reste à encaisser ${euros(r.due)}`}</span>

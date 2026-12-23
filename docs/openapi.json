@@ -374,6 +374,52 @@
         }
       }
     },
+    "/v1/me/password": {
+      "put": {
+        "operationId": "me.password",
+        "tags": [
+          "Comptes"
+        ],
+        "summary": "Change le mot de passe et déconnecte les autres appareils du compte.",
+        "description": "Accès : Compte connecté.",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "current": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "next": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "current",
+                  "next"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Succès"
+          },
+          "default": {
+            "$ref": "#/components/responses/Erreur"
+          }
+        }
+      }
+    },
     "/v1/me/client": {
       "patch": {
         "operationId": "me.client",

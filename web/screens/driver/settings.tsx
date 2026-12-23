@@ -3,6 +3,7 @@ import { PARAMS, type Tariff } from '../../../core/domain/params.ts';
 import { price } from '../../../core/domain/pricing.ts';
 import type { Exceptions, Slots, Weekly } from '../../../core/domain/schedule.ts';
 import { addDays, fromLocal, local } from '../../../core/domain/time.ts';
+import { NAME } from '../../design/brand.tsx';
 import { Icon } from '../../design/icons.tsx';
 import { Button, Field, Loading, Notice, Switch, toast } from '../../design/ui.tsx';
 import { clock, DAY_NAMES, day, euros } from '../../format.ts';
@@ -366,7 +367,7 @@ export function RelaysScreen() {
           }}
         >
           <Field
-            label="Adresse ROBERT du confrère"
+            label={`Adresse ${NAME} du confrère`}
             value={slug}
             onInput={setSlug}
             placeholder="sonia-3c1b"

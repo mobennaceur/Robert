@@ -1,5 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { textScale } from './text-size.ts';
 
 /** Largeur réelle d'un élément, suivie quand l'écran tourne ou que la fenêtre change. */
 export function useWidth<T extends HTMLElement>() {
@@ -40,14 +41,15 @@ export type Step = {
   onClick: () => void;
   error?: boolean;
 };
-const ROW = 88;
-const R = 44;
 
 /**
  * Formulaire de réservation en ruban : quatre étapes posées sur une seule route qui s'allume à mesure qu'elles sont remplies.
  * Chaque étape est un vrai bouton ; le tracé n'est qu'un repère visuel.
  */
 export function RibbonForm({ steps }: { steps: Step[] }) {
+  // Un texte agrandi écarte les étapes ; le virage reste un demi-cercle.
+  const ROW = Math.round(88 * textScale.value ** 1.1);
+  const R = ROW / 2;
   const [ref, w] = useWidth<HTMLDivElement>();
   const id = useId();
   const path = useRef<SVGPathElement>(null);
@@ -70,7 +72,7 @@ export function RibbonForm({ steps }: { steps: Step[] }) {
   const lit = done === -1 ? steps.length : done;
   useEffect(() => {
     if (path.current && w) setTotal(path.current.getTotalLength());
-  }, [w, steps.length]);
+  }, [w, ROW, steps.length]);
   // Longueur allumée : jusqu'à la fin de la dernière étape remplie, puis le virage qui mène à la suivante.
   const [reach, setReach] = useState(0);
   useEffect(() => {
@@ -80,7 +82,7 @@ export function RibbonForm({ steps }: { steps: Step[] }) {
     const probe = document.createElementNS('http://www.w3.org/2000/svg', 'path');
     probe.setAttribute('d', ends[lit - 1]);
     setReach(probe.getTotalLength() + Math.PI * R * 0.5);
-  }, [w, lit, steps.length]);
+  }, [w, ROW, lit, steps.length]);
   return (
     <div class="serpent" ref={ref} style={{ height: ROW * steps.length + 8 }}>
       {w > 0 && (
@@ -97,7 +99,7 @@ export function RibbonForm({ steps }: { steps: Step[] }) {
           key={s.label}
           type="button"
           class={`etape${i % 2 ? ' virage-droit' : i ? ' virage-gauche' : ''}${s.error ? ' fautive' : ''}`}
-          style={{ top: ROW * i + 4 }}
+          style={{ top: ROW * i + 4, height: ROW - 8 }}
           onClick={s.onClick}
         >
           <span class="repere">{s.label}</span>
@@ -154,7 +156,7 @@ export function StatusRibbon({ stage, label }: { stage: number; label?: string }
   return (
     <div ref={ref} class="etat" role="img" aria-label={`Étape : ${names[Math.min(stage, 4)]}`}>
       {w > 0 && (
-        <svg width={w} height="58" fill="none" stroke-width="9" aria-hidden="true">
+        <svg width={w} height={36 + Math.round(22 * textScale.value)} fill="none" stroke-width="9" aria-hidden="true">
           <defs>
             <Warm id={`${id}w`} x2={w} y2={0} />
             <Cool id={`${id}c`} x1={at(1)} x2={w} y2={0} />
@@ -169,7 +171,7 @@ export function StatusRibbon({ stage, label }: { stage: number; label?: string }
                 <text
                   key={t}
                   x={i === 0 ? 0 : i === 4 ? w : Math.min(Math.max(at(i), 34), w - 34)}
-                  y="50"
+                  y={36 + Math.round(14 * textScale.value)}
                   text-anchor={i === 0 ? 'start' : i === 4 ? 'end' : 'middle'}
                   class={i === stage ? 'actif' : ''}
                 >

@@ -8,7 +8,7 @@ import { build } from 'esbuild';
 process.chdir(new URL('..', import.meta.url).pathname);
 const dev = process.argv.includes('--dev');
 const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
-const NAME = /export const NAME = '([^']+)'/.exec(readFileSync('web/design/brand.tsx', 'utf8'))[1];
+const NAME = /export const NAME = '([^']+)'/.exec(readFileSync('core/name.ts', 'utf8'))[1];
 const TARGET = ['safari16.4', 'chrome111', 'firefox115'];
 
 /* Un serveur ROBERT à une autre adresse peut être choisi dans l'application : les connexions https sont donc permises. */
@@ -129,7 +129,8 @@ for (const kind of ['web', 'ios']) {
     ...common,
     entryPoints: { 'map-worker': 'node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs' },
     outdir: out,
-    format: 'esm',
+    // Script classique : dans la coque iPhone, les pages n'ont pas une adresse http et un module n'y démarre pas.
+    format: 'iife',
   });
   await build({
     ...common,
@@ -150,6 +151,7 @@ for (const kind of ['web', 'ios']) {
   const key = `robert-${version}-${hash.digest('hex').slice(0, 10)}`;
   const sw = readFileSync('web/sw.js', 'utf8')
     .replace('__KEY__', key)
+    .replace('__NAME__', NAME)
     .replace('__FILES__', JSON.stringify(['./', ...files.filter((f) => f !== 'index.html')]));
   writeFileSync(`${out}/sw.js`, sw);
 }

@@ -25,6 +25,12 @@ async function ask(url: string): Promise<any> {
 const first = (v: unknown) => (Array.isArray(v) ? v[0] : v) as string | undefined;
 const last = (v: unknown) => (Array.isArray(v) ? v[v.length - 1] : v) as string | undefined;
 
+const plain = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+
 /** Un lieu connu et une adresse n'ont pas la même forme : les deux deviennent un libellé court et un point. */
 export function toAddress(feature: any): (Address & { rank: number; key: string }) | null {
   const [lon, lat] = feature?.geometry?.coordinates ?? [];
@@ -57,7 +63,10 @@ export const makeGeo = (base = PUBLIC): Geo => ({
     const out = new Map<string, ReturnType<typeof toAddress> & object>();
     for (const f of found.features ?? []) {
       const a = toAddress(f);
-      if (a && inFrance(a) && (out.get(a.key)?.rank ?? -1) < a.rank) out.set(a.key, a);
+      if (!a || !inFrance(a)) continue;
+      // « gare de lyon paris » désigne la gare avant la rue de Lyon : un nom écrit en entier passe devant.
+      if (plain(text).includes(plain(a.label.split(',')[0]))) a.rank += 0.3;
+      if ((out.get(a.key)?.rank ?? -1) < a.rank) out.set(a.key, a);
     }
     return [...out.values()]
       .sort((a, b) => b.rank - a.rank)

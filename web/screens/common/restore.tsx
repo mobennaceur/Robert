@@ -1,3 +1,4 @@
+import { NAME } from '../../design/brand.tsx';
 import { Icon } from '../../design/icons.tsx';
 import { confirm, toast } from '../../design/ui.tsx';
 import { leave, localPlatform } from '../../platform/session.ts';
@@ -18,7 +19,7 @@ export function Restore({ first }: { first?: boolean }) {
     try {
       await localPlatform().restore(await file.text());
     } catch {
-      return toast('Ce fichier n’est pas une sauvegarde de ROBERT.', { bad: true });
+      return toast(`Ce fichier n’est pas une sauvegarde de ${NAME}.`, { bad: true });
     }
     leave();
     location.hash = '#/';

@@ -188,6 +188,7 @@ a {
 }
 .entre {
   justify-content: space-between;
+  flex-wrap: wrap;
 }
 .haut {
   align-items: flex-start;

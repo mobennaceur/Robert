@@ -1,5 +1,6 @@
 import { render } from 'preact';
 import { App } from './app.tsx';
+import { NAME } from './design/brand.tsx';
 import './design/theme.ts';
 import './design/units.ts';
 import './platform/keyboard.ts';
@@ -18,7 +19,7 @@ start()
   .catch((error) => {
     console.error(error);
     const note = document.getElementById('depart');
-    if (note) note.innerHTML = '<p role="alert">ROBERT ne peut pas s’ouvrir. Fermez la page, puis rouvrez-la.</p>';
+    if (note) note.innerHTML = `<p role="alert">${NAME} ne peut pas s’ouvrir. Fermez la page, puis rouvrez-la.</p>`;
   });
 
 // L'application installée s'ouvre sans réseau. Le shell iPhone a déjà ses fichiers sur place.

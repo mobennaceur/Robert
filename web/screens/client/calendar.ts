@@ -1,4 +1,5 @@
 import type { RideView } from '../../../core/api/lib.ts';
+import { NAME } from '../../design/brand.tsx';
 import { place } from '../../format.ts';
 
 const stamp = (at: string | number) => new Date(at).toISOString().replace(/[-:]|\.\d{3}/g, '');
@@ -9,7 +10,7 @@ export const calendarFile = (r: RideView) =>
   [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//ROBERT//FR',
+    `PRODID:-//${NAME}//FR`,
     'BEGIN:VEVENT',
     `UID:${r.id}@robert`,
     `DTSTAMP:${stamp(r.createdAt)}`,

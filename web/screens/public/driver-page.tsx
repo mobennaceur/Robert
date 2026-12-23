@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { Output } from '../../../core/api/index.ts';
 import { openCard } from '../../../core/local/links.ts';
+import { NAME } from '../../design/brand.tsx';
 import { Icon } from '../../design/icons.tsx';
 import { Button, Field, Loading, toastError } from '../../design/ui.tsx';
 import { ENERGY, euros, plural } from '../../format.ts';
@@ -37,7 +38,7 @@ export function DriverPage({ code }: { code: string }) {
     return (
       <Screen cap="Réserver" right={<span />} title="Page introuvable">
         <p class="vide">{error ?? 'Ce chauffeur n’est pas encore ouvert aux réservations, ou le lien est incomplet.'}</p>
-        <Button href="#/">Ouvrir ROBERT</Button>
+        <Button href="#/">Ouvrir {NAME}</Button>
       </Screen>
     );
   if (!page.data)

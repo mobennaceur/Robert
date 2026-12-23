@@ -3,7 +3,7 @@ type Bucket = { left: number; at: number };
 export type Rule = { count: number; seconds: number };
 
 const RULES: [RegExp, Rule][] = [
-  [/^(session\.open|account\.register)$/, { count: 10, seconds: 900 }],
+  [/^(session\.open|account\.register|me\.password)$/, { count: 10, seconds: 900 }],
   [/^partner\.validate$/, { count: 20, seconds: 600 }],
   [/^public\.book$/, { count: 12, seconds: 3_600 }],
   [/^rides\.report$/, { count: 20, seconds: 3_600 }],

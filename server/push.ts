@@ -12,7 +12,7 @@ export function makePush(store: Store, config: Config, log: Log, send: typeof se
   return {
     async deliver(event: AppEvent): Promise<number> {
       if (!event.notice) return 0;
-      const devices = await store.tx((tx) => tx.find('push', { accountId: event.accountId }));
+      const devices = await store.tx((tx) => tx.find('push', { accountId: event.accountId }), 'read');
       const hash = event.kind === 'proposal' ? '#/demandes' : event.rideId ? `#/ouvrir/${event.rideId}` : '#/notifications';
       const body = JSON.stringify({ ...event.notice, hash });
       let sent = 0;
@@ -24,7 +24,7 @@ export function makePush(store: Store, config: Config, log: Log, send: typeof se
           } catch (error) {
             const status = (error as { statusCode?: number }).statusCode;
             // L'appareil a retiré l'autorisation ou désinstallé l'application : l'inscription est oubliée.
-            if (status === 404 || status === 410) await store.tx((tx) => tx.remove('push', d.id));
+            if (status === 404 || status === 410) await store.tx((tx) => tx.remove('push', d.id), 'light');
             else log('warn', 'notification non remise', { status, kind: event.kind });
           }
         }),

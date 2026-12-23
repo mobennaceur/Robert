@@ -1,4 +1,5 @@
 import { useState } from 'preact/hooks';
+import { NAME } from '../../design/brand.tsx';
 import { Button, Field, Sheet, toast } from '../../design/ui.tsx';
 import { go } from '../../router.ts';
 
@@ -39,7 +40,7 @@ export function PasteLink({ label, hint }: { label: string; hint?: string }) {
         footer={
           <Button
             disabled={!text.trim()}
-            onClick={() => !use(text) && toast('Ce texte ne contient pas de lien ROBERT.', { bad: true })}
+            onClick={() => !use(text) && toast(`Ce texte ne contient pas de lien ${NAME}.`, { bad: true })}
           >
             Ouvrir
           </Button>

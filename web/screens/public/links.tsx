@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { unpack } from '../../../core/domain/links.ts';
 import { openAnswer, openRequest } from '../../../core/local/links.ts';
+import { NAME } from '../../design/brand.tsx';
 import { Button, Loading, Notice, toast } from '../../design/ui.tsx';
 import { copy } from '../../platform/native.ts';
 import { enter, known, localPlatform, mode, refresh } from '../../platform/session.ts';
@@ -49,7 +50,7 @@ export function LinkPage({ kind, code }: { kind: 'd' | 'r'; code: string }) {
             {kind === 'd'
               ? 'Le compte du chauffeur n’est pas dans ce navigateur.'
               : 'La demande n’a pas été faite dans ce navigateur.'}{' '}
-            Si ROBERT est installé sur votre écran d’accueil, copiez le lien, ouvrez l’application, puis touchez « Coller le lien
+            Si {NAME} est installé sur votre écran d’accueil, copiez le lien, ouvrez l’application, puis touchez « Coller le lien
             reçu ».
           </p>
           <Button
@@ -71,7 +72,7 @@ export function LinkPage({ kind, code }: { kind: 'd' | 'r'; code: string }) {
       ) : (
         <div class="section pile pile-5">
           <p>{state.message}</p>
-          <Button href="#/">Ouvrir ROBERT</Button>
+          <Button href="#/">Ouvrir {NAME}</Button>
         </div>
       )}
     </Screen>

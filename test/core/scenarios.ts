@@ -641,6 +641,31 @@ export function scenarios(makeStore: () => Promise<Store>) {
     );
   });
 
+  test('mot de passe : l’ancien est exigé, les autres appareils sont déconnectés', async () => {
+    const w = await world();
+    const { token } = await w.call(null, 'account.register', {
+      firstName: 'Léa',
+      lastName: 'Roux',
+      phone: w.phone(),
+      kind: 'person',
+      email: 'lea@exemple.fr',
+      password: 'un-long-secret',
+    });
+    const other = await w.call(null, 'session.open', { email: 'lea@exemple.fr', password: 'un-long-secret' });
+    const change = (current: string, next: string) =>
+      w.platform.run('me.password', { current, next }, { token: token as string });
+    await assert.rejects(change('mauvais-secret', 'un-autre-secret'), refuses('bad_credentials'));
+    await assert.rejects(change('un-long-secret', 'court'), refuses('invalid'));
+    await change('un-long-secret', 'un-autre-secret');
+    assert.equal((await w.platform.run('me', {}, { token: token as string })).firstName, 'Léa');
+    await assert.rejects(w.platform.run('me', {}, { token: other.token }), refuses('auth_required'));
+    await assert.rejects(
+      w.call(null, 'session.open', { email: 'lea@exemple.fr', password: 'un-long-secret' }),
+      refuses('bad_credentials'),
+    );
+    await w.call(null, 'session.open', { email: 'lea@exemple.fr', password: 'un-autre-secret' });
+  });
+
   test('réservation : préavis, période ouverte, zone couverte et prix expiré', async () => {
     const w = await world();
     await w.driver('Karim');

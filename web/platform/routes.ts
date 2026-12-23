@@ -6,6 +6,7 @@ export const ROUTES: Record<string, readonly [string, string]> = {
   'session.close': ['POST', '/v1/sessions/close'],
   me: ['GET', '/v1/me'],
   'me.update': ['PATCH', '/v1/me'],
+  'me.password': ['PUT', '/v1/me/password'],
   'me.client': ['PATCH', '/v1/me/client'],
   'me.export': ['GET', '/v1/me/export'],
   'me.delete': ['DELETE', '/v1/me'],

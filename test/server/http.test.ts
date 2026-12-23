@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -176,6 +176,26 @@ describe('API HTTP', { skip }, () => {
     const token = (await http('GET', `/v1/rides/${ride.json.id}`, { token: claire.token })).json.token;
     assert.equal((await http('GET', `/v1/public/rides/${token}`)).json.status, 'confirmed');
     assert.equal((await http('GET', `/v1/public/rides/${'x'.repeat(26)}`)).status, 404);
+  });
+
+  test('documentation : l’exemple de docs/API.md fonctionne tel quel', async () => {
+    const text = readFileSync(new URL('../../docs/API.md', import.meta.url), 'utf8');
+    const examples = [...text.matchAll(/```http\n(\w+) (\S+)\n\n?([\s\S]*?)```/g)].map((m) => ({
+      method: m[1],
+      path: m[2],
+      body: m[3].trim() ? JSON.parse(m[3]) : undefined,
+    }));
+    assert.equal(examples.length, 3);
+    const [page, quote, booking] = examples;
+    // Le chauffeur de l'exemple est celui du premier essai, et la date passe au lendemain.
+    const { slug } = (await app.pool.query('SELECT "slug" FROM "driver" WHERE "status" = \'verified\' LIMIT 1')).rows[0];
+    const seen = await http(page.method, page.path.replace('karim-e-1a2b', slug));
+    assert.equal(seen.status, 200, seen.text);
+    const priced = await http(quote.method, quote.path, { body: { ...quote.body, driverSlug: slug, pickupAt: tomorrow(20) } });
+    assert.equal(priced.status, 200, priced.text);
+    const booked = await http(booking.method, booking.path, { body: { ...booking.body, quoteId: priced.json.id } });
+    assert.equal(booked.status, 200, booked.text);
+    assert.equal((await http('GET', `/v1/public/rides/${booked.json.token}`)).json.status, 'requested');
   });
 
   test('accès refusés : sans jeton, faux jeton, mauvais rôle', async () => {

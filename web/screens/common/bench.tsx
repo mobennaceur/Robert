@@ -2,6 +2,7 @@ import { signal } from '@preact/signals';
 import { useEffect, useState } from 'preact/hooks';
 import type { RideView } from '../../../core/api/lib.ts';
 import { isOpen } from '../../../core/domain/ride.ts';
+import { NAME } from '../../design/brand.tsx';
 import { Button, confirm, Loading, Notice, Row, run, toast } from '../../design/ui.tsx';
 import { place, when } from '../../format.ts';
 import {
@@ -99,7 +100,7 @@ export function Bench() {
             </button>
           ))}
         </div>
-        <Row icon="gear" title="Pilotage" text="Le rôle de l’équipe ROBERT" href="#/pilotage" />
+        <Row icon="gear" title="Pilotage" text={`Le rôle de l’équipe ${NAME}`} href="#/pilotage" />
       </div>
 
       <div class="section">

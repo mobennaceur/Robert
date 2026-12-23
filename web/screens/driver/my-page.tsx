@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import qrcode from 'qrcode-generator';
 import { cardLink } from '../../../core/local/links.ts';
+import { NAME } from '../../design/brand.tsx';
 import { Button, Notice, toast } from '../../design/ui.tsx';
 import { copy, saveFile, share } from '../../platform/native.ts';
 import { accountId, localPlatform, me, mode } from '../../platform/session.ts';
@@ -92,7 +93,7 @@ export function MyPage() {
         </Notice>
         {mode.value === 'remote' && (
           <p class="doux" style={{ marginTop: 14 }}>
-            Votre adresse ROBERT, à donner à un confrère : <b>{d.slug}</b>
+            Votre adresse {NAME}, à donner à un confrère : <b>{d.slug}</b>
           </p>
         )}
         {mode.value === 'local' && (

@@ -15,18 +15,17 @@
   position: absolute;
   left: 0;
   right: 0;
-  height: 80px;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 5px;
+  gap: 0.3rem;
   border-radius: 12px;
 }
 .etape.virage-droit {
-  right: 60px;
+  right: 3.75rem;
 }
 .etape.virage-gauche {
-  left: 58px;
+  left: 3.6rem;
 }
 .etape .valeur {
   overflow: hidden;
@@ -34,6 +33,13 @@
   white-space: nowrap;
   font: 620 1.16rem / 1.2 var(--t-famille-titre);
   letter-spacing: -0.008em;
+}
+/* Texte agrandi : la rangée est assez haute pour deux lignes, une adresse n'est plus coupée. */
+[data-grand] .etape .valeur {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
 }
 .etape .vide-valeur {
   color: var(--texte-3);
@@ -72,7 +78,7 @@
 }
 
 .prix {
-  font: 620 var(--t-prix) / 1 var(--t-famille-titre);
+  font: 620 min(var(--t-prix), 16vw) / 1 var(--t-famille-titre);
   letter-spacing: -0.035em;
   font-variant-numeric: tabular-nums;
 }

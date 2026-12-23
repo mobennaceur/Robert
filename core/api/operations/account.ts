@@ -251,6 +251,26 @@ export const accountOps = {
       return { saved: true };
     },
   }),
+  'me.password': op({
+    method: 'PUT',
+    path: '/v1/me/password',
+    role: 'user',
+    tag: 'Comptes',
+    summary: 'Change le mot de passe et déconnecte les autres appareils du compte.',
+    input: s.obj({ current: s.text({ max: 200, label: 'Mot de passe actuel' }), next: password() }),
+    before: async ({ ports, actor }, i) => {
+      if (!(await ports.verify(i.current, actor?.passwordHash ?? '')))
+        fail('bad_credentials', { field: 'current', message: 'Le mot de passe actuel est incorrect.' });
+      return ports.hash(i.next);
+    },
+    run: async (ctx, _i, passwordHash) => {
+      await ctx.tx.update('account', ctx.me.id, { passwordHash });
+      for (const x of await ctx.tx.find('session', { accountId: ctx.me.id }))
+        if (x.id !== ctx.sessionId) await ctx.tx.remove('session', x.id);
+      await audit(ctx, 'me.password', ctx.me.id);
+      return { saved: true };
+    },
+  }),
   'me.client': op({
     method: 'PATCH',
     path: '/v1/me/client',

@@ -2,7 +2,8 @@ import { AttributionControl, LngLatBounds, Map as MapView, Marker, setWorkerUrl 
 import type { Line, Point } from '../../core/domain/geo.ts';
 import { mapStyle } from './map-style.ts';
 
-setWorkerUrl(new URL('map-worker.js', document.baseURI).href);
+// La fin de l'adresse n'est lue que par MapLibre : elle lui dit que ce fichier est un script classique.
+setWorkerUrl(new URL('map-worker.js#.cjs', document.baseURI).href);
 const sheet = document.createElement('link');
 sheet.rel = 'stylesheet';
 sheet.href = new URL('map.css', document.baseURI).href;
@@ -33,6 +34,8 @@ function dot(kind: 'depart' | 'arrivee' | 'voiture') {
       '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 18V13L6 6H18L21 13V18M3 13H21M3 18H21M7 18V20.5M17 18V20.5"/></svg>';
   return el;
 }
+
+const sameLine = (a: Line, b: Line) => a.length === b.length && String([a[0], a.at(-1)]) === String([b[0], b.at(-1)]);
 
 /** Carte du trajet : ruban froid du chauffeur jusqu'au départ, ruban chaud du client jusqu'à l'arrivée. */
 export function startMap(container: HTMLElement, first: MapState, onFail: () => void): MapHandle {
@@ -157,7 +160,8 @@ export function startMap(container: HTMLElement, first: MapState, onFail: () => 
   return {
     update(next) {
       const themed = next.theme !== state.theme;
-      const reframe = next.line !== state.line || !!next.approach !== !!state.approach;
+      // Le même trajet relu n'est pas un nouveau trajet : la carte garde le cadrage choisi par la personne.
+      const reframe = !sameLine(next.line, state.line) || !!next.approach !== !!state.approach;
       state = next;
       if (!loaded) return;
       if (themed) {

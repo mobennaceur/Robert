@@ -85,7 +85,8 @@
   gap: 6px;
   height: 66px;
   color: var(--texte-3);
-  font: 600 0.72rem / 1 var(--t-famille-texte);
+  /* Comme dans les applications d'Apple, la barre du bas ne grandit qu'un peu : les écrans, eux, suivent le réglage. */
+  font: 600 min(0.72rem, 14px) / 1 var(--t-famille-texte);
   text-decoration: none;
 }
 .onglets a[aria-current="page"] {

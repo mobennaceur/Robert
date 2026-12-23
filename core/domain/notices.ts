@@ -1,3 +1,4 @@
+import { NAME } from '../name.ts';
 import { local } from './time.ts';
 
 const at = (iso: string) => {
@@ -15,7 +16,7 @@ const TEXTS = {
   relay: (d: any) => ['Votre chauffeur n’est pas disponible', `La demande passe à ${d.driver ?? 'un confrère'}, au même prix.`],
   unassigned: (d: any) => [
     'Aucun chauffeur disponible',
-    `Course ${d.number}, ${at(d.pickupAt)}. ROBERT cherche une solution et vous répond.`,
+    `Course ${d.number}, ${at(d.pickupAt)}. ${NAME} cherche une solution et vous répond.`,
   ],
   approaching: (d: any) => ['Votre chauffeur est en route', `${d.driver} arrive en ${d.car}, ${d.plate}.`],
   arrived: (d: any) => ['Votre chauffeur est arrivé', `${d.driver} vous attend. ${d.car}, ${d.plate}.`],
@@ -25,7 +26,7 @@ const TEXTS = {
     `${d.number}, ${at(d.pickupAt)}.${d.fee ? ` Frais dus : ${d.fee}.` : ''}`,
   ],
   released: (d: any) => ['Votre chauffeur a dû se retirer', `Nous cherchons un remplaçant au même prix pour ${at(d.pickupAt)}.`],
-  taxi: () => ['Un taxi vous prend en charge', 'ROBERT paie l’écart de prix, dans la limite de 20 €.'],
+  taxi: () => ['Un taxi vous prend en charge', `${NAME} paie l’écart de prix, dans la limite de 20 €.`],
   introducer: (d: any) => ['Droit d’apport', `${d.amount} : un confrère a transporté l’un de vos clients.`],
   document_rejected: (d: any) => ['Pièce refusée', `${d.document} : ${d.reason}`],
   verified: () => ['Dossier accepté', 'Vous pouvez recevoir des demandes.'],
@@ -41,7 +42,7 @@ const TEXTS = {
 
 export type NoticeKind = keyof typeof TEXTS;
 export const noticeText = (kind: string, data: any): { title: string; body: string } => {
-  const [title, body] = TEXTS[kind as NoticeKind]?.(data) ?? ['ROBERT', ''];
+  const [title, body] = TEXTS[kind as NoticeKind]?.(data) ?? [NAME, ''];
   return { title, body };
 };
 export const euros = (cents: number) =>

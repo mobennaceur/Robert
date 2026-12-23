@@ -2,6 +2,7 @@ import { useState } from 'preact/hooks';
 import type { Output } from '../../../core/api/index.ts';
 import type { RideView } from '../../../core/api/lib.ts';
 import type { Check } from '../../../core/domain/pilot.ts';
+import { NAME } from '../../design/brand.tsx';
 import { Gauge } from '../../design/ribbon.tsx';
 import { Button, confirm, Field, Loading, Notice, Row, Sheet, Switch, toast } from '../../design/ui.tsx';
 import { euros, percent, phone, plural } from '../../format.ts';
@@ -48,7 +49,7 @@ export function Pilotage() {
       title={todo ? `${todo} à traiter` : 'Rien à traiter'}
       sub={
         mode.value === 'local'
-          ? 'Ce téléphone est sa propre plateforme : vous tenez aussi le rôle de l’équipe ROBERT.'
+          ? `Ce téléphone est sa propre plateforme : vous tenez aussi le rôle de l’équipe ${NAME}.`
           : undefined
       }
     >

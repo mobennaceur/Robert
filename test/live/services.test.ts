@@ -14,6 +14,7 @@ const DEFENSE = { lat: 48.8917, lon: 2.2389 };
 test('IGN : une gare et une adresse sont trouvées, avec leur ville', async () => {
   const stations = await geoplateforme.search('gare de lyon paris', VINCENNES);
   assert.ok(stations.length > 0);
+  assert.match(stations[0].label, /^Gare de Lyon, 75012 Paris$/, JSON.stringify(stations.map((s) => s.label)));
   assert.ok(distanceM(stations[0], { lat: 48.8443, lon: 2.3743 }) < 800, JSON.stringify(stations[0]));
   const [address] = await geoplateforme.search('10 rue de bercy paris');
   assert.match(address.label, /Bercy.*75012 Paris/i);

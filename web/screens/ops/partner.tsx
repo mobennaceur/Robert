@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { Output } from '../../../core/api/index.ts';
 import type { Address } from '../../../core/domain/geo.ts';
+import { NAME } from '../../design/brand.tsx';
 import { Button, Field, Notice, Row, Sheet, Switch, toast } from '../../design/ui.tsx';
 import { place } from '../../format.ts';
 import { copy } from '../../platform/native.ts';
@@ -121,7 +122,7 @@ export function PartnerSheet({ partner: p, open, onClose }: { partner: Partner |
           <Switch label="Visible des clients" on={active} onChange={setActive} />
           <Notice>
             <span class="petit">
-              Le commerce déduit l’avantage de l’addition. ROBERT n’encaisse et ne reverse rien au client.
+              Le commerce déduit l’avantage de l’addition. {NAME} n’encaisse et ne reverse rien au client.
             </span>
           </Notice>
           {p && (

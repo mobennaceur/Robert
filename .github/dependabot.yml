@@ -10,7 +10,11 @@ updates:
     directory: /
     schedule: { interval: monthly }
     commit-message: { prefix: "chore(ci)" }
+  # Images de base : corrections de sécurité seulement. Un changement de version majeure se décide, il ne se subit pas.
   - package-ecosystem: docker
     directory: /
-    schedule: { interval: monthly }
+    schedule: { interval: weekly }
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     commit-message: { prefix: "chore(deps)" }

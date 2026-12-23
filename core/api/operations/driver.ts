@@ -310,7 +310,7 @@ export const driverOps = {
     path: '/v1/driver/relays',
     role: 'driver',
     tag: 'Chauffeur',
-    summary: 'Désigne jusqu’à 5 confrères, dans l’ordre d’appel. Chaque confrère est reconnu par son adresse ROBERT.',
+    summary: 'Désigne jusqu’à 5 confrères, dans l’ordre d’appel. Chaque confrère est reconnu par l’identifiant de sa page.',
     input: s.obj({ slugs: s.list(s.text({ max: 80 }), PARAMS.dispatch.maxRelays) }),
     run: async (ctx, i) => {
       const driver = await myDriver(ctx, true);
@@ -558,7 +558,8 @@ export const driverOps = {
     path: '/v1/driver/rides',
     role: 'driver',
     tag: 'Chauffeur',
-    summary: 'Ajoute une course prise par téléphone. Le client rejoint la clientèle du chauffeur s’il était inconnu de ROBERT.',
+    summary:
+      'Ajoute une course prise par téléphone. Le client rejoint la clientèle du chauffeur s’il n’avait pas encore de compte.',
     input: s.obj({
       from: address(),
       to: address(),

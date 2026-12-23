@@ -2,6 +2,7 @@ import { useId, useState } from 'preact/hooks';
 import type { Output } from '../../../core/api/index.ts';
 import { addDays, local } from '../../../core/domain/time.ts';
 import { Cool, Warm } from '../../design/ribbon.tsx';
+import { textScale } from '../../design/text-size.ts';
 import { Button, IconButton, Loading, Notice } from '../../design/ui.tsx';
 import { clock, day, euros, place, plural, shortDay, time } from '../../format.ts';
 import { me, now, useData } from '../../platform/session.ts';
@@ -100,9 +101,9 @@ function gapText(d: Day): string {
   return best[1] - best[0] >= 60 ? ` Libre de ${clock(best[0])} à ${clock(best[1])}.` : '';
 }
 
-const ROW = 92;
 /** La journée en ruban vertical. L'espace entre deux courses suit le temps, avec un minimum pour rester lisible. */
 function DayRibbon({ data }: { data: Day }) {
+  const ROW = 92 * textScale.value ** 1.35;
   const id = useId();
   if (!data.rides.length) return null;
   let y = 14;

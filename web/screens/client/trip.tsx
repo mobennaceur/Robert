@@ -2,6 +2,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import type { RideView } from '../../../core/api/lib.ts';
 import { kmFor } from '../../../core/domain/loyalty.ts';
+import { NAME } from '../../design/brand.tsx';
 import { RideMap } from '../../design/map.tsx';
 import { StatusRibbon } from '../../design/ribbon.tsx';
 import { Button, confirm, Field, Loading, Notice, Row, Sheet, toast } from '../../design/ui.tsx';
@@ -69,14 +70,14 @@ function heading(r: RideView, eta: number | null): { title: ComponentChildren; s
     case 'taxi':
       return {
         title: 'Un taxi vous prend en charge',
-        sub: 'ROBERT paie l’écart de prix, dans la limite de 20 €. Gardez votre reçu.',
+        sub: `${NAME} paie l’écart de prix, dans la limite de 20 €. Gardez votre reçu.`,
       };
     default:
       return r.remote
         ? { title: `${name} n’est pas disponible`, sub: 'Choisissez un autre chauffeur ou une autre heure.' }
         : {
             title: 'Nous cherchons une solution',
-            sub: 'Aucun chauffeur n’est libre à cette heure. ROBERT vous répond avant le départ.',
+            sub: `Aucun chauffeur n’est libre à cette heure. ${NAME} vous répond avant le départ.`,
           };
   }
 }

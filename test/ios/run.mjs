@@ -62,6 +62,8 @@ sh('simctl', 'install', phone.id, copy);
 const first = await run(420);
 sh('simctl', 'terminate', phone.id, appId);
 await new Promise((ok) => setTimeout(ok, 2_000));
+// La personne agrandit le texte dans les réglages de son iPhone avant de rouvrir l'application.
+sh('simctl', 'ui', phone.id, 'content_size', 'accessibility-large');
 const second = await run(120);
 server.close();
 

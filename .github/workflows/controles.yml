@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
-        with: { node-version: 24, cache: npm }
+        with: { node-version: 26, cache: npm }
       - run: npm ci
       - name: Bibliothèques vulnérables
         run: npm audit --audit-level=high
@@ -44,7 +44,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
-        with: { node-version: 24, cache: npm }
+        with: { node-version: 26, cache: npm }
       - run: npm ci
       - run: npm run test:server
 
@@ -68,7 +68,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
-        with: { node-version: 24, cache: npm }
+        with: { node-version: 26, cache: npm }
       - uses: actions/setup-python@v7
         with: { python-version: "3.13", cache: pip, cache-dependency-path: test/e2e/requirements.txt }
       - run: npm ci
@@ -92,12 +92,18 @@ jobs:
           docker compose exec -T robert node -e "fetch('http://127.0.0.1:8080/v1/health').then((r) => r.json()).then(console.log)"
           curl -fsSk https://localhost/v1/health
           curl -fsSk https://localhost/ | grep -q 'name="robert-api" content="self"'
-      - name: Sauvegarde puis restauration
+      - name: Sauvegarde puis restauration, dans l'ordre du guide
         run: |
           docker compose up -d sauvegarde
           for i in $(seq 30); do ls sauvegardes/*.dump 2>/dev/null && break; sleep 1; done
-          docker compose exec -T base createdb -U robert essai
-          docker compose exec -T base pg_restore -U robert -d essai < "$(ls sauvegardes/*.dump | head -1)"
-          docker compose exec -T base psql -U robert -d essai -tAc "select count(*) from migration" | grep -qx 1
+          docker compose exec -T base psql -U robert -c "insert into setting values ('apres-sauvegarde', '1')"
+          docker compose stop robert
+          docker compose exec -T base dropdb -U robert --force robert
+          docker compose exec -T base createdb -U robert robert
+          docker compose exec -T base pg_restore -U robert -d robert < "$(ls sauvegardes/*.dump | head -1)"
+          docker compose start robert && docker compose up -d --wait --wait-timeout 60 robert
+          curl -fsSk https://localhost/v1/health
+          docker compose exec -T base psql -U robert -tAc "select count(*) from migration" | grep -qx 1
+          docker compose exec -T base psql -U robert -tAc "select count(*) from setting where id = 'apres-sauvegarde'" | grep -qx 0
       - if: failure()
         run: docker compose logs --tail 80

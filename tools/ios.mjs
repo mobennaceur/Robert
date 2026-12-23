@@ -7,7 +7,10 @@ rmSync(`${app}/public`, { recursive: true, force: true });
 cpSync('dist/ios', `${app}/public`, { recursive: true });
 
 const config = JSON.parse(readFileSync('capacitor.config.json', 'utf8'));
-writeFileSync(`${app}/capacitor.config.json`, JSON.stringify({ ...config, packageClassList: [] }, null, 2));
+const name = /export const NAME = '([^']+)'/.exec(readFileSync('core/name.ts', 'utf8'))[1];
+writeFileSync(`${app}/capacitor.config.json`, JSON.stringify({ ...config, appName: name, packageClassList: [] }, null, 2));
+const info = `${app}/Info.plist`;
+writeFileSync(info, readFileSync(info, 'utf8').replace(/(<key>CFBundleDisplayName<\/key>\s*<string>)[^<]*/, `$1${name}`));
 // Le projet attend ce fichier, même sans module Cordova.
 writeFileSync(
   `${app}/config.xml`,

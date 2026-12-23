@@ -1,5 +1,6 @@
-/** Nom de travail. Il n'existe qu'ici : en changer ne demande qu'une ligne, puis la nouvelle signature. */
-export const NAME = 'ROBERT';
+import { NAME } from '../../core/name.ts';
+
+export { NAME };
 
 /**
  * Monogramme : deux rubans parallèles suivent la même route. Le ruban extérieur, chaud, est celui du client ;

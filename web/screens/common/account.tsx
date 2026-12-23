@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { NAME } from '../../design/brand.tsx';
 import { Icon } from '../../design/icons.tsx';
 import { setTheme, type ThemeChoice, themeChoice } from '../../design/theme.ts';
@@ -30,7 +30,7 @@ declare const __VERSION__: string;
 
 export function Account() {
   const m = me.value;
-  const [sheet, setSheet] = useState<'identity' | 'server' | 'place' | null>(null);
+  const [sheet, setSheet] = useState<'identity' | 'password' | 'server' | 'place' | null>(null);
   if (!m) return null;
   const driver = space.value === 'driver';
   const local = mode.value === 'local';
@@ -72,6 +72,7 @@ export function Account() {
           href="#/notifications"
         />
         <Row icon="edit" title="Identité et téléphone" onClick={() => setSheet('identity')} />
+        {!local && <Row icon="shield" title="Mot de passe" onClick={() => setSheet('password')} />}
         {driver ? (
           <>
             <Row icon="doc" title="Mon dossier" text="Pièces, véhicule et entreprise" href="#/dossier" />
@@ -176,6 +177,7 @@ export function Account() {
       </p>
       <Identity open={sheet === 'identity'} onClose={() => setSheet(null)} />
       <ServerSheet open={sheet === 'server'} onClose={() => setSheet(null)} />
+      <PasswordSheet open={sheet === 'password'} onClose={() => setSheet(null)} />
       <SavePlace open={sheet === 'place'} onClose={() => setSheet(null)} />
     </Screen>
   );
@@ -308,6 +310,46 @@ function Identity({ open, onClose }: { open: boolean; onClose: () => void }) {
   );
 }
 
+/** Mode connecté : le changement déconnecte les autres téléphones du compte. */
+function PasswordSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const [current, setCurrent] = useState('');
+  const [next, setNext] = useState('');
+  useEffect(() => {
+    setCurrent('');
+    setNext('');
+  }, [open]);
+  return (
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title="Mot de passe"
+      footer={
+        <Button
+          onClick={async () => {
+            await call('me.password', { current, next });
+            toast('Le mot de passe est changé. Vos autres appareils sont déconnectés.');
+            onClose();
+          }}
+        >
+          Changer le mot de passe
+        </Button>
+      }
+    >
+      <div class="pile pile-5">
+        <Field label="Mot de passe actuel" type="password" value={current} onInput={setCurrent} autoComplete="current-password" />
+        <Field
+          label="Nouveau mot de passe"
+          type="password"
+          value={next}
+          onInput={setNext}
+          autoComplete="new-password"
+          hint="Dix caractères au moins"
+        />
+      </div>
+    </Sheet>
+  );
+}
+
 function ServerSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [address, setAddress] = useState(server.value ?? '');
   const [wrong, setWrong] = useState<string | null>(null);
@@ -320,7 +362,7 @@ function ServerSheet({ open, onClose }: { open: boolean; onClose: () => void }) 
       if (body?.app !== 'robert') throw new Error();
       setServer(base);
     } catch {
-      setWrong('Aucun serveur ROBERT ne répond à cette adresse.');
+      setWrong(`Aucun serveur ${NAME} ne répond à cette adresse.`);
     }
   };
   return (
@@ -391,7 +433,7 @@ export function Privacy() {
         <p>
           {local
             ? 'Tout est enregistré dans ce téléphone et n’en sort pas, sauf les demandes ci-dessous.'
-            : 'Vos données sont enregistrées sur le serveur ROBERT que vous avez choisi.'}
+            : `Vos données sont enregistrées sur le serveur ${NAME} que vous avez choisi.`}
         </p>
         <div>
           <h2 class="fort">Adresses et itinéraires</h2>

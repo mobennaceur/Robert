@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import type { Output } from '../../../core/api/index.ts';
 import { DOCUMENTS, type DocumentKind, documentLabel } from '../../../core/domain/compliance.ts';
 import type { Address } from '../../../core/domain/geo.ts';
+import { NAME } from '../../design/brand.tsx';
 import { Icon } from '../../design/icons.tsx';
 import { Button, Choice, Field, Loading, Notice, Row, run, Sheet, Stepper, toast } from '../../design/ui.tsx';
 import { place, plainDate } from '../../format.ts';
@@ -116,7 +117,7 @@ export function DriverFile() {
               <Notice>
                 <span class="petit">
                   En mode autonome, vous vérifiez vous-même les pièces dans Compte, puis Pilotage. En service réel, c’est l’équipe
-                  ROBERT.
+                  {NAME}.
                 </span>
               </Notice>
             </>

@@ -1,8 +1,9 @@
 import { useState } from 'preact/hooks';
 import { PARAMS } from '../../../core/domain/params.ts';
 import { local } from '../../../core/domain/time.ts';
+import { NAME } from '../../design/brand.tsx';
 import { Gauge } from '../../design/ribbon.tsx';
-import { Button, Choice, Field, IconButton, Loading, Row, Sheet, toast } from '../../design/ui.tsx';
+import { Button, Choice, Field, IconButton, Loading, Notice, Row, Sheet, toast } from '../../design/ui.tsx';
 import { euros, km, month as monthName, plural } from '../../format.ts';
 import { saveFile } from '../../platform/native.ts';
 import { call, now, useData } from '../../platform/session.ts';
@@ -45,6 +46,12 @@ export function Revenue() {
             nets de prélèvement, sur {plural(d.rides, 'course')}
             {d.rides > 0 && ` et ${km(d.km * 1000)}`}. Avant vos charges.
           </p>
+          <div style={{ marginTop: 14 }}>
+            <Notice>
+              Rien n’est prélevé pendant le test : vous encaissez le prix entier. Ce décompte montre ce que vous garderiez aux
+              conditions prévues.
+            </Notice>
+          </div>
           {d.rides > 0 && (
             <div class="barres" style={{ marginTop: 22 }} role="img" aria-label={`Revenu par jour, maximum ${euros(top)}`}>
               {bars.map((v, i) => (
@@ -89,7 +96,7 @@ export function Revenue() {
                   total={d.byOrigin.own + d.byOrigin.peer + d.byOrigin.robert}
                 />
                 <Share
-                  label="Réseau ROBERT"
+                  label={`Réseau ${NAME}`}
                   value={d.byOrigin.robert}
                   total={d.byOrigin.own + d.byOrigin.peer + d.byOrigin.robert}
                 />
@@ -185,7 +192,7 @@ function TrialSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
           hint="Sur vos applications habituelles, commission déduite, attente et approche comprises. Il sert à comparer honnêtement."
         />
         <div class="champ">
-          <span class="repere">Si ROBERT ouvrait demain, je choisirais</span>
+          <span class="repere">Si {NAME} ouvrait demain, je choisirais</span>
           <Choice
             label="Formule"
             value={chosen ?? 'C'}
@@ -200,7 +207,7 @@ function TrialSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
             {chosen === 'A' && 'Une commission unique de 15 % sur toutes les courses.'}
             {chosen === 'B' && 'Un abonnement de 119 € TTC par mois, plus 4 % de frais techniques.'}
             {(!chosen || chosen === 'C') &&
-              `4 % pour vos clients, 15 % pour un relais, 20 % pour un client ROBERT. Commission plafonnée à ${euros(PARAMS.fees.monthlyCap, { round: true })} par mois.`}
+              `4 % pour vos clients, 15 % pour un relais, 20 % pour un client ${NAME}. Commission plafonnée à ${euros(PARAMS.fees.monthlyCap, { round: true })} par mois.`}
           </span>
         </div>
       </div>

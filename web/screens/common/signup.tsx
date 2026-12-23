@@ -168,6 +168,7 @@ export function SignIn() {
         />
         <Field label="Mot de passe" type="password" value={password} onInput={setPassword} autoComplete="current-password" />
         <Button type="submit">Se connecter</Button>
+        <p class="petit doux">Mot de passe oublié ? La personne qui gère ce serveur peut vous en donner un nouveau.</p>
       </form>
     </Screen>
   );

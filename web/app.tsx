@@ -122,7 +122,7 @@ export function App() {
   else if (!p || (found && !signed)) screen = <Welcome />;
   else
     screen = (
-      <Screen cap="ROBERT" parent="" right={<span />} title="Page introuvable">
+      <Screen cap={NAME} parent="" right={<span />} title="Page introuvable">
         <p class="vide">Cette adresse n’existe pas ou plus.</p>
       </Screen>
     );
