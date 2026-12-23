@@ -23,17 +23,18 @@ export type Profile =
 export type RouteInfo = { line: Line; meters: number; seconds: number; estimated?: boolean };
 
 export type Order =
-  | { kind: 'search'; from: Address; to: Address; route: RouteInfo }
+  | { kind: 'search'; from: Address; to: Address }
   | { kind: 'forget' }
-  /** Sans chauffeur, la demande est ouverte à tous ceux qui sont assez près. */
-  | { kind: 'request'; driverId?: string }
+  /** Sans chauffeur, la demande est ouverte à tous ceux qui sont assez près. `price` : le prix que la personne a sous les yeux. */
+  | { kind: 'request'; driverId?: string; price?: number }
+  /** Le client annule sa demande ou sa course ; le chauffeur rend une course qu'il ne peut plus assurer. */
   | { kind: 'cancel' }
   | { kind: 'aboard' }
   | { kind: 'home' }
   | { kind: 'online' }
   | { kind: 'offline' }
   | { kind: 'pause' }
-  | { kind: 'openReturn'; to: Address; discount: number; maxDetourMin: number; line?: Line }
+  | { kind: 'openReturn'; to: Address; discount: number; maxDetourMin: number }
   | { kind: 'closeReturn' }
   | { kind: 'take'; requestId: string }
   | { kind: 'pass'; requestId: string }
@@ -121,6 +122,8 @@ export type DriverView = {
   role: 'driver';
   state: 'off' | 'free' | 'return' | 'approach' | 'arrived' | 'ride' | 'pause';
   direction: { to: Address; discount: number; maxDetourMin: number; line: Line | null; seenBy: number } | null;
+  /** Secteur proche où l'on cherche le plus. Donné à un chauffeur libre qui n'a aucune demande. */
+  hint: { at: LngLat; searching: number; minutes: number } | null;
   requests: DriverRequest[];
   ride: RideView | null;
   day: { net: number; rides: number; returns: number; onlineS: number; emptyM: number; paidM: number };
@@ -138,7 +141,8 @@ export type PublicCar = [
   electric: 0 | 1,
   taxiFree: 0 | 1,
 ];
-export type PublicDirection = { id: string; line: Line; toward: string; inMin: number; electric: boolean };
+/** Direction ouverte : le trajet d'un retour, sans son début, et la distance déjà parcourue arrondie à cent mètres. */
+export type PublicDirection = { id: string; line: Line; from: number; toward: string; inMin: number; electric: boolean };
 export type DemandCell = [cell: string, present: number, searching: number, requesting: number];
 export type Place = { id: string; name: string; what: string; at: LngLat; amount: number; label: string };
 export type ClientTile = { role: 'client'; tile: string; cars: PublicCar[]; directions: PublicDirection[]; places: Place[] };
@@ -157,8 +161,9 @@ export type ToServer =
   | { t: 'order'; n: string; order: Order };
 export type ToPhone =
   | { t: 'welcome'; id: string; realm: Realm; now: number; display: Display }
-  | { t: 'city'; tiles: CityTile[]; now: number }
-  | { t: 'me'; me: Me; now: number }
+  /** `lines` : tracés cités pour la première fois. Partout ailleurs, un tracé est remplacé par son numéro. */
+  | { t: 'city'; tiles: CityTile[]; now: number; lines?: Record<string, Line> }
+  | { t: 'me'; me: Me; now: number; lines?: Record<string, Line> }
   | { t: 'reply'; n: string; reply: Reply }
   | { t: 'bye'; reason: string };
 

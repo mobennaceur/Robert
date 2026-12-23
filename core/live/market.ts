@@ -1,0 +1,135 @@
+import type { Point } from '../domain/geo.ts';
+import { PARAMS } from '../domain/params.ts';
+import { price as fullPrice, sectorFloor, takeRate } from '../domain/pricing.ts';
+import { cellOf } from './grid.ts';
+import type { DriverRequest, Proposal, RouteInfo } from './protocol.ts';
+import { type Client, type Driver, isLive, LIVE, remaining, type State } from './state.ts';
+
+/** Prix, propositions et gain réel : les règles d'échange entre un client et des chauffeurs. */
+const TAKE = takeRate('robert');
+export const netOf = (price: number) => Math.round(price * (1 - TAKE));
+const toHalf = (cents: number) => Math.ceil(cents / 50) * 50;
+
+export const fare = (route: RouteInfo, now: number) =>
+  fullPrice({
+    tariff: PARAMS.defaultTariff,
+    distanceM: route.meters,
+    durationS: route.seconds,
+    pickupAt: new Date(now).toISOString(),
+    takeRate: TAKE,
+  }).total;
+
+/** Prix d'un retour : la remise du chauffeur, sans descendre sous les minimums du secteur. */
+const returnFare = (full: number, discount: number, route: RouteInfo) =>
+  Math.min(full, toHalf(Math.max(full * (1 - discount), sectorFloor(route.meters, route.seconds, TAKE))));
+
+/** Minutes à vide que la course ajoute au retour : approche, puis fin de retour, moins le retour seul. */
+export const detourMin = (s: State, start: Point, ride: { from: Point; to: Point }, home: Point) =>
+  s.minutes(start, ride.from) + s.minutes(ride.to, home) - s.minutes(start, home);
+
+const free = (d: Driver) => d.state === 'free' || d.state === 'return';
+
+/** Chauffeurs libres à moins de quinze minutes. */
+export function near(s: State, from: Point, now: number): Driver[] {
+  const out: Driver[] = [];
+  for (const p of s.people.values())
+    if (p.role === 'driver' && free(p) && isLive(p, now) && s.minutes(p.at as Point, from) <= LIVE.maxWaitMin) out.push(p);
+  return out;
+}
+
+export function proposals(s: State, c: Client, now: number, max: number = LIVE.proposals): Proposal[] {
+  const { search } = c;
+  if (!search) return [];
+  const { from, to, route, sponsor, refused } = search;
+  const full = fare(route, now);
+  const list: { rank: number; proposal: Proposal }[] = [];
+  for (const d of s.people.values()) {
+    if (d.role !== 'driver' || refused.has(d.id) || !isLive(d, now)) continue;
+    const ride = d.rideId ? s.rides.get(d.rideId) : null;
+    // Un chauffeur qui dépose quelqu'un bientôt peut déjà être proposé, s'il a ouvert son retour.
+    const landing = !!ride && !!d.direction && (ride.state === 'onboard' || ride.state === 'door');
+    if (!landing && !free(d)) continue;
+    const start = ride && landing ? ride.to : (d.at as Point);
+    const wait = (ride && landing ? remaining(ride) : 0) + s.minutes(start, from);
+    if (wait > LIVE.maxWaitMin) continue;
+    // Avec un retour ouvert, un chauffeur n'est proposé que si la course va dans son sens.
+    if (d.direction && detourMin(s, start, { from, to }, d.direction.to) > d.direction.maxDetourMin) continue;
+    const price = d.direction ? returnFare(full, d.direction.discount, route) : full;
+    const known = s.met.has(`${c.id}|${d.id}`);
+    const { plate: _, ...car } = d.profile.car;
+    list.push({
+      rank: price / 100 + wait * 0.6 - (known ? 4 : 0),
+      proposal: {
+        driverId: d.id,
+        name: d.profile.name,
+        kind: d.direction ? 'return' : 'direct',
+        price: Math.max(0, price - (sponsor?.amount ?? 0)),
+        full,
+        waitMin: Math.max(1, Math.round(wait)),
+        toward: d.direction?.to.label ?? null,
+        car,
+        note: d.profile.note ?? null,
+        known,
+      },
+    });
+  }
+  const sorted = list.sort((a, b) => a.rank - b.rank).map((x) => x.proposal);
+  const top = sorted.slice(0, max);
+  // Au moins une voiture qui vient exprès, s'il y en a une : le client garde le choix entre prix et délai.
+  const direct = sorted.find((p) => p.kind === 'direct');
+  if (direct && max > 1 && top.length && !top.includes(direct)) top[top.length - 1] = direct;
+  return top;
+}
+
+/** Personnes en recherche dont le trajet irait avec le retour ouvert d'un chauffeur. */
+export function lookingAlong(s: State, d: Driver): number {
+  if (!d.at || !d.direction) return 0;
+  let n = 0;
+  for (const p of s.people.values())
+    if (p.role === 'client' && p.state === 'search' && p.search)
+      if (detourMin(s, d.at, p.search, d.direction.to) <= d.direction.maxDetourMin) n++;
+  return n;
+}
+
+/**
+ * Demandes qu'un chauffeur peut prendre, avec leur gain réel : net, trajets à vide, coût au kilomètre,
+ * et ce que devient son revenu par heure. Le lieu exact du client n'y figure pas.
+ */
+export function requestsFor(s: State, d: Driver): DriverRequest[] {
+  const { at } = d;
+  if (!at) return [];
+  const home = d.direction?.to ?? d.profile.home ?? null;
+  const alone = home ? s.minutes(at, home) : 8;
+  const hours = d.day.onlineS / 3600;
+  const list: DriverRequest[] = [];
+  for (const r of s.requests.values()) {
+    const mine = r.driverId === d.id;
+    if ((r.driverId && !mine) || d.passed.has(r.id)) continue;
+    const approach = s.minutes(at, r.from);
+    if (!mine && approach > LIVE.maxWaitMin) continue;
+    const rideMin = r.route.seconds / 60;
+    const tail = home ? s.minutes(r.to, home) : 8;
+    const net = netOf(r.price);
+    // Vingt kilomètres à l'heure en ville : le coût d'usage suit les minutes ajoutées.
+    const cost = ((approach + rideMin + tail - alone) / 60) * 20 * LIVE.costPerKm;
+    list.push({
+      id: r.id,
+      mine,
+      kind: r.proposal?.kind ?? 'direct',
+      name: s.people.get(r.clientId)?.profile.name ?? 'Client',
+      cell: cellOf(r.from),
+      to: { ...r.to },
+      line: r.shown,
+      meters: Math.round(r.route.meters),
+      price: r.price,
+      net,
+      approachMin: Math.max(1, Math.round(approach)),
+      rideMin: Math.max(1, Math.round(rideMin)),
+      extraMin: Math.round(approach + tail - alone),
+      hourBefore: Math.round(d.day.net / Math.max(0.25, hours + alone / 60)),
+      hourAfter: Math.round((d.day.net + net - cost) / Math.max(0.25, hours + (approach + rideMin + tail) / 60)),
+      expiresAt: r.expiresAt,
+    });
+  }
+  return list.sort((a, b) => Number(b.mine) - Number(a.mine) || b.hourAfter - a.hourAfter).slice(0, 8);
+}

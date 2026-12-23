@@ -1,152 +1,66 @@
-import { type Address, distanceM, type Line, type Point } from '../domain/geo.ts';
-import { PARAMS, type Tariff } from '../domain/params.ts';
-import { price as fullPrice, sectorFloor, takeRate } from '../domain/pricing.ts';
-import { cellCenter, cellOf, type LngLat, tileOf } from './grid.ts';
+import { distanceM, type Point, roughRoute } from '../domain/geo.ts';
+import { cellCenter } from './grid.ts';
+import { fare, lookingAlong, near, netOf, proposals, requestsFor } from './market.ts';
 import type {
   CityTile,
   ClientView,
-  DemandCell,
-  Display,
-  DriverRequest,
   DriverView,
   Me,
   Order,
   Place,
   Profile,
-  Proposal,
-  Realm,
   Reply,
   RideState,
   RideView,
+  Role,
   RouteInfo,
   Sponsor,
 } from './protocol.ts';
+import { aheadOf, type CityTiles, drawCity, emptyTile } from './sight.ts';
+import {
+  type Client,
+  type Driver,
+  LIVE,
+  ll,
+  type Request,
+  type Ride,
+  type RideStep,
+  remaining,
+  type State,
+  type WorldOptions,
+} from './state.ts';
 import { Track } from './track.ts';
 
-/** Durées et seuils du temps réel, en secondes sauf mention contraire. */
-export const LIVE = {
-  answer: 30,
-  openRequest: 600,
-  search: 600,
-  door: 120,
-  presence: 60,
-  /** Âge au-delà duquel une position n'est plus proposée ni montrée. */
-  stale: 45,
-  late: 15,
-  delay: 20,
-  maxWaitMin: 15,
-  proposals: 3,
-  minCrowd: 5,
-  /** Distance cachée au début d'une direction, et autour des adresses d'une course en cours. */
-  blurM: 280,
-  meetM: 150,
-  costPerKm: 18,
-} as const;
+export { LIVE, type WorldOptions } from './state.ts';
 
-type Fix = { t: number; lon: number; lat: number };
-type Person = {
-  id: string;
-  joined: number;
-  seen: number;
-  at: Point | null;
-  fixT: number;
-  heading: number | null;
-  notice: { id: number; text: string } | null;
-};
-type Client = Person & {
-  role: 'client';
-  profile: Extract<Profile, { role: 'client' }>;
-  state: ClientView['state'];
-  search: { from: Address; to: Address; route: RouteInfo; since: number; sponsor: Sponsor | null; refused: Set<string> } | null;
-  requestId: string | null;
-  rideId: string | null;
-};
-type Driver = Person & {
-  role: 'driver';
-  profile: Extract<Profile, { role: 'driver' }>;
-  state: DriverView['state'];
-  direction: { to: Address; discount: number; maxDetourMin: number; line: Line | null } | null;
-  rideId: string | null;
-  alias: string;
-  trail: Fix[];
-  passed: Set<string>;
-  day: DriverView['day'];
-};
-type Request = {
-  id: string;
-  clientId: string;
-  driverId: string | null;
-  proposal: Proposal | null;
-  from: Address;
-  to: Address;
-  route: RouteInfo;
-  price: number;
-  sponsor: Sponsor | null;
-  expiresAt: number;
-};
-type Ride = {
-  id: string;
-  clientId: string;
-  driverId: string;
-  kind: 'return' | 'direct';
-  state: RideState;
-  from: Address;
-  to: Address;
-  route: RouteInfo;
-  track: Track;
-  approach: RouteInfo | null;
-  approachTrack: Track | null;
-  price: number;
-  sponsor: Sponsor | null;
-  signal: number;
-  meters: number;
-  at: Partial<Record<RideState, number>>;
-  doorUntil: number | null;
-};
-export type Finished = {
-  ride: Pick<Ride, 'id' | 'clientId' | 'driverId' | 'kind' | 'from' | 'to' | 'price' | 'sponsor' | 'at'>;
-  meters: number;
-};
-
-export type WorldOptions = {
-  realm: Realm;
-  display: Display;
-  /** Trajet d'approche : calculé par le réseau embarqué en simulation, par un service en réel. */
-  route: (a: Point, b: Point) => RouteInfo;
-  /** Durée rapide entre deux points, pour comparer des dizaines de chauffeurs. */
-  minutes?: (a: Point, b: Point) => number;
-  random?: () => number;
-  places?: Place[];
-  /** Personnes déjà conduites par un chauffeur : elles le retrouvent en tête. */
-  knows?: (clientId: string, driverId: string) => boolean;
-  onFinish?: (f: Finished) => void;
-};
-
-const TAKE = takeRate('robert');
 /** Vingt kilomètres à l'heure sur un trajet rallongé d'un tiers par les rues. */
 const roughMinutes = (a: Point, b: Point) => (distanceM(a, b) * 1.35) / 333;
-const half = (cents: number) => Math.ceil(cents / 50) * 50;
-const ll = (p: Point): LngLat => [Number(p.lon.toFixed(5)), Number(p.lat.toFixed(5))];
+const rough = (a: Point, b: Point): RouteInfo => {
+  const r = roughRoute(a, b);
+  return { line: r.line, meters: Math.max(1, r.distanceM), seconds: Math.max(1, r.durationS), estimated: true };
+};
+const yes: Reply = { ok: true };
+const no = (reason: string): Reply => ({ ok: false, reason });
 
 /**
  * Le monde temps réel. Il reçoit des ordres, applique les règles et donne à chaque personne la vue qui lui revient.
  * Il ne connaît ni le réseau ni l'écran : le même code tourne sur le serveur, dans la simulation et chez l'organisateur d'un essai.
  */
-export class World {
+export class World implements State {
   readonly options: WorldOptions;
-  private people = new Map<string, Client | Driver>();
-  private requests = new Map<string, Request>();
-  private rides = new Map<string, Ride>();
+  readonly people = new Map<string, Client | Driver>();
+  readonly requests = new Map<string, Request>();
+  readonly rides = new Map<string, Ride>();
+  /** Paires « client|chauffeur » qui ont déjà fait une course ensemble. */
+  readonly met = new Set<string>();
+  readonly minutes: (a: Point, b: Point) => number;
   private changed = new Set<string>();
+  private steps: RideStep[] = [];
   private counter = 0;
-  private spent = new Map<string, number>();
+  /** Aides de lieux déjà utilisées : « lieu|client » et le jour. */
+  private spent = new Map<string, string>();
   private random: () => number;
-  private minutes: (a: Point, b: Point) => number;
-  private shared: { now: number; clients: Map<string, CityTile>; drivers: Map<string, CityTile> } = {
-    now: -1,
-    clients: new Map(),
-    drivers: new Map(),
-  };
+  private drawn: CityTiles | null = null;
 
   constructor(options: WorldOptions) {
     this.options = options;
@@ -160,15 +74,16 @@ export class World {
   join(id: string, profile: Profile, now: number): void {
     if (id.startsWith('s-') !== (this.options.realm === 'simulation')) throw new Error('Identifiant étranger à ce monde');
     const known = this.people.get(id);
-    if (known && known.role === profile.role) {
+    if (known && (known.role === profile.role || known.rideId)) {
       known.seen = now;
-      known.profile = profile as never;
+      if (known.role === profile.role) known.profile = profile as never;
       this.touch(id);
       return;
     }
-    const person = { id, joined: now, seen: now, at: null, fixT: 0, heading: null, notice: null };
+    if (known) this.leave(id);
+    const person = { id, joined: now, seen: now, at: null, fixT: 0, heading: null, notice: null, rideId: null };
     if (profile.role === 'client')
-      this.people.set(id, { ...person, role: 'client', profile, state: 'present', search: null, requestId: null, rideId: null });
+      this.people.set(id, { ...person, role: 'client', profile, state: 'present', search: null, requestId: null });
     else
       this.people.set(id, {
         ...person,
@@ -176,8 +91,7 @@ export class World {
         profile,
         state: 'off',
         direction: null,
-        rideId: null,
-        alias: this.alias(),
+        alias: Math.floor(this.random() * 2 ** 40).toString(36),
         trail: [],
         passed: new Set(),
         day: { net: 0, rides: 0, returns: 0, onlineS: 0, emptyM: 0, paidM: 0 },
@@ -207,111 +121,92 @@ export class World {
   position(id: string, at: Point, now: number, heading: number | null = null): boolean {
     const p = this.people.get(id);
     if (!p) return false;
-    // Plus de 200 km/h entre deux mesures : la position est fausse, ou falsifiée.
-    const limit = this.options.realm === 'simulation' ? 600 : 56;
-    if (p.at && p.fixT && distanceM(p.at, at) > 150 + limit * Math.max(1, (now - p.fixT) / 1000)) return false;
-    if (p.role === 'driver' && p.at) {
-      const m = distanceM(p.at, at);
-      const ride = p.rideId ? this.rides.get(p.rideId) : null;
-      if (p.state !== 'off' && p.state !== 'pause') {
-        if (ride?.state === 'onboard') p.day.paidM += m;
-        else p.day.emptyM += m;
-      }
+    p.seen = now;
+    if (p.at && p.fixT) {
+      // Plus de 200 km/h entre deux mesures : la position est fausse, ou falsifiée.
+      const most = 150 + (this.options.realm === 'simulation' ? 600 : 56) * Math.max(1, (now - p.fixT) / 1000);
+      if (distanceM(p.at, at) > most) return false;
     }
+    if (p.role === 'driver') this.odometer(p, at);
     p.at = { lat: at.lat, lon: at.lon };
     p.heading = heading;
     p.fixT = now;
-    p.seen = now;
     if (p.role === 'driver') {
       p.trail.push({ t: now, lon: at.lon, lat: at.lat });
-      while (p.trail.length > 2 && p.trail[1].t < now - LIVE.delay * 1000 - 5000) p.trail.shift();
+      while (p.trail.length > 2 && p.trail[1].t < now - LIVE.delay * 1000 - 10_000) p.trail.shift();
+      const ride = p.rideId ? this.rides.get(p.rideId) : null;
+      if (ride) this.advance(ride, p, now);
+      else if (p.direction && distanceM(at, p.direction.to) < LIVE.meetM) {
+        this.driverOrder(p, { kind: 'closeReturn' }, now);
+        this.tell(p.id, 'Vous êtes arrivé. Votre retour est fermé.');
+      } else if (p.direction?.line && new Track(p.direction.line).nearest([at.lon, at.lat]).offM > 120) this.aim(p);
     }
-    const ride = p.rideId ? this.rides.get(p.rideId) : null;
-    if (ride) this.advance(ride, p, now);
     return true;
+  }
+  private odometer(d: Driver, at: Point) {
+    if (!d.at || d.state === 'off' || d.state === 'pause') return;
+    const m = distanceM(d.at, at);
+    if (d.state === 'ride') d.day.paidM += m;
+    else d.day.emptyM += m;
   }
 
   // Ordres
 
-  apply(id: string, order: Order, now: number): Reply {
+  /** `route` accompagne une recherche : l'hôte la calcule, jamais le téléphone, dont le prix dépendrait. */
+  apply(id: string, order: Order, now: number, route?: RouteInfo): Reply {
     const p = this.people.get(id);
     if (!p) return no('Votre session a expiré. Rouvrez l’application.');
     p.seen = now;
-    const reply = p.role === 'client' ? this.clientOrder(p, order, now) : this.driverOrder(p, order, now);
+    const reply = p.role === 'client' ? this.clientOrder(p, order, now, route) : this.driverOrder(p, order, now);
     if (reply.ok) this.touch(id);
     return reply;
   }
 
-  private clientOrder(c: Client, o: Order, now: number): Reply {
+  private clientOrder(c: Client, o: Order, now: number, route?: RouteInfo): Reply {
+    const ride = c.rideId ? this.rides.get(c.rideId) : null;
     switch (o.kind) {
       case 'search': {
-        if (c.state === 'ride') return no('Une course est déjà en cours.');
+        if (ride) return no('Une course est déjà en cours.');
+        if (distanceM(o.from, o.to) < 200) return no('Le départ et l’arrivée sont au même endroit.');
         this.dropRequest(c);
+        const { from, to } = o;
         c.search = {
-          from: o.from,
-          to: o.to,
-          route: o.route,
+          from,
+          to,
+          route: route ?? rough(from, to),
           since: now,
-          sponsor: this.sponsorFor(c.id, o.to),
+          sponsor: this.sponsorFor(c.id, to, now),
           refused: new Set(),
         };
         c.state = 'search';
         return yes;
       }
       case 'forget': {
-        if (c.state === 'ride') return no('Une course est déjà en cours.');
+        if (ride) return no('Une course est déjà en cours.');
         this.dropRequest(c);
         c.search = null;
         c.state = 'present';
         return yes;
       }
-      case 'request': {
-        if (c.state !== 'search' || !c.search) return no('Choisissez d’abord une destination.');
-        const proposal = o.driverId ? this.proposals(c, now, 12).find((x) => x.driverId === o.driverId) : null;
-        if (o.driverId && !proposal) {
-          this.touch(c.id);
-          return no('Cette voiture vient de prendre quelqu’un d’autre.');
-        }
-        const { from, to, route, sponsor } = c.search;
-        const r: Request = {
-          id: this.id('d'),
-          clientId: c.id,
-          driverId: o.driverId ?? null,
-          proposal: proposal ?? null,
-          from,
-          to,
-          route,
-          sponsor,
-          price:
-            proposal?.price !== undefined ? proposal.price + (sponsor?.amount ?? 0) : this.fare(PARAMS.defaultTariff, route, now),
-          expiresAt: now + (o.driverId ? LIVE.answer : LIVE.openRequest) * 1000,
-        };
-        this.requests.set(r.id, r);
-        c.requestId = r.id;
-        c.state = 'request';
-        this.warn(r);
-        return yes;
-      }
+      case 'request':
+        return this.ask(c, o, now);
       case 'cancel': {
         if (c.state === 'request') {
           this.dropRequest(c);
           c.state = 'search';
           return yes;
         }
-        const ride = c.rideId ? this.rides.get(c.rideId) : null;
         if (!ride || (ride.state !== 'approach' && ride.state !== 'arrived')) return no('Il n’y a rien à annuler.');
         this.tell(ride.driverId, `${c.profile.name} a annulé.`);
         this.close(ride, 'cancelled', now);
         return yes;
       }
       case 'aboard': {
-        const ride = c.rideId ? this.rides.get(c.rideId) : null;
         if (ride?.state !== 'arrived') return no('La voiture n’est pas encore là.');
         this.board(ride, now);
         return yes;
       }
       case 'home': {
-        const ride = c.rideId ? this.rides.get(c.rideId) : null;
         if (ride?.state !== 'door') return no('La course n’est pas terminée.');
         this.tell(ride.driverId, `${c.profile.name} est à l’intérieur.`);
         this.close(ride, 'done', now);
@@ -322,28 +217,69 @@ export class World {
     }
   }
 
+  private ask(c: Client, o: Extract<Order, { kind: 'request' }>, now: number): Reply {
+    if (c.state !== 'search' || !c.search) return no('Choisissez d’abord une destination.');
+    const proposal = o.driverId ? proposals(this, c, now, 999).find((x) => x.driverId === o.driverId) : null;
+    if (o.driverId && !proposal) {
+      this.touch(c.id);
+      return no('Cette voiture vient de prendre quelqu’un d’autre.');
+    }
+    const { from, to, route, sponsor } = c.search;
+    const help = sponsor?.amount ?? 0;
+    const pays = proposal ? proposal.price : Math.max(0, fare(route, now) - help);
+    if (o.price !== undefined && pays > o.price) {
+      this.touch(c.id);
+      return no('Le prix vient de changer. Regardez-le avant de confirmer.');
+    }
+    const track = new Track(route.line);
+    const r: Request = {
+      id: this.id('d'),
+      clientId: c.id,
+      driverId: o.driverId ?? null,
+      proposal: proposal ?? null,
+      from,
+      to,
+      route,
+      sponsor,
+      price: pays + help,
+      expiresAt: now + (o.driverId ? LIVE.answer : LIVE.openRequest) * 1000,
+      shown: track.slice(Math.min(LIVE.blurM, track.meters / 4), track.meters),
+    };
+    this.requests.set(r.id, r);
+    c.requestId = r.id;
+    c.state = 'request';
+    this.warn(r);
+    return yes;
+  }
+
   private driverOrder(d: Driver, o: Order, now: number): Reply {
     const ride = d.rideId ? this.rides.get(d.rideId) : null;
     switch (o.kind) {
       case 'online':
         if (ride) return no('Une course est en cours.');
+        if (!d.at) return no('Votre position est inconnue. Autorisez la localisation.');
         d.state = d.direction ? 'return' : 'free';
+        this.refreshSearches();
         return yes;
       case 'offline':
       case 'pause':
         if (ride) return no('Terminez d’abord la course en cours.');
-        this.freeRequests(d.id);
         d.state = o.kind === 'pause' ? 'pause' : 'off';
         d.direction = null;
+        this.freeRequests(d.id);
+        this.refreshSearches();
         return yes;
       case 'openReturn':
+        if (!d.at) return no('Votre position est inconnue. Autorisez la localisation.');
         d.direction = {
           to: o.to,
           discount: Math.min(0.5, Math.max(0, o.discount)),
           maxDetourMin: Math.min(30, Math.max(0, o.maxDetourMin)),
-          line: o.line && o.line.length > 1 ? o.line : null,
+          line: null,
+          shown: null,
         };
         if (!ride) d.state = 'return';
+        this.aim(d);
         this.refreshSearches();
         return yes;
       case 'closeReturn':
@@ -355,8 +291,8 @@ export class World {
         const r = this.requests.get(o.requestId);
         if (!r || (r.driverId && r.driverId !== d.id)) return no('Un confrère vient de la prendre, ou le client a annulé.');
         if (ride || (d.state !== 'free' && d.state !== 'return')) return no('Passez en ligne pour prendre une course.');
-        const c = this.people.get(r.clientId) as Client | undefined;
-        if (!c || !d.at) return no('Votre position est inconnue.');
+        const c = this.people.get(r.clientId);
+        if (c?.role !== 'client' || !d.at) return no('Votre position est inconnue. Autorisez la localisation.');
         this.begin(r, c, d, now);
         return yes;
       }
@@ -364,7 +300,7 @@ export class World {
         const r = this.requests.get(o.requestId);
         if (!r) return yes;
         d.passed.add(r.id);
-        if (r.driverId === d.id) this.unanswered(r, now);
+        if (r.driverId === d.id) this.unanswered(r);
         return yes;
       }
       case 'here':
@@ -378,6 +314,10 @@ export class World {
       case 'finish':
         if (ride?.state !== 'onboard') return no('Aucun client à bord.');
         this.land(ride, now);
+        return yes;
+      case 'cancel':
+        if (!ride || (ride.state !== 'approach' && ride.state !== 'arrived')) return no('Cette course ne peut plus être rendue.');
+        this.giveBack(ride, d, now);
         return yes;
       default:
         return no('Cette action appartient au client.');
@@ -399,8 +339,9 @@ export class World {
       if (now - p.seen > LIVE.presence * 1000 && !p.rideId) this.leave(p.id);
       else if (p.role === 'driver' ? p.state !== 'off' : p.state !== 'present') this.touch(p.id);
     }
-    for (const r of [...this.requests.values()]) if (now >= r.expiresAt) this.unanswered(r, now);
-    for (const r of this.rides.values()) if (r.state === 'door' && r.doorUntil && now >= r.doorUntil) this.doorTimeout(r, now);
+    for (const r of [...this.requests.values()]) if (now >= r.expiresAt) this.unanswered(r);
+    for (const r of [...this.rides.values()])
+      if (r.state === 'door' && r.doorUntil && now >= r.doorUntil) this.doorTimeout(r, now);
   }
 
   /** Personnes dont la vue a changé depuis le dernier appel. */
@@ -409,6 +350,12 @@ export class World {
     this.changed.clear();
     return list;
   }
+  /** Étapes de course franchies depuis le dernier appel, à enregistrer avant toute annonce. */
+  journal(): RideStep[] {
+    const { steps } = this;
+    this.steps = [];
+    return steps;
+  }
 
   // Vues
 
@@ -416,409 +363,62 @@ export class World {
     const p = this.people.get(id);
     if (!p) return null;
     const ride = p.rideId ? this.rides.get(p.rideId) : null;
-    if (p.role === 'client') {
-      const s = p.search;
-      const r = p.requestId ? this.requests.get(p.requestId) : null;
-      const proposals = p.state === 'search' ? this.proposals(p, now) : [];
-      return {
-        role: 'client',
-        state: p.state,
-        search: s && {
-          from: s.from,
-          to: s.to,
-          route: s.route,
-          sponsor: s.sponsor,
-          proposals,
-          fromPrice: Math.max(0, this.fare(PARAMS.defaultTariff, s.route, now) - (s.sponsor?.amount ?? 0)),
-        },
-        request: r
-          ? { proposal: r.proposal, expiresAt: r.expiresAt, seenBy: r.driverId ? 1 : this.near(r.from, now).length }
-          : null,
-        ride: ride ? this.rideView(ride, 'client', now) : null,
-        notice: p.notice,
-      };
-    }
+    return p.role === 'client' ? this.clientView(p, ride ?? null, now) : this.driverView(p, ride ?? null, now);
+  }
+  private clientView(c: Client, ride: Ride | null, now: number): ClientView {
+    const { search: s } = c;
+    const r = c.requestId ? this.requests.get(c.requestId) : null;
+    return {
+      role: 'client',
+      state: c.state,
+      search: s && {
+        from: s.from,
+        to: s.to,
+        route: s.route,
+        sponsor: s.sponsor,
+        proposals: c.state === 'search' ? proposals(this, c, now) : [],
+        fromPrice: Math.max(0, fare(s.route, now) - (s.sponsor?.amount ?? 0)),
+      },
+      request: r
+        ? { proposal: r.proposal, expiresAt: r.expiresAt, seenBy: r.driverId ? 1 : near(this, r.from, now).length }
+        : null,
+      ride: ride && this.rideView(ride, 'client', now),
+      notice: c.notice,
+    };
+  }
+  private driverView(d: Driver, ride: Ride | null, now: number): DriverView {
+    const { direction: open } = d;
+    const requests = d.state === 'free' || d.state === 'return' ? requestsFor(this, d) : [];
+    const hint = d.state === 'free' && !requests.length ? this.busiest(d, now) : null;
     return {
       role: 'driver',
-      state: p.state,
-      direction: p.direction && { ...p.direction, seenBy: this.lookingAlong(p, now) },
-      requests: p.state === 'free' || p.state === 'return' ? this.requestsFor(p) : [],
-      ride: ride ? this.rideView(ride, 'driver', now) : null,
-      day: { ...p.day },
-      notice: p.notice,
+      state: d.state,
+      direction: open && {
+        to: open.to,
+        discount: open.discount,
+        maxDetourMin: open.maxDetourMin,
+        line: open.line,
+        seenBy: lookingAlong(this, d),
+      },
+      hint,
+      requests,
+      ride: ride && this.rideView(ride, 'driver', now),
+      day: { ...d.day },
+      notice: d.notice,
     };
   }
 
   /** Vue partagée d'une tuile. Calculée une fois par seconde, quel que soit le nombre de téléphones qui la regardent. */
-  city(role: 'client' | 'driver', tile: string, now: number): CityTile {
-    if (this.shared.now !== now) this.share(now);
-    const set = role === 'client' ? this.shared.clients : this.shared.drivers;
-    return (
-      set.get(tile) ??
-      (role === 'client' ? { role, tile, cars: [], directions: [], places: [] } : { role, tile, cells: [], totals: [0, 0, 0, 0] })
-    );
+  city(role: Role, tile: string, now: number): CityTile {
+    if (this.drawn?.now !== now) this.drawn = drawCity(this, now);
+    return (role === 'client' ? this.drawn.clients : this.drawn.drivers).get(tile) ?? emptyTile(role, tile);
   }
 
-  private share(now: number): void {
-    const clients = new Map<string, CityTile>();
-    const drivers = new Map<string, CityTile>();
-    const forClients = (tile: string) => {
-      let t = clients.get(tile);
-      if (!t) {
-        t = { role: 'client', tile, cars: [], directions: [], places: [] };
-        clients.set(tile, t);
-      }
-      return t as Extract<CityTile, { role: 'client' }>;
-    };
-    const demand = new Map<string, [number, number, number]>();
-    const riding = new Map<string, number>();
-    const count = (at: Point, slot: 0 | 1 | 2) => {
-      const c = cellOf(at);
-      const v = demand.get(c) ?? [0, 0, 0];
-      v[slot]++;
-      demand.set(c, v);
-    };
-    for (const p of this.people.values()) {
-      if (p.role === 'client') {
-        if (p.state === 'search' && p.search) count(p.search.from, 1);
-        else if (p.state === 'request' && p.search) count(p.search.from, 2);
-        else if (p.state === 'ride') {
-          const at = p.at ?? (p.rideId ? this.rides.get(p.rideId)?.from : null);
-          if (at) riding.set(tileOf(at), (riding.get(tileOf(at)) ?? 0) + 1);
-        } else if (p.at) count(p.at, 0);
-        continue;
-      }
-      if (p.state === 'off' || p.state === 'pause' || !p.at || now - p.fixT > LIVE.stale * 1000) continue;
-      const free = !!p.profile.taxi && (p.state === 'free' || p.state === 'return');
-      const car = this.publicCar(p, now, free);
-      if (car) forClients(tileOf({ lon: car[1], lat: car[2] })).cars.push(car);
-      const d = this.publicDirection(p, now);
-      if (d) for (const t of new Set(d.line.map(([lon, lat]) => tileOf({ lon, lat })))) forClients(t).directions.push(d);
-    }
-    for (const place of this.options.places ?? []) forClients(tileOf({ lon: place.at[0], lat: place.at[1] })).places.push(place);
-    for (const [cell, [present, searching, requesting]] of demand) {
-      // Sous cinq personnes, un nombre pourrait désigner quelqu'un : il n'est pas publié.
-      const shown: DemandCell = [cell, present >= LIVE.minCrowd ? present : 0, searching, requesting];
-      const tile = tileOf(cellCenter(cell));
-      let t = drivers.get(tile) as Extract<CityTile, { role: 'driver' }> | undefined;
-      if (!t) {
-        t = { role: 'driver', tile, cells: [], totals: [0, 0, 0, 0] };
-        drivers.set(tile, t);
-      }
-      if (shown[1] || searching || requesting) t.cells.push(shown);
-      t.totals[0] += present;
-      t.totals[1] += searching;
-      t.totals[2] += requesting;
-    }
-    for (const [tile, n] of riding) {
-      let t = drivers.get(tile) as Extract<CityTile, { role: 'driver' }> | undefined;
-      if (!t) {
-        t = { role: 'driver', tile, cells: [], totals: [0, 0, 0, 0] };
-        drivers.set(tile, t);
-      }
-      t.totals[3] += n;
-    }
-    this.shared = { now, clients, drivers };
-  }
-
-  private publicCar(d: Driver, now: number, free: boolean) {
-    const { display } = this.options;
-    if (display === 'directions' && !d.profile.taxi) return null;
-    const ride = d.rideId ? this.rides.get(d.rideId) : null;
-    // Une voiture qui transporte quelqu'un ne trahit ni l'adresse de départ ni celle d'arrivée.
-    if (ride && d.at && (distanceM(d.at, ride.from) < LIVE.blurM || distanceM(d.at, ride.to) < LIVE.blurM)) return null;
-    const late = display === 'exact' || free ? 0 : LIVE.delay * 1000;
-    const { trail } = d;
-    let i = trail.length - 1;
-    while (i > 0 && trail[i].t > now - late) i--;
-    const a = trail[i];
-    if (!a) return null;
-    const b = trail[i + 1] ?? this.aheadOf(d);
-    return [d.alias, ...ll(a), ...ll(b), d.profile.car.electric ? 1 : 0, free ? 1 : 0] as [
-      string,
-      number,
-      number,
-      number,
-      number,
-      0 | 1,
-      0 | 1,
-    ];
-  }
-
-  private publicDirection(d: Driver, now: number) {
-    if (!d.direction?.line) return null;
-    const ride = d.rideId ? this.rides.get(d.rideId) : null;
-    if (d.state !== 'return' && !(ride && (ride.state === 'onboard' || ride.state === 'door'))) return null;
-    const track = new Track(d.direction.line);
-    let from = 0;
-    if (!ride && d.at) from = track.nearest([d.at.lon, d.at.lat]).meters;
-    const line = track.slice(from + LIVE.blurM, track.meters);
-    if (line.length < 2) return null;
-    return {
-      id: d.alias,
-      line,
-      toward: d.direction.to.label,
-      inMin: ride ? this.remaining(ride, now) : 0,
-      electric: d.profile.car.electric,
-    };
-  }
-
-  // Propositions
-
-  private near(from: Point, now: number): Driver[] {
-    const out: Driver[] = [];
-    for (const p of this.people.values()) {
-      if (p.role !== 'driver' || !p.at || now - p.fixT > LIVE.stale * 1000) continue;
-      if ((p.state === 'free' || p.state === 'return') && this.minutes(p.at, from) <= LIVE.maxWaitMin) out.push(p);
-    }
-    return out;
-  }
-
-  private fare(tariff: Tariff, route: RouteInfo, now: number) {
-    return fullPrice({
-      tariff,
-      distanceM: route.meters,
-      durationS: route.seconds,
-      pickupAt: new Date(now).toISOString(),
-      takeRate: TAKE,
-    }).total;
-  }
-  /** Prix d'un retour : la remise du chauffeur, sans descendre sous les minimums du secteur. */
-  private returnFare(full: number, discount: number, route: RouteInfo) {
-    return Math.min(full, half(Math.max(full * (1 - discount), sectorFloor(route.meters, route.seconds, TAKE))));
-  }
-
-  proposals(c: Client, now: number, max: number = LIVE.proposals): Proposal[] {
-    const s = c.search;
-    if (!s) return [];
-    const full = this.fare(PARAMS.defaultTariff, s.route, now);
-    const help = s.sponsor?.amount ?? 0;
-    const list: (Proposal & { rank: number })[] = [];
-    for (const p of this.people.values()) {
-      if (p.role !== 'driver' || !p.at || s.refused.has(p.id) || now - p.fixT > LIVE.stale * 1000) continue;
-      const ride = p.rideId ? this.rides.get(p.rideId) : null;
-      // Un chauffeur qui dépose quelqu'un bientôt peut déjà être proposé, s'il a ouvert son retour.
-      const soon = ride && p.direction && (ride.state === 'onboard' || ride.state === 'door') ? this.remaining(ride, now) : null;
-      if (soon === null && p.state !== 'free' && p.state !== 'return') continue;
-      const start = soon === null ? p.at : ride!.to;
-      const approach = (soon ?? 0) + this.minutes(start, s.from);
-      if (approach > LIVE.maxWaitMin) continue;
-      let kind: Proposal['kind'] = 'direct';
-      let price = full;
-      if (p.direction) {
-        const empty = this.minutes(start, s.from) + this.minutes(s.to, p.direction.to) - this.minutes(start, p.direction.to);
-        if (empty <= p.direction.maxDetourMin) {
-          kind = 'return';
-          price = this.returnFare(full, p.direction.discount, s.route);
-        } else continue;
-      }
-      if (soon !== null && kind !== 'return') continue;
-      const known = this.options.knows?.(c.id, p.id) ?? false;
-      const { plate: _, ...car } = p.profile.car;
-      list.push({
-        driverId: p.id,
-        name: p.profile.name,
-        kind,
-        price: Math.max(0, price - help),
-        full,
-        waitMin: Math.max(1, Math.round(approach)),
-        toward: kind === 'return' ? p.direction!.to.label : null,
-        car,
-        note: p.profile.note ?? null,
-        known,
-        rank: price / 100 + approach * 0.6 - (known ? 4 : 0),
-      });
-    }
-    list.sort((a, b) => a.rank - b.rank);
-    // Au moins une voiture qui vient exprès, s'il y en a une : le client garde le choix entre prix et délai.
-    const top = list.slice(0, max);
-    const direct = list.find((x) => x.kind === 'direct');
-    if (direct && max > 1 && !top.includes(direct)) top[top.length - 1] = direct;
-    return top.map(({ rank: _, ...p }) => p);
-  }
-
-  private lookingAlong(d: Driver, now: number): number {
-    let n = 0;
-    for (const p of this.people.values())
-      if (p.role === 'client' && p.state === 'search' && p.search && d.at && d.direction) {
-        const s = p.search;
-        if (
-          now - s.since < LIVE.search * 1000 &&
-          this.minutes(d.at, s.from) + this.minutes(s.to, d.direction.to) - this.minutes(d.at, d.direction.to) <=
-            d.direction.maxDetourMin
-        )
-          n++;
-      }
-    return n;
-  }
-
-  private requestsFor(d: Driver): DriverRequest[] {
-    if (!d.at) return [];
-    const list: DriverRequest[] = [];
-    for (const r of this.requests.values()) {
-      const mine = r.driverId === d.id;
-      if ((r.driverId && !mine) || d.passed.has(r.id)) continue;
-      const approach = this.minutes(d.at, r.from);
-      if (!mine && approach > LIVE.maxWaitMin) continue;
-      const home = d.direction?.to ?? d.profile.home ?? null;
-      const rideMin = r.route.seconds / 60;
-      const tail = home ? this.minutes(r.to, home) : 8;
-      const alone = home ? this.minutes(d.at, home) : 8;
-      const net = Math.round(r.price * (1 - TAKE));
-      const cost = ((approach + rideMin + tail - alone) / 60) * 20 * LIVE.costPerKm;
-      const c = this.people.get(r.clientId);
-      const hours = d.day.onlineS / 3600;
-      const track = new Track(r.route.line);
-      list.push({
-        id: r.id,
-        mine,
-        kind: r.proposal?.kind ?? 'direct',
-        name: c?.profile.name ?? 'Client',
-        cell: cellOf(r.from),
-        to: { ...r.to },
-        line: track.slice(Math.min(LIVE.blurM, track.meters / 4), track.meters),
-        meters: r.route.meters,
-        price: r.price,
-        net,
-        approachMin: Math.max(1, Math.round(approach)),
-        rideMin: Math.max(1, Math.round(rideMin)),
-        extraMin: Math.round(approach + tail - alone),
-        hourBefore: Math.round(d.day.net / Math.max(0.25, hours + alone / 60)),
-        hourAfter: Math.round((d.day.net + net - cost) / Math.max(0.25, hours + (approach + rideMin + tail) / 60)),
-        expiresAt: r.expiresAt,
-      });
-    }
-    return list.sort((a, b) => Number(b.mine) - Number(a.mine) || b.hourAfter - a.hourAfter).slice(0, 8);
-  }
-
-  // Course
-
-  private begin(r: Request, c: Client, d: Driver, now: number): void {
-    this.requests.delete(r.id);
-    const approach = this.options.route(d.at!, r.from);
-    const ride: Ride = {
-      id: this.id('c'),
-      clientId: c.id,
-      driverId: d.id,
-      kind: r.proposal?.kind ?? 'direct',
-      state: 'approach',
-      from: r.from,
-      to: r.to,
-      route: r.route,
-      track: new Track(r.route.line),
-      approach,
-      approachTrack: new Track(approach.line),
-      price: r.price,
-      sponsor: r.sponsor,
-      signal: Math.floor(this.random() * 6),
-      meters: 0,
-      at: { approach: now },
-      doorUntil: null,
-    };
-    this.rides.set(ride.id, ride);
-    c.requestId = null;
-    c.rideId = ride.id;
-    c.state = 'ride';
-    d.rideId = ride.id;
-    d.state = 'approach';
-    this.freeRequests(d.id);
-    this.tell(c.id, `${d.profile.name} arrive.`);
-    this.touch(c.id);
-    this.touch(d.id);
-    this.refreshSearches();
-  }
-
-  private advance(ride: Ride, who: Client | Driver, now: number): void {
-    if (who.role !== 'driver' || !who.at) return;
-    const track = ride.state === 'approach' ? ride.approachTrack : ride.state === 'onboard' ? ride.track : null;
-    if (track) {
-      const hit = track.nearest([who.at.lon, who.at.lat]);
-      if (hit.offM > 90 && ride.state === 'approach') {
-        // La voiture a pris un autre chemin : l'approche est recalculée depuis sa position.
-        ride.approach = this.options.route(who.at, ride.from);
-        ride.approachTrack = new Track(ride.approach.line);
-        ride.meters = 0;
-      } else ride.meters = hit.meters;
-    }
-    if (ride.state === 'approach' && distanceM(who.at, ride.from) < 35) this.reach(ride, now);
-    else if (ride.state === 'onboard' && distanceM(who.at, ride.to) < 35 && ride.track.meters - ride.meters < 120)
-      this.land(ride, now);
-    this.touch(ride.clientId);
-    this.touch(ride.driverId);
-  }
-  private reach(ride: Ride, now: number): void {
-    ride.state = 'arrived';
-    ride.at.arrived = now;
-    (this.people.get(ride.driverId) as Driver).state = 'arrived';
-    this.tell(ride.clientId, `${this.people.get(ride.driverId)!.profile.name} est là.`);
-    this.touch(ride.driverId);
-  }
-  private board(ride: Ride, now: number): void {
-    ride.state = 'onboard';
-    ride.at.onboard = now;
-    ride.meters = 0;
-    (this.people.get(ride.driverId) as Driver).state = 'ride';
-    this.touch(ride.clientId);
-    this.touch(ride.driverId);
-  }
-  private land(ride: Ride, now: number): void {
-    const c = this.people.get(ride.clientId) as Client | undefined;
-    ride.at.door = now;
-    ride.meters = ride.track.meters;
-    if (ride.sponsor) this.spent.set(`${ride.sponsor.id}|${ride.clientId}|${new Date(now).toISOString().slice(0, 10)}`, now);
-    if (c?.profile.doorCheck) {
-      ride.state = 'door';
-      ride.doorUntil = now + LIVE.door * 1000;
-      this.touch(ride.clientId);
-      this.touch(ride.driverId);
-    } else this.close(ride, 'done', now);
-  }
-  private doorTimeout(ride: Ride, now: number): void {
-    const c = this.people.get(ride.clientId) as Client | undefined;
-    if (c)
-      this.tell(c.id, c.profile.trusted ? `Sans réponse, ${c.profile.trusted} est prévenu.` : 'Votre chauffeur est reparti.');
-    this.close(ride, 'done', now);
-  }
-  private close(ride: Ride, state: 'done' | 'cancelled', now: number): void {
-    ride.state = state;
-    ride.at[state] = now;
-    const c = this.people.get(ride.clientId) as Client | undefined;
-    const d = this.people.get(ride.driverId) as Driver | undefined;
-    if (d) {
-      if (state === 'done') {
-        d.day.net += Math.round(ride.price * (1 - TAKE));
-        d.day.rides++;
-        if (ride.kind === 'return') d.day.returns++;
-      }
-      d.rideId = null;
-      d.state = d.direction ? 'return' : 'free';
-      this.touch(d.id);
-    }
-    if (c) {
-      c.rideId = null;
-      c.search = null;
-      c.state = 'present';
-      this.touch(c.id);
-    }
-    this.rides.delete(ride.id);
-    if (state === 'done') this.options.onFinish?.({ ride, meters: ride.route.meters });
-  }
-
-  private remaining(ride: Ride, _now: number): number {
-    if (ride.state === 'approach' && ride.approach && ride.approachTrack)
-      return (ride.approach.seconds * Math.max(0, 1 - ride.meters / Math.max(1, ride.approachTrack.meters))) / 60;
-    if (ride.state === 'onboard')
-      return (ride.route.seconds * Math.max(0, 1 - ride.meters / Math.max(1, ride.track.meters))) / 60;
-    if (ride.state === 'arrived') return ride.route.seconds / 60;
-    return 0;
-  }
-
-  private rideView(ride: Ride, viewer: 'client' | 'driver', now: number): RideView {
-    const c = this.people.get(ride.clientId) as Client | undefined;
+  private rideView(ride: Ride, viewer: Role, now: number): RideView {
+    const c = this.people.get(ride.clientId);
     const d = this.people.get(ride.driverId) as Driver;
     const other = viewer === 'client' ? d : c;
     const close = ride.state === 'arrived' || (ride.state === 'approach' && !!d.at && distanceM(d.at, ride.from) < LIVE.meetM);
-    const ahead = this.aheadOf(d);
     return {
       id: ride.id,
       state: ride.state,
@@ -832,11 +432,11 @@ export class World {
       approach: ride.state === 'approach' ? ride.approach : null,
       car: d.at && {
         at: ll(d.at),
-        ahead: ll(ahead),
+        ahead: ll(aheadOf(this, d)),
         ageS: Math.max(0, Math.round((now - d.fixT) / 1000)),
         meters: Math.round(ride.meters),
       },
-      minutes: Math.max(ride.state === 'approach' || ride.state === 'onboard' ? 1 : 0, Math.round(this.remaining(ride, now))),
+      minutes: Math.max(ride.state === 'approach' || ride.state === 'onboard' ? 1 : 0, Math.round(remaining(ride))),
       signal: ride.signal,
       other: {
         name: other?.profile.name ?? '',
@@ -846,45 +446,212 @@ export class World {
         car: viewer === 'client' ? d.profile.car : null,
       },
       doorUntil: ride.doorUntil,
-      net: viewer === 'driver' ? Math.round(ride.price * (1 - TAKE)) : null,
+      net: viewer === 'driver' ? netOf(ride.price) : null,
     };
   }
 
-  private aheadOf(d: Driver): Point {
+  // Course
+
+  private begin(r: Request, c: Client, d: Driver, now: number): void {
+    this.requests.delete(r.id);
+    const from = d.at as Point;
+    const ride: Ride = {
+      id: this.id('c'),
+      clientId: c.id,
+      driverId: d.id,
+      kind: r.proposal?.kind ?? 'direct',
+      state: 'approach',
+      from: r.from,
+      to: r.to,
+      route: r.route,
+      track: new Track(r.route.line),
+      approach: rough(from, r.from),
+      approachTrack: new Track(rough(from, r.from).line),
+      price: r.price,
+      sponsor: r.sponsor,
+      signal: Math.floor(this.random() * 6),
+      meters: 0,
+      at: {},
+      doorUntil: null,
+    };
+    this.rides.set(ride.id, ride);
+    c.requestId = null;
+    c.rideId = ride.id;
+    c.state = 'ride';
+    d.rideId = ride.id;
+    d.state = 'approach';
+    this.step(ride, 'approach', now);
+    this.guide(ride, from);
+    this.freeRequests(d.id);
+    this.tell(c.id, `${d.profile.name} arrive.`);
+    this.refreshSearches();
+  }
+  /** Trajet d'approche par les rues, demandé à l'hôte. */
+  private guide(ride: Ride, from: Point) {
+    this.options.route?.(from, ride.from, (route) => {
+      if (ride.state !== 'approach' || route.line.length < 2) return;
+      ride.approach = route;
+      ride.approachTrack = new Track(route.line);
+      ride.meters = 0;
+      this.touch(ride.clientId);
+      this.touch(ride.driverId);
+    });
+  }
+  /** Tracé d'un retour ouvert, depuis la fin de la course en cours s'il y en a une. */
+  private aim(d: Driver) {
+    const { direction } = d;
     const ride = d.rideId ? this.rides.get(d.rideId) : null;
-    const track = ride?.state === 'approach' ? ride.approachTrack : ride?.state === 'onboard' ? ride.track : null;
-    if (track && ride) {
-      const [lon, lat] = track.at(ride.meters + 30);
-      return { lon, lat };
+    const from = ride ? ride.to : d.at;
+    if (!direction || !from) return;
+    this.options.route?.(from, direction.to, (route) => {
+      if (d.direction !== direction) return;
+      const track = new Track(route.line);
+      direction.line = route.line.length > 1 ? route.line : null;
+      direction.shown = track.meters > 2 * LIVE.blurM ? new Track(track.slice(LIVE.blurM, track.meters)) : null;
+      this.touch(d.id);
+    });
+  }
+
+  private advance(ride: Ride, d: Driver, now: number): void {
+    const at = d.at as Point;
+    // Une adresse se trouve souvent en retrait de la rue : la fin du tracé vaut arrivée.
+    const there = (goal: Point, track: Track, offM: number) =>
+      (offM < 40 && track.meters - ride.meters < 25) || (distanceM(at, goal) < 35 && track.meters - ride.meters < 120);
+    if (ride.state === 'approach') {
+      const hit = ride.approachTrack.nearest([at.lon, at.lat]);
+      ride.meters = hit.meters;
+      // La voiture a pris un autre chemin : l'approche est recalculée depuis sa position.
+      if (hit.offM > 90 && !ride.approach.estimated) this.guide(ride, at);
+      else if (there(ride.from, ride.approachTrack, hit.offM)) this.reach(ride, now);
+    } else if (ride.state === 'onboard') {
+      const hit = ride.track.nearest([at.lon, at.lat]);
+      ride.meters = hit.meters;
+      if (there(ride.to, ride.track, hit.offM)) this.land(ride, now);
     }
-    const [a, b] = d.trail.slice(-2);
-    if (a && b && (a.lon !== b.lon || a.lat !== b.lat)) return { lon: b.lon + (b.lon - a.lon), lat: b.lat + (b.lat - a.lat) };
-    return { lon: d.at!.lon, lat: d.at!.lat + 0.0002 };
+    this.touch(ride.clientId);
+    this.touch(ride.driverId);
+  }
+  private reach(ride: Ride, now: number): void {
+    const d = this.people.get(ride.driverId) as Driver;
+    d.state = 'arrived';
+    this.step(ride, 'arrived', now);
+    this.tell(ride.clientId, `${d.profile.name} est là.`);
+  }
+  private board(ride: Ride, now: number): void {
+    const d = this.people.get(ride.driverId) as Driver;
+    d.state = 'ride';
+    ride.meters = 0;
+    this.step(ride, 'onboard', now);
+    // Le retour qui suivra est annoncé dès maintenant, depuis l'arrivée de cette course.
+    this.aim(d);
+  }
+  private land(ride: Ride, now: number): void {
+    const c = this.people.get(ride.clientId) as Client | undefined;
+    ride.meters = ride.track.meters;
+    if (ride.sponsor) this.spent.set(`${ride.sponsor.id}|${ride.clientId}`, day(now));
+    if (!c?.profile.doorCheck) {
+      this.close(ride, 'done', now);
+      return;
+    }
+    ride.doorUntil = now + LIVE.door * 1000;
+    this.step(ride, 'door', now);
+  }
+  private doorTimeout(ride: Ride, now: number): void {
+    const c = this.people.get(ride.clientId) as Client | undefined;
+    if (c)
+      this.tell(c.id, c.profile.trusted ? `Sans réponse, ${c.profile.trusted} est prévenu.` : 'Votre chauffeur est reparti.');
+    this.close(ride, 'done', now);
+  }
+  private close(ride: Ride, state: 'done' | 'cancelled', now: number): void {
+    this.step(ride, state, now);
+    const c = this.people.get(ride.clientId) as Client | undefined;
+    const d = this.people.get(ride.driverId) as Driver | undefined;
+    if (d) {
+      if (state === 'done') {
+        d.day.net += netOf(ride.price);
+        d.day.rides++;
+        if (ride.kind === 'return') d.day.returns++;
+        this.met.add(`${ride.clientId}|${ride.driverId}`);
+      }
+      d.rideId = null;
+      d.state = d.direction ? 'return' : 'free';
+      if (state === 'cancelled') this.aim(d);
+    }
+    if (c) {
+      c.rideId = null;
+      c.search = null;
+      c.state = 'present';
+    }
+    this.rides.delete(ride.id);
+    this.refreshSearches();
+  }
+  /** Le chauffeur ne peut plus venir : la recherche du client reprend aussitôt, sans lui. */
+  private giveBack(ride: Ride, d: Driver, now: number): void {
+    const c = this.people.get(ride.clientId) as Client | undefined;
+    const search = c?.search;
+    this.close(ride, 'cancelled', now);
+    if (!c || !search) return;
+    c.search = { ...search, since: now };
+    c.search.refused.add(d.id);
+    c.state = 'search';
+    this.tell(c.id, `${d.profile.name} ne peut plus venir. Voici qui peut le remplacer.`);
+  }
+  private step(ride: Ride, state: RideState, now: number): void {
+    ride.state = state;
+    ride.at[state] = now;
+    const { id, clientId, driverId, kind, from, to, route, price, sponsor, signal } = ride;
+    this.steps.push({ id, state, at: now, clientId, driverId, kind, from, to, route, price, sponsor, signal });
+    this.touch(clientId);
+    this.touch(driverId);
+  }
+
+  /** Reprend une course enregistrée, après un redémarrage de l'hôte. Les deux téléphones la retrouvent en se reconnectant. */
+  resume(saved: RideStep, client: Profile, driver: Profile, now: number): void {
+    if (saved.state === 'done' || saved.state === 'cancelled' || this.rides.has(saved.id)) return;
+    this.join(saved.clientId, client, now);
+    this.join(saved.driverId, driver, now);
+    const c = this.people.get(saved.clientId);
+    const d = this.people.get(saved.driverId);
+    if (c?.role !== 'client' || d?.role !== 'driver') return;
+    d.at ??= { lat: saved.from.lat, lon: saved.from.lon };
+    const approach = rough(d.at, saved.from);
+    this.rides.set(saved.id, {
+      ...saved,
+      track: new Track(saved.route.line),
+      approach,
+      approachTrack: new Track(approach.line),
+      meters: 0,
+      at: { [saved.state]: saved.at },
+      doorUntil: saved.state === 'door' ? now + LIVE.door * 1000 : null,
+    });
+    c.rideId = saved.id;
+    c.state = 'ride';
+    c.search = { from: saved.from, to: saved.to, route: saved.route, since: now, sponsor: saved.sponsor, refused: new Set() };
+    d.rideId = saved.id;
+    d.state = saved.state === 'approach' ? 'approach' : saved.state === 'arrived' ? 'arrived' : 'ride';
   }
 
   // Outils
 
-  private sponsorFor(clientId: string, to: Point): Sponsor | null {
-    for (const p of this.options.places ?? []) {
-      if (distanceM(to, { lon: p.at[0], lat: p.at[1] }) > 120) continue;
-      const today = [...this.spent.keys()].some((k) => k.startsWith(`${p.id}|${clientId}|`));
-      if (!today) return { id: p.id, name: p.name, amount: p.amount };
-    }
-    return null;
+  private sponsorFor(clientId: string, to: Point, now: number): Sponsor | null {
+    const near = (p: Place) => distanceM(to, { lon: p.at[0], lat: p.at[1] }) < 120;
+    const p = (this.options.places ?? []).find((x) => near(x) && this.spent.get(`${x.id}|${clientId}`) !== day(now));
+    return p ? { id: p.id, name: p.name, amount: p.amount } : null;
   }
   private dropRequest(c: Client): void {
-    if (!c.requestId) return;
-    const r = this.requests.get(c.requestId);
-    this.requests.delete(c.requestId);
+    const r = this.requests.get(c.requestId ?? '');
     c.requestId = null;
-    if (r?.driverId) this.touch(r.driverId);
+    if (!r) return;
+    this.requests.delete(r.id);
+    this.warn(r);
   }
   /** Le chauffeur n'est plus libre : ceux qui l'attendaient choisissent à nouveau. */
   private freeRequests(driverId: string): void {
-    for (const r of [...this.requests.values()]) if (r.driverId === driverId) this.unanswered(r, 0);
+    for (const r of [...this.requests.values()]) if (r.driverId === driverId) this.unanswered(r);
   }
-  private unanswered(r: Request, _now: number): void {
+  private unanswered(r: Request): void {
     this.requests.delete(r.id);
+    this.warn(r);
     const c = this.people.get(r.clientId) as Client | undefined;
     if (!c) return;
     c.requestId = null;
@@ -892,9 +659,9 @@ export class World {
     if (r.driverId) {
       c.search?.refused.add(r.driverId);
       this.tell(c.id, `${r.proposal?.name ?? 'Ce chauffeur'} n’est pas disponible.`);
-      this.touch(r.driverId);
     } else this.tell(c.id, 'Personne n’a répondu. Votre recherche continue.');
   }
+  /** Une demande apparaît ou disparaît : ceux qui la voient sont mis à jour. */
   private warn(r: Request): void {
     if (r.driverId) this.touch(r.driverId);
     else
@@ -914,11 +681,26 @@ export class World {
     this.changed.add(id);
   }
   private id(prefix: string) {
-    return `${this.options.realm === 'simulation' ? 's-' : ''}${prefix}${(++this.counter).toString(36)}${Math.floor(this.random() * 2 ** 40).toString(36)}`;
+    const mark = this.options.realm === 'simulation' ? 's-' : '';
+    return `${mark}${prefix}${(++this.counter).toString(36)}${Math.floor(this.random() * 2 ** 40).toString(36)}`;
   }
-  private alias() {
-    return Math.floor(this.random() * 2 ** 40).toString(36);
+
+  /** Alvéole où l'on cherche le plus, à portée d'un chauffeur libre : là où attendre a un sens. */
+  private busiest(d: Driver, now: number, withinMin = 10): DriverView['hint'] {
+    if (!d.at) return null;
+    if (this.drawn?.now !== now) this.drawn = drawCity(this, now);
+    let best: { hint: DriverView['hint']; score: number } = { hint: null, score: 0 };
+    for (const tile of this.drawn.drivers.values())
+      for (const [cell, , searching, requesting] of tile.cells) {
+        const n = searching + requesting;
+        if (!n) continue;
+        const center = cellCenter(cell);
+        const minutes = this.minutes(d.at, center);
+        const score = (searching + 2 * requesting) / (4 + minutes);
+        if (minutes <= withinMin && score > best.score)
+          best = { hint: { at: ll(center), searching: n, minutes: Math.max(1, Math.round(minutes)) }, score };
+      }
+    return best.hint;
   }
 }
-const yes: Reply = { ok: true };
-const no = (reason: string): Reply => ({ ok: false, reason });
+const day = (now: number) => new Date(now).toISOString().slice(0, 10);

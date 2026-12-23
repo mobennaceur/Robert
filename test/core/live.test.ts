@@ -33,7 +33,7 @@ function city(options: Partial<WorldOptions> = {}) {
   const world = new World({
     realm: 'real',
     display: 'network',
-    route: straight,
+    route: (a, b, done) => done(straight(a, b)),
     random: () => {
       seed = (seed * 16807) % 2147483647;
       return seed / 2147483647;
@@ -62,7 +62,8 @@ function city(options: Partial<WorldOptions> = {}) {
       assert.equal(r.ok, false);
       assert.match((r as { reason: string }).reason, reason);
     },
-    search: (id: string, from = MARTYRS, to = ITALIE) => w.ok(id, { kind: 'search', from, to, route: straight(from, to) }),
+    search: (id: string, from = MARTYRS, to = ITALIE) =>
+      assert.deepEqual(world.apply(id, { kind: 'search', from, to }, now, straight(from, to)), { ok: true }),
     c: (id: string) => world.me(id, now) as ClientView,
     d: (id: string) => world.me(id, now) as DriverView,
     pass: (seconds: number, keep: Record<string, Point> = {}) => {
@@ -84,7 +85,7 @@ function city(options: Partial<WorldOptions> = {}) {
   };
   return w;
 }
-const returning: Order = { kind: 'openReturn', to: IVRY, discount: 0.3, maxDetourMin: 12, line: straight(NORD, IVRY).line };
+const returning: Order = { kind: 'openReturn', to: IVRY, discount: 0.3, maxDetourMin: 12 };
 const tiles = (w: ReturnType<typeof city>, role: 'client' | 'driver', around: Point) =>
   tilesIn([around.lon - 0.12, around.lat - 0.06, around.lon + 0.12, around.lat + 0.06], 40).map((t) =>
     w.world.city(role, t, w.now),
@@ -221,8 +222,7 @@ test('une direction opposée n’est pas proposée comme un retour', () => {
 });
 
 test('une course complète, de la recherche à la porte fermée', () => {
-  const done: string[] = [];
-  const w = city({ onFinish: (f) => done.push(`${f.ride.kind} ${f.ride.price}`) });
+  const w = city();
   w.driver('d1', NORD, nadia, returning);
   w.client('c1', MARTYRS, { ...camille, doorCheck: true, trusted: 'Léa' } as Profile);
   w.search('c1');
@@ -246,9 +246,15 @@ test('une course complète, de la recherche à la porte fermée', () => {
   w.ok('c1', { kind: 'aboard' });
   w.drive('d1', straight(MARTYRS, ITALIE), 200);
   assert.equal(w.c('c1').ride!.state, 'door');
-  assert.deepEqual(done, []);
+  assert.deepEqual(
+    w.world.journal().map((s) => s.state),
+    ['approach', 'arrived', 'onboard', 'door'],
+  );
   w.ok('c1', { kind: 'home' });
-  assert.equal(done.length, 1);
+  assert.deepEqual(
+    w.world.journal().map((s) => [s.state, s.kind, s.price]),
+    [['done', 'return', r.price]],
+  );
   assert.equal(w.c('c1').state, 'present');
   const d = w.d('d1');
   assert.equal(d.state, 'return');
@@ -371,7 +377,7 @@ test('chaque ordre hors de propos est refusé avec une phrase', () => {
   w.no('c1', { kind: 'home' }, /pas terminée/);
   w.no('c1', { kind: 'cancel' }, /rien à annuler/);
   w.no('c1', { kind: 'online' }, /chauffeur/);
-  w.no('d1', { kind: 'search', from: MARTYRS, to: ITALIE, route: straight(MARTYRS, ITALIE) }, /client/);
+  w.no('d1', { kind: 'search', from: MARTYRS, to: ITALIE }, /client/);
   w.no('d1', { kind: 'finish' }, /Aucun client/);
   w.no('inconnu', { kind: 'forget' }, /expiré/);
   w.search('c1');
@@ -408,4 +414,85 @@ test('une voiture en course disparaît près des adresses de son client', () => 
   w.world.position('d1', middle, w.now);
   w.pass(1);
   assert.equal(cars(), 1);
+});
+
+test('un chauffeur qui rend la course relance la recherche du client, sans lui', () => {
+  const w = city();
+  w.driver('d1', NORD);
+  w.driver('d2', NORD, { ...nadia, name: 'Karim' } as Profile);
+  w.client('c1');
+  w.search('c1');
+  w.ok('c1', { kind: 'request', driverId: 'd1' });
+  w.ok('d1', { kind: 'take', requestId: w.d('d1').requests[0].id });
+  w.ok('d1', { kind: 'cancel' });
+  assert.equal(w.c('c1').state, 'search');
+  assert.deepEqual(
+    w.c('c1').search!.proposals.map((p) => p.name),
+    ['Karim'],
+  );
+  assert.equal(w.d('d1').state, 'free');
+});
+
+test('le prix confirmé est celui que le client a vu', () => {
+  const w = city();
+  w.driver('d1', NORD, nadia, returning);
+  w.client('c1');
+  w.search('c1');
+  const seen = w.c('c1').search!.proposals[0].price;
+  w.ok('d1', { kind: 'openReturn', to: IVRY, discount: 0, maxDetourMin: 12 });
+  w.no('c1', { kind: 'request', driverId: 'd1', price: seen }, /prix vient de changer/);
+  w.ok('c1', { kind: 'request', driverId: 'd1', price: w.c('c1').search!.proposals[0].price });
+});
+
+test('un client déjà conduit retrouve son chauffeur en tête', () => {
+  const w = city();
+  w.driver('d1', { lat: NORD.lat, lon: NORD.lon + 0.01 });
+  w.driver('d2', NORD, { ...nadia, name: 'Karim' } as Profile);
+  w.client('c1');
+  w.search('c1');
+  assert.equal(w.c('c1').search!.proposals[0].name, 'Karim');
+  w.world.met.add('c1|d1');
+  assert.deepEqual(
+    w.c('c1').search!.proposals.map((p) => [p.name, p.known]),
+    [
+      ['Nadia', true],
+      ['Karim', false],
+    ],
+  );
+});
+
+test('une course survit au redémarrage de l’hôte', () => {
+  const w = city();
+  w.driver('d1', NORD);
+  w.client('c1');
+  w.search('c1');
+  w.ok('c1', { kind: 'request', driverId: 'd1' });
+  w.ok('d1', { kind: 'take', requestId: w.d('d1').requests[0].id });
+  const [saved] = w.world.journal();
+  const again = city();
+  again.world.resume(JSON.parse(JSON.stringify(saved)), camille, nadia, again.now);
+  assert.equal(again.c('c1').ride!.price, saved.price);
+  assert.equal(again.d('d1').state, 'approach');
+  again.world.position('d1', NORD, again.now);
+  again.ok('d1', { kind: 'here' });
+  assert.equal(again.c('c1').ride!.state, 'arrived');
+});
+
+test('un retour est annoncé avant la fin de la course en cours', () => {
+  const w = city();
+  w.driver('d1', MARTYRS);
+  w.client('c1');
+  w.search('c1', MARTYRS, NORD);
+  w.ok('c1', { kind: 'request', driverId: 'd1' });
+  w.ok('d1', { kind: 'take', requestId: w.d('d1').requests[0].id });
+  w.ok('d1', { kind: 'here' });
+  w.ok('d1', { kind: 'start' });
+  w.ok('d1', returning);
+  const lines = (tiles(w, 'client', NORD) as Extract<CityTile, { role: 'client' }>[]).flatMap((t) => t.directions);
+  assert.ok(lines[0].inMin > 1);
+  w.client('c2', { lat: 48.879, lon: 2.356 });
+  w.search('c2', { label: 'Gare de l’Est', lat: 48.8768, lon: 2.3592 }, ITALIE);
+  const [p] = w.c('c2').search!.proposals;
+  assert.equal(p.kind, 'return');
+  assert.ok(p.waitMin > 1);
 });
