@@ -1,0 +1,88 @@
+import type { ComponentChildren } from 'preact';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { RAMP, type Tone } from '../map/overlay.ts';
+
+const R = 44;
+
+/**
+ * Panneau unique de l'application. Son bord est un ruban : départ franc à gauche, grand virage à droite, comme le monogramme.
+ * Le ruban s'allume avec l'avancement de la situation en cours.
+ */
+export function Dock({
+  tone,
+  lit = 0,
+  children,
+  label,
+}: {
+  tone: Tone;
+  lit?: number;
+  children: ComponentChildren;
+  label: string;
+}) {
+  const box = useRef<HTMLElement>(null);
+  const [size, setSize] = useState<[number, number]>([0, 0]);
+  useLayoutEffect(() => {
+    const el = box.current!;
+    const measure = () => {
+      setSize([el.offsetWidth, el.offsetHeight]);
+      document.documentElement.style.setProperty('--panneau', `${el.offsetHeight}px`);
+    };
+    measure();
+    const eye = new ResizeObserver(measure);
+    eye.observe(el);
+    return () => eye.disconnect();
+  }, []);
+  const [w, h] = size;
+  const d = `M0 3H${w - R}A${R - 3} ${R - 3} 0 0 1 ${w - 3} ${R}V${h}`;
+  return (
+    <section class="panneau" ref={box} aria-label={label}>
+      {w > 0 && (
+        <svg class="bord" width={w} height={h} fill="none" stroke-width="6" aria-hidden="true">
+          <defs>
+            <linearGradient id="bord" x1="0" x2="1" y1="0" y2="0">
+              {RAMP[tone].map((c, i) => (
+                <stop key={c} offset={i / 3} stop-color={c} />
+              ))}
+            </linearGradient>
+          </defs>
+          <path d={d} class="eteint" />
+          <path d={d} stroke="url(#bord)" pathLength={1} class="allume" style={{ strokeDasharray: `${lit} 2` }} />
+        </svg>
+      )}
+      {children}
+    </section>
+  );
+}
+
+/** Action principale : franche au départ, ronde à l'arrivée. La forme donne le sens. */
+export function Act({
+  children,
+  side,
+  tone,
+  onClick,
+}: {
+  children: ComponentChildren;
+  side?: ComponentChildren;
+  tone: Tone;
+  onClick?: () => void;
+}) {
+  return (
+    <button type="button" class={`agir ${tone}`} onClick={onClick}>
+      <span>{children}</span>
+      {side && <span class="cote">{side}</span>}
+    </button>
+  );
+}
+
+export function Face({ letter, tone, electric }: { letter: string; tone: Tone; electric?: boolean }) {
+  return (
+    <span class={`visage ${tone}`} aria-hidden="true">
+      {letter}
+      {electric && (
+        <svg viewBox="0 0 12 12" class="eclair">
+          <path d="M7 1L2.5 7H6L5 11L9.5 5H6Z" />
+        </svg>
+      )}
+    </span>
+  );
+}

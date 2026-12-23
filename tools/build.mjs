@@ -63,6 +63,27 @@ ${
 </html>
 `;
 
+/** Maquettes animées de la nouvelle interface : une page à part, construite avec les mêmes éléments que la future application. */
+const mockups = `<!DOCTYPE html>
+<html lang="fr" data-lumiere="nuit">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="${CSP}">
+<meta name="robots" content="noindex, nofollow">
+<title>${NAME}, maquettes</title>
+<meta name="theme-color" content="#0B0F24">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="map.css">
+<link rel="stylesheet" href="live.css">
+</head>
+<body>
+<main id="scene"><div class="ville" id="ville"></div><div id="facade"></div></main>
+<script type="module" src="maquettes.js"></script>
+</body>
+</html>
+`;
+
 // Sans champ « id », l'identité de l'application est son adresse complète : deux applications publiées par le même compte GitHub restent distinctes.
 const manifest = {
   name: NAME,
@@ -115,7 +136,7 @@ for (const kind of ['web', 'ios']) {
   const common = { bundle: true, minify: !dev, target: TARGET, charset: 'utf8', legalComments: 'none', logLevel: 'warning' };
   await build({
     ...common,
-    entryPoints: { app: 'web/main.tsx' },
+    entryPoints: { app: 'web/main.tsx', ...(kind === 'web' ? { maquettes: 'web/live/mock/main.tsx' } : {}) },
     outdir: out,
     format: 'esm',
     splitting: true,
@@ -134,7 +155,7 @@ for (const kind of ['web', 'ios']) {
   });
   await build({
     ...common,
-    entryPoints: { app: 'web/design/index.css', map: 'node_modules/maplibre-gl/dist/maplibre-gl.css' },
+    entryPoints: { app: 'web/design/index.css', live: 'web/live/live.css', map: 'node_modules/maplibre-gl/dist/maplibre-gl.css' },
     outdir: out,
     external: ['*.woff2'],
   });
@@ -143,9 +164,11 @@ for (const kind of ['web', 'ios']) {
   writeFileSync(`${out}/index.html`, page(kind));
   writeFileSync(`${out}/licences.txt`, licenses());
   if (kind !== 'web') continue;
+  cpSync('static/reseau', `${out}/reseau`, { recursive: true });
+  writeFileSync(`${out}/maquettes.html`, mockups);
   writeFileSync(`${out}/manifest.webmanifest`, JSON.stringify(manifest, null, 1));
   // La clé change avec le contenu : une nouvelle version remplace l'ancienne d'un seul coup.
-  const files = list(out).filter((f) => f !== 'licences.txt' && !f.startsWith('icons/icon-1024'));
+  const files = list(out).filter((f) => !/^(licences\.txt|icons\/icon-1024|maquettes|live\.css|reseau)/.test(f));
   const hash = createHash('sha256');
   for (const f of files) hash.update(f).update(readFileSync(join(out, f)));
   const key = `robert-${version}-${hash.digest('hex').slice(0, 10)}`;
