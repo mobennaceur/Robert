@@ -12,7 +12,13 @@ process.chdir(new URL('..', import.meta.url).pathname);
 const check = process.argv.includes('--check');
 const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
 
-const ROLE: Record<string, string> = { public: 'ouvert', user: 'compte', client: 'client', driver: 'chauffeur', operator: 'équipe' };
+const ROLE: Record<string, string> = {
+  public: 'ouvert',
+  user: 'compte',
+  client: 'client',
+  driver: 'chauffeur',
+  operator: 'équipe',
+};
 const tags = new Map<string, string[]>();
 for (const [name, op] of Object.entries(OPS) as [string, Op][]) {
   if (op.role === 'system') continue;
