@@ -255,7 +255,8 @@ export function cityStyle(theme: Theme, network: Network | null, online: boolean
   } as StyleSpecification;
 }
 
-const SEINE = [
+/** Cours approché de la Seine dans Paris, pour les cartes dessinées sans réseau. */
+export const SEINE = [
   [2.4215, 48.8085],
   [2.4103, 48.8167],
   [2.3905, 48.8262],

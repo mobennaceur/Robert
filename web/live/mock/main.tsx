@@ -17,7 +17,7 @@ function Tags({ city, tags }: { city: City; tags: Tag[] }) {
       tags.forEach((t, i) => {
         const el = refs.current[i];
         if (!el) return;
-        const p = city.map.project(t.at);
+        const p = city.project(t.at);
         const w = el.offsetWidth;
         const x = t.anchor === 'gauche' ? p.x - w - 16 : t.anchor === 'haut' ? p.x - w / 2 : p.x + 16;
         const limit = document.getElementById('scene')!.clientWidth - w - 8;
@@ -27,10 +27,7 @@ function Tags({ city, tags }: { city: City; tags: Tag[] }) {
         el.style.opacity = p.x < -30 || p.x > limit + w + 40 || p.y < 40 ? '0' : '1';
       });
     place();
-    city.map.on('render', place);
-    return () => {
-      city.map.off('render', place);
-    };
+    return city.onMove(place);
   }, [city, tags]);
   return (
     <>

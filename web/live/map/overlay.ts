@@ -1,6 +1,14 @@
-import type { Map as MapView } from 'maplibre-gl';
 import { type Line, simplify } from '../../../core/domain/geo.ts';
 import { cut, offset, trace, type XY } from './path.ts';
+
+/** Ce que le calque attend d'une carte, quelle que soit la façon dont elle est dessinée. */
+export type Ground = {
+  project(p: [number, number]): { x: number; y: number };
+  getZoom(): number;
+  getContainer(): HTMLElement;
+  on(name: string, run: (e?: any) => void): unknown;
+  off(name: string, run: (e?: any) => void): unknown;
+};
 
 /** Chaud : le client. Froid : le chauffeur. Union : les deux dans la même voiture. */
 export type Tone = 'chaud' | 'froid' | 'union';
@@ -64,14 +72,13 @@ export class Overlay {
   private last = 0;
   private sprites = new Map<string, HTMLCanvasElement>();
   private calm = matchMedia('(prefers-reduced-motion: reduce)');
-  private map: MapView;
+  private map: Ground;
 
-  constructor(map: MapView, host: HTMLElement) {
+  constructor(map: Ground, host: HTMLElement) {
     this.map = map;
     this.canvas.className = 'calque';
     host.append(this.canvas);
-    map.on('render', () => this.draw(performance.now()));
-    map.on('resize', () => this.resize());
+    this.follow(map);
     this.resize();
     const loop = (t: number) => {
       this.frame = requestAnimationFrame(loop);
@@ -80,6 +87,12 @@ export class Overlay {
       if (t - this.last > wait && !document.hidden) this.draw(t);
     };
     this.frame = requestAnimationFrame(loop);
+  }
+  /** Suit une autre carte, par exemple quand la carte à plat prend le relais. */
+  follow(map: Ground) {
+    this.map = map;
+    map.on('render', () => this.map === map && this.draw(performance.now()));
+    map.on('resize', () => this.map === map && this.resize());
   }
   destroy() {
     cancelAnimationFrame(this.frame);
