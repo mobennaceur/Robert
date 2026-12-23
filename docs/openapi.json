@@ -2012,7 +2012,7 @@
         "tags": [
           "Chauffeur"
         ],
-        "summary": "Désigne jusqu’à 5 confrères, dans l’ordre d’appel. Chaque confrère est reconnu par son adresse ROBERT.",
+        "summary": "Désigne jusqu’à 5 confrères, dans l’ordre d’appel. Chaque confrère est reconnu par l’identifiant de sa page.",
         "description": "Accès : Compte chauffeur.",
         "parameters": [],
         "requestBody": {
@@ -2414,7 +2414,7 @@
         "tags": [
           "Chauffeur"
         ],
-        "summary": "Ajoute une course prise par téléphone. Le client rejoint la clientèle du chauffeur s’il était inconnu de ROBERT.",
+        "summary": "Ajoute une course prise par téléphone. Le client rejoint la clientèle du chauffeur s’il n’avait pas encore de compte.",
         "description": "Accès : Compte chauffeur.",
         "parameters": [],
         "requestBody": {

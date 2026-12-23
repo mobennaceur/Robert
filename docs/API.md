@@ -163,7 +163,7 @@ Le signal dit ce qui a bougé. L'état complet se relit par l'opération corresp
 | `POST /v1/driver/submit` | `driver.submit` | chauffeur | Transmet le dossier pour vérification. |
 | `PUT /v1/driver/tariff` | `driver.tariff` | chauffeur | Fixe les prix appliqués à sa propre clientèle. |
 | `PUT /v1/driver/schedule` | `driver.schedule` | chauffeur | Horaires de la semaine et jours particuliers. Les minutes sont comptées depuis minuit, heure de Paris. |
-| `PUT /v1/driver/relays` | `driver.relays` | chauffeur | Désigne jusqu’à 5 confrères, dans l’ordre d’appel. Chaque confrère est reconnu par son adresse ROBERT. |
+| `PUT /v1/driver/relays` | `driver.relays` | chauffeur | Désigne jusqu’à 5 confrères, dans l’ordre d’appel. Chaque confrère est reconnu par l’identifiant de sa page. |
 | `POST /v1/driver/position` | `driver.position` | chauffeur | Partage la position pendant l’approche et la course. Seule la dernière position est gardée, puis effacée à l’arrivée. |
 | `GET /v1/driver/agenda` | `driver.agenda` | chauffeur | Courses d’une journée, avec l’approche estimée entre deux courses. |
 | `GET /v1/driver/proposals` | `driver.proposals` | chauffeur | Demandes en attente. Le revenu net et la raison de l’attribution sont affichés avant toute réponse. |
@@ -173,7 +173,7 @@ Le signal dit ce qui a bougé. L'état complet se relit par l'opération corresp
 | `POST /v1/rides/{id}/complete` | `driver.complete` | chauffeur | Termine la course, enregistre le paiement et émet la facture. |
 | `POST /v1/rides/{id}/paid` | `driver.paid` | chauffeur | Enregistre un paiement reçu après la course. |
 | `POST /v1/rides/{id}/release` | `driver.release` | chauffeur | Se retire d’une course confirmée. Elle passe aussitôt aux confrères désignés. |
-| `POST /v1/driver/rides` | `driver.book` | chauffeur | Ajoute une course prise par téléphone. Le client rejoint la clientèle du chauffeur s’il était inconnu de ROBERT. |
+| `POST /v1/driver/rides` | `driver.book` | chauffeur | Ajoute une course prise par téléphone. Le client rejoint la clientèle du chauffeur s’il n’avait pas encore de compte. |
 | `GET /v1/driver/earnings` | `driver.earnings` | chauffeur | Revenus d’un mois : courses, prélèvements, apports, plafond et répartition par origine. |
 | `GET /v1/driver/rides` | `driver.history` | chauffeur | Courses effectuées, annulées ou non honorées. |
 | `GET /v1/driver/clients` | `driver.clients` | chauffeur | Clientèle amenée par le chauffeur. Elle lui appartient et s’exporte à tout moment. |
