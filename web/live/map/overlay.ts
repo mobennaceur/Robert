@@ -55,6 +55,8 @@ export class Overlay {
   readonly canvas = document.createElement('canvas');
   picture: () => Picture = () => EMPTY;
   night = true;
+  /** Image arrêtée, pour les captures. */
+  still = false;
   private ctx = this.canvas.getContext('2d')!;
   private shown = new Map<string, Shown>();
   private ratio = Math.min(devicePixelRatio || 1, 2);
@@ -74,7 +76,8 @@ export class Overlay {
     const loop = (t: number) => {
       this.frame = requestAnimationFrame(loop);
       // Trente images par seconde suffisent à des voitures ; la carte, elle, dessine à sa cadence quand on la déplace.
-      if (t - this.last > (this.calm.matches ? 480 : 30) && !document.hidden) this.draw(t);
+      const wait = this.still ? 1500 : this.calm.matches ? 480 : 30;
+      if (t - this.last > wait && !document.hidden) this.draw(t);
     };
     this.frame = requestAnimationFrame(loop);
   }
@@ -142,9 +145,9 @@ export class Overlay {
     for (const [id, s] of this.shown) {
       s.leaving = !live.has(id);
       const goal = s.leaving ? 0 : (s.alpha ?? 1);
-      const k = this.calm.matches ? 1 : 1 - Math.exp(-dt * 7);
+      const k = this.calm.matches || this.still ? 1 : 1 - Math.exp(-dt * 7);
       s.now += (goal - s.now) * k;
-      s.grown = this.calm.matches ? 1 : Math.min(1, s.grown + dt / 0.9);
+      s.grown = this.calm.matches || this.still ? 1 : Math.min(1, s.grown + dt / 0.9);
       if (s.leaving && s.now < 0.02) this.shown.delete(id);
       else this.ribbon(s, t);
     }

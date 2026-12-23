@@ -114,6 +114,6 @@ const ligne = (n, r) =>
   );
 console.log('Paris et petite couronne, toutes directions');
 console.log('chauffeurs actifs | demandes avec un retour | retours au choix | attente du premier | variation du temps à vide');
-for (const n of [10, 25, 50, 75, 100, 150, 200, 300]) ligne(n, mesure(n));
+for (const n of [10, 20, 25, 50, 75, 100, 150, 200, 300]) ligne(n, mesure(n));
 console.log("\nUne seule direction : demandes vers l'est, chauffeurs qui y habitent");
-for (const n of [10, 15, 20, 30, 40, 60]) ligne(n, mesure(n, [85, 55]));
+for (const n of [10, 15, 20, 30, 40, 50, 60]) ligne(n, mesure(n, [85, 55]));

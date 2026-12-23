@@ -102,6 +102,7 @@ async function start() {
   const host = document.getElementById('ville')!;
   const city = new City(host, { theme: light, network, center: [2.3505, 48.8605], zoom: 12, pitch: 30 });
   render(<Stage city={city} world={world} />, document.getElementById('facade')!);
+  city.overlay.still = params.has('instant');
   await city.ready;
   document.documentElement.dataset.pret = 'oui';
 }
