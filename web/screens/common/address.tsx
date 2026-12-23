@@ -83,46 +83,44 @@ export function AddressSheet(p: {
   );
   const last = recent();
   return (
-    <Sheet open={p.open} onClose={p.onClose} title={p.title}>
-      <div style={{ minHeight: '62dvh' }}>
-        <Field
-          label="Adresse, gare, aéroport ou hôtel"
-          type="search"
-          value={text}
-          onInput={setText}
-          autoFocus
-          autoComplete="off"
-          enterKeyHint="search"
-        />
-        {busy && <Loading />}
-        <div style={{ marginTop: 12 }}>
-          {found
-            ? found.length
-              ? found.map((a) => row(a, 'pin'))
-              : !busy && <p class="vide">Aucun lieu trouvé. Essayez avec la ville ou le code postal.</p>
-            : !busy && (
-                <>
-                  {p.locate && (
-                    <Row
-                      icon="locate"
-                      title="Ma position"
-                      text="Demandée une seule fois, à cet instant"
-                      end={null}
-                      onClick={here}
-                    />
-                  )}
-                  {places.data?.map((x) =>
-                    row(
-                      { label: x.address, lat: x.lat, lon: x.lon },
-                      /bureau|travail/i.test(x.label) ? 'work' : 'home',
-                      x.label,
-                      place(x.address),
-                    ),
-                  )}
-                  {last.map((a) => row(a, 'clock'))}
-                </>
-              )}
-        </div>
+    <Sheet open={p.open} onClose={p.onClose} title={p.title} tall>
+      <Field
+        label="Adresse, gare, aéroport ou hôtel"
+        type="search"
+        value={text}
+        onInput={setText}
+        autoFocus
+        autoComplete="off"
+        enterKeyHint="search"
+      />
+      {busy && <Loading />}
+      <div style={{ marginTop: 12 }}>
+        {found
+          ? found.length
+            ? found.map((a) => row(a, 'pin'))
+            : !busy && <p class="vide">Aucun lieu trouvé. Essayez avec la ville ou le code postal.</p>
+          : !busy && (
+              <>
+                {p.locate && (
+                  <Row
+                    icon="locate"
+                    title="Ma position"
+                    text="Demandée une seule fois, à cet instant"
+                    end={null}
+                    onClick={here}
+                  />
+                )}
+                {places.data?.map((x) =>
+                  row(
+                    { label: x.address, lat: x.lat, lon: x.lon },
+                    /bureau|travail/i.test(x.label) ? 'work' : 'home',
+                    x.label,
+                    place(x.address),
+                  ),
+                )}
+                {last.map((a) => row(a, 'clock'))}
+              </>
+            )}
       </div>
     </Sheet>
   );

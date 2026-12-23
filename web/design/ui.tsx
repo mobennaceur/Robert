@@ -280,7 +280,9 @@ export function Row(p: {
 }
 
 /** Feuille qui monte du bas de l'écran. Le dialogue natif gère le clavier, la lecture vocale et la touche retour. */
-export function Sheet(p: Kids & { open: boolean; onClose: () => void; title: string; footer?: ComponentChildren }) {
+export function Sheet(
+  p: Kids & { open: boolean; onClose: () => void; title: string; footer?: ComponentChildren; tall?: boolean },
+) {
   const ref = useRef<HTMLDialogElement>(null);
   const content = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -299,7 +301,7 @@ export function Sheet(p: Kids & { open: boolean; onClose: () => void; title: str
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: la touche Échap est déjà gérée par le dialogue natif
     <dialog
-      class="feuille"
+      class={p.tall ? 'feuille haute' : 'feuille'}
       ref={ref}
       aria-label={p.title}
       onClose={p.onClose}

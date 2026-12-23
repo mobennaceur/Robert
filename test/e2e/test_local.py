@@ -50,6 +50,27 @@ class Local(Case):
         p.see('Course terminée').tap('Facture').at('facture/').see('TVA')
         self.role(p, 'Claire').go(f'trajet/{ride}').see('Course terminée').see('ajoutés à votre compteur')
 
+    def test_sheet_stays_above_the_keyboard(self):
+        p = self.demo()
+        p.go('reserver').tap('Départ')
+        field, sheet = p.page.get_by_role('searchbox'), p.page.locator('dialog[open]')
+        p.page.wait_for_timeout(500)
+        before = field.bounding_box()['y']
+        # Le clavier d'un téléphone réduit la partie visible sans prévenir la page autrement.
+        keyboard = "h => { Object.defineProperty(visualViewport, 'height', { configurable: true, get: () => h }); visualViewport.dispatchEvent(new Event('resize')); }"
+        p.page.evaluate(keyboard, 844 - 390)
+        p.page.wait_for_timeout(400)
+        box = sheet.bounding_box()
+        self.assertAlmostEqual(box['y'] + box['height'], 844 - 390, delta=1)
+        self.assertAlmostEqual(field.bounding_box()['y'], before, delta=1, msg='le champ ne bouge pas sous le doigt')
+        field.fill('gare')
+        expect(sheet.get_by_role('button', name='Gare de Lyon')).to_be_in_viewport()
+        p.shot('clavier')
+        p.page.evaluate(keyboard, 844)
+        p.page.wait_for_timeout(400)
+        box = sheet.bounding_box()
+        self.assertAlmostEqual(box['y'] + box['height'], 844, delta=1)
+
     def test_map_background_lost_then_found(self):
         p = self.demo()
         p.requests.down = True

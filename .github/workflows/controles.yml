@@ -2,7 +2,7 @@ name: Contrôles
 # Qualité du code, règles métier, serveur, parcours dans deux navigateurs et image de déploiement.
 on:
   push:
-    branches: [main]
+    branches: [main, essai]
   pull_request:
   workflow_dispatch:
 permissions: { contents: read }

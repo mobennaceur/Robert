@@ -2,6 +2,7 @@ import { render } from 'preact';
 import { App } from './app.tsx';
 import './design/theme.ts';
 import './design/units.ts';
+import './platform/keyboard.ts';
 import { version as data, mode, start } from './platform/session.ts';
 
 declare const __KIND__: string;

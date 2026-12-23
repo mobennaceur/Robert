@@ -2,7 +2,7 @@ name: iPhone
 # Construit l'application iPhone, l'essaie sur un iPhone simulé et range les captures dans la branche « screens ».
 on:
   push:
-    branches: [main]
+    branches: [main, essai]
     paths-ignore: ["**.md", "server/**", "docs/**"]
   workflow_dispatch:
     inputs:

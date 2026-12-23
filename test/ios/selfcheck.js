@@ -12,12 +12,18 @@
 
   const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
   const seen = (e) => !!e && e.getClientRects().length > 0;
+  /** Ce que la personne aurait sous les yeux : message bref, feuille ouverte, écran. */
+  const words = () =>
+    [...document.querySelectorAll('.messages'), ...document.querySelectorAll('dialog[open]'), document.querySelector('main')]
+      .map((e) => e?.innerText.replace(/\s+/g, ' ').trim().slice(0, 160))
+      .filter(Boolean)
+      .join(' | ');
   const until = async (what, find, ms = 15_000) => {
     const end = Date.now() + ms;
     for (;;) {
       const v = find();
       if (v) return v;
-      if (Date.now() > end) throw new Error(`attendu en vain : ${what}. Écran : ${document.querySelector('main')?.innerText.slice(0, 200).replace(/\s+/g, ' ')}`);
+      if (Date.now() > end) throw new Error(`attendu en vain : ${what}. Écran : ${words()}`);
       await wait(80);
     }
   };
@@ -41,6 +47,8 @@
   const step = async (what, work) => {
     const began = performance.now();
     trouble.length = 0;
+    // Une étape manquée ne doit pas gêner la suivante.
+    for (const d of document.querySelectorAll('dialog[open]')) d.close();
     try {
       const value = (await work()) ?? null;
       results.push({ what, ok: !trouble.length, value: trouble.length ? trouble.join(' ; ') : value, ms: Math.round(performance.now() - began) });
@@ -88,12 +96,17 @@
     await step('la recherche d’adresse interroge le vrai service', async () => {
       await tap('Départ');
       const field = await until('le champ', () => document.querySelector('dialog[open] input[type=search]'));
+      await wait(1_500);
+      const { top, bottom } = field.getBoundingClientRect();
+      const view = visualViewport;
+      const keyboard = Math.round(document.documentElement.clientHeight - view.height - view.offsetTop);
+      if (top < view.offsetTop || bottom > view.offsetTop + view.height) throw new Error(`le champ est caché par le clavier : ${JSON.stringify({ top, bottom, hauteur: view.height, decalage: view.offsetTop })}`);
       field.value = 'gare de lyon paris';
       field.dispatchEvent(new Event('input', { bubbles: true }));
       const found = await until('des résultats', () => [...document.querySelectorAll('dialog[open] button.ligne')].map((b) => b.innerText.replace(/\s+/g, ' ')).filter((t) => /lyon/i.test(t)).length && [...document.querySelectorAll('dialog[open] button.ligne')].map((b) => b.innerText.replace(/\s+/g, ' ')), 25_000);
       await shot('04-adresse');
       await tap('Fermer');
-      return found.slice(0, 3);
+      return { resultats: found.slice(0, 3), clavier: keyboard };
     });
     await step('la demande part, le chauffeur accepte', async () => {
       await tap('Demander à');

@@ -4,7 +4,7 @@ on:
   schedule:
     - cron: "41 6 * * 3"
   push:
-    branches: [main]
+    branches: [main, essai]
     paths: ["core/adapters/**", "test/live/**", "web/design/map-style.ts", ".github/workflows/services.yml"]
   workflow_dispatch:
 permissions: { contents: read }
