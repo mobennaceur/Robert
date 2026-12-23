@@ -34,3 +34,14 @@ export const randomId = () => {
   for (const b of bytes) out += (b % 32).toString(32) + (b >> 5).toString(8);
   return out.slice(0, 26);
 };
+
+/** Code à chiffres tiré au hasard. Chaque chiffre a la même chance : les octets qui avantageraient les premiers sont écartés. */
+export function digits(length: number): string {
+  let out = '';
+  while (out.length < length) {
+    const byte = crypto.getRandomValues(new Uint8Array(1))[0];
+    if (byte >= 250) continue;
+    out += byte % 10;
+  }
+  return out;
+}

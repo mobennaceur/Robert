@@ -3,7 +3,7 @@
  *   node tools/docs.ts           écrit les fichiers
  *   node tools/docs.ts --check   échoue si l'un d'eux n'est plus à jour
  */
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { OPS } from '../core/api/index.ts';
 import type { Op } from '../core/api/op.ts';
 import { openapi } from '../server/openapi.ts';
@@ -11,6 +11,14 @@ import { openapi } from '../server/openapi.ts';
 process.chdir(new URL('..', import.meta.url).pathname);
 const check = process.argv.includes('--check');
 const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
+/** Contenu actuel d'un fichier, ou rien s'il n'existe pas encore. */
+const read = (file: string) => {
+  try {
+    return readFileSync(file, 'utf8');
+  } catch {
+    return null;
+  }
+};
 
 const ROLE: Record<string, string> = {
   public: 'ouvert',
@@ -32,8 +40,9 @@ const list = [...tags]
 const START = '<!-- operations : produit par npm run docs -->';
 const END = '<!-- fin des operations -->';
 const outputs: [string, string][] = [['docs/openapi.json', `${JSON.stringify(openapi(version), null, 2)}\n`]];
-if (existsSync('docs/API.md')) {
-  const text = readFileSync('docs/API.md', 'utf8');
+const guide = read('docs/API.md');
+if (guide !== null) {
+  const text = guide;
   const [a, b] = [text.indexOf(START), text.indexOf(END)];
   if (a < 0 || b < 0) throw new Error('docs/API.md : repères de la liste des opérations absents');
   outputs.push(['docs/API.md', `${text.slice(0, a + START.length)}\n\n${list}\n\n${text.slice(b)}`]);
@@ -41,7 +50,7 @@ if (existsSync('docs/API.md')) {
 
 let stale = 0;
 for (const [file, text] of outputs) {
-  if (existsSync(file) && readFileSync(file, 'utf8') === text) continue;
+  if (read(file) === text) continue;
   if (check) {
     stale++;
     console.error(`${file} n'est pas à jour : lancez npm run docs`);

@@ -19,7 +19,7 @@ Mesurés sur les machines de GitHub, sauf mention contraire.
 
 | Niveau | Résultat |
 |---|---|
-| Règles métier et parcours en mémoire | 87 essais, tous réussis |
+| Règles métier et parcours en mémoire | 89 essais, tous réussis |
 | Serveur et parcours sur PostgreSQL 17 | 57 essais, tous réussis, comme sur PostgreSQL 16 |
 | Chromium | 17 parcours, tous réussis |
 | WebKit | 16 parcours réussis, 1 ignoré : la coupure du réseau ne se simule qu'avec Chromium |
@@ -45,6 +45,8 @@ Ces défauts existaient dans le code et ne se voyaient pas à la lecture. Chacun
 | Avec un texte deux fois plus grand, le ruban de réservation se superposait | Navigateurs |
 | La légende de la carte était illisible la nuit dans Safari | Contrôle d'accessibilité avec WebKit |
 | Un emoji coupé en deux par une limite de longueur provoquait une erreur interne | Requêtes tordues |
+| Les codes présentés aux commerces favorisaient très légèrement certains chiffres | CodeQL |
+| Une recherche d'adresse en échec ne laissait aucune explication à l'écran | iPhone simulé |
 | Un signal perdu pendant une veille n'était jamais rattrapé | Relecture, puis essai de coupure du serveur |
 
 ## Ce qui n'est pas vérifié

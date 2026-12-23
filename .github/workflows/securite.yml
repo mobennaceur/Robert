@@ -18,7 +18,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: github/codeql-action/init@v4
-        with: { languages: "${{ matrix.langage }}", build-mode: none, queries: security-extended }
+        with:
+          languages: ${{ matrix.langage }}
+          build-mode: none
+          queries: security-extended
+          # Les essais ne sont pas livrés, et ils manipulent exprès des données douteuses.
+          config: "paths-ignore: [test]"
       - uses: github/codeql-action/analyze@v4
         id: analyse
       - name: Lister les alertes

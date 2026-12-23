@@ -3,6 +3,7 @@ import { PARAMS } from '../../domain/params.ts';
 import { gateZero, type PilotFacts } from '../../domain/pilot.ts';
 import { cancelFee, type Status } from '../../domain/ride.ts';
 import { local, minutesBetween } from '../../domain/time.ts';
+import { digits } from '../../ports.ts';
 import type { TableName } from '../../store/schema.ts';
 import { fail } from '../errors.ts';
 import { confirm, propose, release, tick, withdraw } from '../flow.ts';
@@ -377,7 +378,7 @@ export const opsOps = {
         await ctx.tx.update('partner', known, i);
         return { id: known, pin: null };
       }
-      const pin = String(crypto.getRandomValues(new Uint32Array(1))[0] % 100_000_000).padStart(8, '0');
+      const pin = digits(8);
       const partnerId = ctx.id();
       await ctx.tx.insert('partner', { id: partnerId, kind: 'visit', pin, fictional: false, createdAt: ctx.now, ...i });
       return { id: partnerId, pin };

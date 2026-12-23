@@ -2,6 +2,7 @@ import { distanceM } from '../../domain/geo.ts';
 import { balance, fundCovers, level, missions, voucherKm } from '../../domain/loyalty.ts';
 import { PARAMS } from '../../domain/params.ts';
 import { addMonths, local } from '../../domain/time.ts';
+import { digits } from '../../ports.ts';
 import type { Row } from '../../store/schema.ts';
 import { fail } from '../errors.ts';
 import { must, myClient } from '../lib.ts';
@@ -195,7 +196,7 @@ export const advantageOps = {
       if (old) return { code: old.code, status: old.status };
       const used = new Set((await ctx.tx.find('offer', { partnerId: partner.id })).map((o) => o.code));
       let code = '';
-      do code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000).padStart(6, '0');
+      do code = digits(6);
       while (used.has(code));
       await ctx.tx.insert('offer', {
         id: ctx.id(),
