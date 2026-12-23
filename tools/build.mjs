@@ -129,7 +129,7 @@ for (const kind of ['web', 'ios']) {
     ...common,
     entryPoints: { 'map-worker': 'node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs' },
     outdir: out,
-    // Script classique : dans la coque iPhone, les pages n'ont pas une adresse http et un module n'y démarre pas.
+    // Un seul fichier, sans import : il démarre à l'identique sur le site et dans la coque iPhone.
     format: 'iife',
   });
   await build({
