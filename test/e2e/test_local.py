@@ -71,6 +71,19 @@ class Local(Case):
         box = sheet.bounding_box()
         self.assertAlmostEqual(box['y'] + box['height'], 844, delta=1)
 
+    def test_address_search_fails_then_works(self):
+        p = self.demo()
+        p.go('reserver').tap('Départ')
+        p.requests.down = True
+        p.page.get_by_role('searchbox').fill('gare de lyon')
+        sheet = p.page.locator('dialog[open]')
+        expect(sheet.get_by_role('alert')).to_contain_text('ne répond pas')
+        p.shot('adresse-en-panne')
+        p.requests.down = False
+        p.tap('Relancer la recherche')
+        expect(sheet.get_by_role('button', name='Gare de Lyon')).to_be_visible()
+        expect(sheet.get_by_role('alert')).to_have_count(0)
+
     def test_map_background_lost_then_found(self):
         p = self.demo()
         p.requests.down = True

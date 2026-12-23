@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { Address } from '../../../core/domain/geo.ts';
-import { Field, Loading, Row, Sheet, toast, toastError } from '../../design/ui.tsx';
+import { Button, Field, Loading, Notice, Row, Sheet, toast, toastError } from '../../design/ui.tsx';
 import { place, town } from '../../format.ts';
 import { position } from '../../platform/native.ts';
 import { call, me, useData } from '../../platform/session.ts';
@@ -29,6 +29,8 @@ export function AddressSheet(p: {
   const [text, setText] = useState('');
   const [found, setFound] = useState<Address[] | null>(null);
   const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const places = useData('places.list', me.value?.client ? {} : null);
   useEffect(() => {
     if (p.open) {
@@ -37,6 +39,7 @@ export function AddressSheet(p: {
     }
   }, [p.open]);
   useEffect(() => {
+    setProblem(null);
     if (text.trim().length < 3) {
       setFound(null);
       setBusy(false);
@@ -47,14 +50,18 @@ export function AddressSheet(p: {
     const wait = setTimeout(() => {
       call('geo.search', { text: text.trim(), lat: p.near?.lat ?? 48.86, lon: p.near?.lon ?? 2.35 })
         .then((r) => !old && setFound(r))
-        .catch((e) => !old && toastError(e))
+        .catch((e) => {
+          if (old) return;
+          setFound(null);
+          setProblem(e?.code ? e.message : 'La recherche a échoué.');
+        })
         .finally(() => !old && setBusy(false));
     }, 260);
     return () => {
       old = true;
       clearTimeout(wait);
     };
-  }, [text]);
+  }, [text, attempt]);
 
   const pick = (a: Address) => {
     remember(a);
@@ -94,6 +101,14 @@ export function AddressSheet(p: {
         enterKeyHint="search"
       />
       {busy && <Loading />}
+      {problem && !busy && (
+        <div class="pile pile-2" style={{ marginTop: 16 }} role="alert">
+          <Notice icon="alert">{problem}</Notice>
+          <Button kind="calme" onClick={() => setAttempt((n) => n + 1)}>
+            Relancer la recherche
+          </Button>
+        </div>
+      )}
       <div style={{ marginTop: 12 }}>
         {found
           ? found.length

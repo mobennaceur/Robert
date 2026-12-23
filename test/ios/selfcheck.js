@@ -1,10 +1,11 @@
 /*
- * L'application s'essaie elle-même dans le moteur WebKit d'un iPhone simulé. test/ios/run.mjs place ce fichier dans une copie d'essai,
- * jamais dans l'application livrée. Les captures et les résultats partent vers un petit serveur du Mac, qui répond quand la photo est prise.
+ * L'application s'essaie elle-même sur un iPhone simulé, installée puis dans Safari. test/ios/run.mjs ajoute ce fichier à une copie d'essai,
+ * jamais à l'application livrée. Les captures et les résultats partent vers un petit serveur du Mac, qui répond quand la photo est prise.
  */
 (() => {
   const HOST = 'http://localhost:9099';
-  const results = [];
+  const shell = document.documentElement.dataset.app === 'ios';
+  let count = 0;
   const trouble = [];
   addEventListener('securitypolicyviolation', (e) => trouble.push(`politique de sécurité : ${e.violatedDirective} ${e.blockedURI}`));
   addEventListener('error', (e) => trouble.push(`erreur : ${e.message}`));
@@ -46,6 +47,10 @@
     await wait(1_500);
     await fetch(`${HOST}/capture?nom=${encodeURIComponent(name)}`, { method: 'POST' });
   };
+  const tell = (result) => {
+    count++;
+    return fetch(`${HOST}/etape`, { method: 'POST', body: JSON.stringify(result) });
+  };
   const step = async (what, work) => {
     const began = performance.now();
     trouble.length = 0;
@@ -53,10 +58,10 @@
     for (const d of document.querySelectorAll('dialog[open]')) d.close();
     try {
       const value = (await work()) ?? null;
-      results.push({ what, ok: !trouble.length, value: trouble.length ? trouble.join(' ; ') : value, ms: Math.round(performance.now() - began) });
+      await tell({ what, ok: !trouble.length, value: trouble.length ? trouble.join(' ; ') : value, ms: Math.round(performance.now() - began) });
     } catch (error) {
-      results.push({ what, ok: false, value: [error.message, ...trouble].join(' ; '), ms: Math.round(performance.now() - began) });
-      await shot(`echec-${results.length}`).catch(() => undefined);
+      await tell({ what, ok: false, value: [error.message, ...trouble].join(' ; '), ms: Math.round(performance.now() - began) });
+      await shot(`echec-${shell ? '' : 'safari-'}${count}`).catch(() => undefined);
     }
   };
   const role = async (name) => {
@@ -87,6 +92,16 @@
       tuiles: await fetch('https://tiles.openfreemap.org/planet').then((r) => r.status, (e) => e.message),
       toile: !!document.querySelector('.maplibregl-canvas'),
     };
+  };
+
+  /** Attend le fond de carte. Le schéma de secours est affiché en attendant : le voir seul est un échec. */
+  const seeMap = async () => {
+    const began = performance.now();
+    const map = await until('la carte', () => document.querySelector('.fond-de-carte[data-pret=oui]') ?? (document.querySelector('.fond-de-carte')?.hidden ? 'schema' : null), 60_000).catch(() => null);
+    if (!map || map === 'schema') throw new Error(`${map ? 'carte abandonnée' : 'carte absente après 60 s'} : ${JSON.stringify(await inspectMap())}`);
+    const ms = Math.round(performance.now() - began);
+    await wait(4_000);
+    return { carte: 'OpenFreeMap', ms };
   };
 
   async function first() {
@@ -157,14 +172,9 @@
       await wait(1_200);
       await role('Claire');
       await go(`trajet/${window.__course}`);
-      const began = performance.now();
-      const map = await until('la carte', () => document.querySelector('.fond-de-carte[data-pret=oui]') ?? (document.querySelector('.fond-de-carte')?.hidden ? 'schema' : null), 60_000).catch(async (error) => {
-        throw new Error(`${JSON.stringify(await inspectMap())} ; ${error.message}`);
-      });
-      const ms = Math.round(performance.now() - began);
-      await wait(4_000);
+      const value = await seeMap();
       await shot('08-approche');
-      return { carte: map === 'schema' ? 'schéma sans fond : la carte n’a pas pu se charger' : 'OpenFreeMap', ms };
+      return value;
     });
     await step('la course va jusqu’à la facture', async () => {
       await role('Karim');
@@ -228,11 +238,41 @@
     });
   }
 
+  /** Le chemin d'une personne qui reçoit l'adresse du site : Safari, guide d'installation, carte, copie hors connexion. */
+  async function safari() {
+    await step('le site s’ouvre et propose de l’installer', async () => {
+      await see('Je voyage', 30_000);
+      await document.fonts.ready;
+      await see('Installer');
+      await shot('30-safari-accueil');
+      await tap('Installer');
+      await see('Sur l’écran d’accueil');
+      await shot('31-safari-installer');
+      return navigator.userAgent.replace(/.*(Version\/[\d.]+).*/, '$1');
+    });
+    await step('la vraie carte s’affiche', async () => {
+      await tap('Essai avec données fictives');
+      await until('les trajets', () => location.hash === '#/trajets', 90_000);
+      (await until('un trajet à venir', () => document.querySelector('a.course'))).click();
+      const value = await seeMap();
+      await shot('32-safari-carte');
+      return value;
+    });
+    await step('l’application est gardée pour un usage sans réseau', async () => {
+      const ready = await Promise.race([navigator.serviceWorker.ready, wait(20_000)]);
+      if (!ready) throw new Error('le travailleur de service n’a pas démarré');
+      const [key] = await caches.keys();
+      const kept = (await (await caches.open(key)).keys()).map((r) => new URL(r.url).pathname);
+      if (!kept.includes('/') || !kept.includes('/app.js')) throw new Error(`fichiers gardés : ${kept}`);
+      return { fichiers: kept.length };
+    });
+  }
+
   (async () => {
     const again = localStorage.getItem('robert.essai-ios') === '1';
     localStorage.setItem('robert.essai-ios', '1');
     await wait(800);
-    await (again ? second() : first());
-    await fetch(`${HOST}/fin`, { method: 'POST', body: JSON.stringify(results) });
+    await (shell ? (again ? second() : first()) : safari());
+    await fetch(`${HOST}/fin`, { method: 'POST' });
   })();
 })();

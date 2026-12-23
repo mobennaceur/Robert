@@ -8,17 +8,21 @@ import type { Geo } from '../ports.ts';
  */
 const PUBLIC = 'https://data.geopf.fr';
 const TIMEOUT_MS = 8_000;
+const RETRY_MS = 400;
 
+/** Une panne passagère est retentée une fois, sans dépasser le délai total. Une question refusée ne l'est pas. */
 async function ask(url: string): Promise<any> {
-  try {
-    const answer = await fetch(url, {
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-      headers: { accept: 'application/json' },
-    });
-    if (!answer.ok) throw new Error(`statut ${answer.status}`);
-    return await answer.json();
-  } catch (error) {
-    throw Object.assign(new AppError('geo_unavailable'), { cause: error });
+  const signal = AbortSignal.timeout(TIMEOUT_MS);
+  for (let left = 1; ; left--) {
+    try {
+      const answer = await fetch(url, { signal, headers: { accept: 'application/json' } });
+      if (answer.ok) return await answer.json();
+      if (answer.status < 500) left = 0;
+      throw new Error(`statut ${answer.status}`);
+    } catch (error) {
+      if (left <= 0 || signal.aborted) throw Object.assign(new AppError('geo_unavailable'), { cause: error });
+      await new Promise((ok) => setTimeout(ok, RETRY_MS));
+    }
   }
 }
 
