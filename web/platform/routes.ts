@@ -21,6 +21,7 @@ export const ROUTES: Record<string, readonly [string, string]> = {
   'quotes.create': ['POST', '/v1/quotes'],
   'rides.create': ['POST', '/v1/rides'],
   'rides.list': ['GET', '/v1/rides'],
+  'rides.statement': ['GET', '/v1/statements/{month}'],
   'rides.get': ['GET', '/v1/rides/{id}'],
   'rides.cancel': ['POST', '/v1/rides/{id}/cancel'],
   'rides.report': ['POST', '/v1/rides/{id}/report'],

@@ -2,6 +2,7 @@ import { useState } from 'preact/hooks';
 import type { Output } from '../../../core/api/index.ts';
 import type { RideView } from '../../../core/api/lib.ts';
 import type { Check } from '../../../core/domain/pilot.ts';
+import { csv } from '../../csv.ts';
 import { NAME } from '../../design/brand.tsx';
 import { Gauge } from '../../design/ribbon.tsx';
 import { Button, confirm, Field, Loading, Notice, Row, Sheet, Switch, toast } from '../../design/ui.tsx';
@@ -381,15 +382,8 @@ function Exports() {
     const rows = await call('ops.export', { table });
     if (!rows.length) return toast('Cette table est vide.');
     const head = Object.keys(rows[0]).filter((k) => !['token', 'line'].includes(k));
-    const cell = (v: unknown) => {
-      const t = v === null || v === undefined ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v);
-      return `"${(/^[=+\-@]/.test(t) ? `'${t}` : t).replaceAll('"', '""')}"`;
-    };
-    saveFile(
-      `robert-${table}.csv`,
-      'text/csv',
-      `\ufeff${[head.map(cell).join(';'), ...rows.map((r) => head.map((k) => cell(r[k])).join(';'))].join('\n')}`,
-    );
+    const text = (v: unknown) => (v !== null && typeof v === 'object' ? JSON.stringify(v) : v);
+    saveFile(`robert-${table}.csv`, 'text/csv', csv([head, ...rows.map((r) => head.map((k) => text(r[k])))]));
   };
   return (
     <Group title="Exporter en CSV">

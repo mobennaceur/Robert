@@ -194,8 +194,12 @@ function TripView({
         <span class="repere">Détails</span>
         <p class="doux">
           {optionsText(r.options)}.{' '}
-          {r.payMethod === 'invoice' ? 'Facture mensuelle' : r.payMethod === 'link' ? 'Paiement par lien' : 'Paiement à bord'}.
-          {r.driver?.energy && r.driver.energy !== 'electric' && ` Véhicule ${energyText(r.driver.energy)}.`}
+          {r.payMethod === 'invoice'
+            ? 'Sur facture, en fin de mois'
+            : r.payMethod === 'link'
+              ? 'Paiement par lien'
+              : 'Paiement à bord'}
+          .{r.driver?.energy && r.driver.energy !== 'electric' && ` Véhicule ${energyText(r.driver.energy)}.`}
         </p>
         {r.options.note && <p style={{ marginTop: 8 }}>« {r.options.note} »</p>}
         <div style={{ marginTop: 10 }}>

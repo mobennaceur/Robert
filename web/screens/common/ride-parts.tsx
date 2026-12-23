@@ -25,6 +25,9 @@ export const STATUS: Record<Status, { text: string; tone: string; stage: number 
 
 export const RideCard = ({ ride, href, end }: { ride: RideView; href: string; end?: ComponentChildren }) => {
   const s = STATUS[ride.status];
+  const driver = ride.driver ? ride.driver.name : ride.asked ? `Demandé à ${ride.asked.name}` : '';
+  // Une course réservée pour quelqu'un d'autre se reconnaît à son passager.
+  const passenger = ride.viewer === 'client' && ride.bookedBy !== ride.passenger.name ? ride.passenger.name : '';
   return (
     <a class="bloc course" href={href}>
       <span class="rang entre">
@@ -40,7 +43,7 @@ export const RideCard = ({ ride, href, end }: { ride: RideView; href: string; en
         cool={ride.viewer === 'driver'}
       />
       <span class="rang entre petit doux">
-        <span>{end ?? (ride.driver ? ride.driver.name : ride.asked ? `Demandé à ${ride.asked.name}` : '')}</span>
+        <span>{end ?? [passenger, driver].filter(Boolean).join(', ')}</span>
         <span class="chiffres" style={{ color: 'var(--texte)', fontWeight: 600 }}>
           {euros(ride.price)}
         </span>

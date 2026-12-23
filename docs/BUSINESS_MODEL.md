@@ -18,7 +18,7 @@ Pour une course à 43 €, le chauffeur garde 41,28 €, 36,55 € ou 34,40 € 
 
 **L'origine se fixe une fois.** Elle est enregistrée à la première course, avec sa date. Ni un code scanné ensuite, ni un relais ne la modifient. Le droit d'apport dure 24 mois.
 
-**Les entreprises** apportées par ROBERT paient en plus 6 % HT de frais de gestion, contre une facture mensuelle unique.
+**Les entreprises** apportées par ROBERT paient en plus 6 % HT de frais de gestion, contre un relevé mensuel unique et un règlement en fin de mois.
 
 ## Prix d'une course
 

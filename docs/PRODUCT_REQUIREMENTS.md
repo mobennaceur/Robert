@@ -59,7 +59,7 @@ Dans le mode autonome, la demande et la réponse voyagent par SMS ou WhatsApp, s
 | Avantages écologiques | Bonus de 20 % en électrique, CO₂ évité avec la source du calcul, filtre à la réservation | Tests du moteur de fidélité |
 | Informations touristiques | Lieux proches du trajet, tirés de Wikipédia, si le client l'accepte | Vérification hebdomadaire |
 | Offres commerciales | Avantage d'un commerce proche de l'arrivée, payé à la visite, si le client l'accepte | Scénario « commerce » |
-| Paiement | À bord ou par le lien de paiement du chauffeur, facture mensuelle pour les entreprises | Parcours complet jusqu'à la facture |
+| Paiement | À bord ou par le lien de paiement du chauffeur, règlement sur facture avec un relevé mensuel pour les entreprises | Parcours complet jusqu'à la facture |
 | Notifications | Dans l'application, et système en mode connecté | Essai de remise et d'oubli d'un appareil |
 | **Espace chauffeur** | | |
 | Inscription et vérification | Dossier de sept pièces, contrôle humain, blocage à l'échéance | Scénarios « dossier », « refus », « suspension » |

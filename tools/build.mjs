@@ -63,8 +63,8 @@ ${
 </html>
 `;
 
+// Sans champ « id », l'identité de l'application est son adresse complète : deux applications publiées par le même compte GitHub restent distinctes.
 const manifest = {
-  id: './',
   name: NAME,
   short_name: NAME,
   description: 'Chauffeurs VTC réservés à l’avance, avec relais entre confrères.',

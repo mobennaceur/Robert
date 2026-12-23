@@ -1029,6 +1029,37 @@
         }
       }
     },
+    "/v1/statements/{month}": {
+      "get": {
+        "operationId": "rides.statement",
+        "tags": [
+          "Réservation"
+        ],
+        "summary": "Relevé d’un mois : courses terminées, numéro de facture, montant dû et chauffeur à régler. Prévu pour les entreprises.",
+        "description": "Accès : Compte client.",
+        "parameters": [
+          {
+            "name": "month",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^\\d{4}-\\d{2}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès"
+          },
+          "default": {
+            "$ref": "#/components/responses/Erreur"
+          }
+        }
+      }
+    },
     "/v1/rides/{id}": {
       "get": {
         "operationId": "rides.get",

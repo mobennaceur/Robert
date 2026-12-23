@@ -34,8 +34,8 @@ export function Advantages() {
     return (
       <Screen cap="Avantages" title="Réservé aux particuliers">
         <p class="vide">
-          Les kilomètres reviennent aux passagers qui voyagent pour eux-mêmes. Votre entreprise bénéficie d’une facture mensuelle
-          et du même prix ferme.
+          Les kilomètres reviennent aux passagers qui voyagent pour eux-mêmes. Votre entreprise bénéficie d’un relevé mensuel et
+          du même prix ferme.
         </p>
       </Screen>
     );

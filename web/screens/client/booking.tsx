@@ -240,7 +240,7 @@ export function OptionsSheet(p: {
             {summary(d)}
           </span>
           <span class="petit doux">
-            {p.company ? 'Facture mensuelle' : d.pay === 'link' ? 'Paiement par lien' : 'Paiement à bord'}
+            {p.company ? 'Sur facture, en fin de mois' : d.pay === 'link' ? 'Paiement par lien' : 'Paiement à bord'}
             {d.relay ? ', relais accepté' : ', sans relais'}
           </span>
         </span>

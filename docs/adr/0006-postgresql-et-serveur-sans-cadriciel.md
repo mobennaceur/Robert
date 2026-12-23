@@ -13,7 +13,7 @@ PostgreSQL pour toutes les données. Un seul serveur, en TypeScript, avec le mod
 
 ## Options écartées
 
-Des microservices : aucune équipe séparée ne le justifie. Une base de documents : la numérotation des factures et l'attribution demandent des transactions. Un cadriciel comme NestJS ou Fastify : 76 routes tirées d'un même contrat tiennent en 230 lignes, sans suivre les versions d'un tiers. Un ORM : le modèle est décrit une fois et les requêtes sont peu variées.
+Des microservices : aucune équipe séparée ne le justifie. Une base de documents : la numérotation des factures et l'attribution demandent des transactions. Un cadriciel comme NestJS ou Fastify : près de 80 routes tirées d'un même contrat tiennent en 230 lignes, sans suivre les versions d'un tiers. Un ORM : le modèle est décrit une fois et les requêtes sont peu variées.
 
 ## Conséquences
 

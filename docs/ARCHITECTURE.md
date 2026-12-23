@@ -37,7 +37,7 @@ L'application a deux moitiés : des écrans et un noyau. Le noyau contient toute
 | Dossier | Contenu |
 |---|---|
 | `domain/` | Fonctions pures : prix, états d'une course, agenda, attribution, fidélité, conformité, heure de Paris. Tous les paramètres économiques sont réunis dans `params.ts`. |
-| `api/` | Le contrat : 77 opérations, chacune avec son adresse, le rôle requis, la forme des données acceptées et son exécution. |
+| `api/` | Le contrat : près de 80 opérations, chacune avec son adresse, le rôle requis, la forme des données acceptées et son exécution. |
 | `store/` | Le modèle de données et deux magasins qui l'appliquent, en mémoire et dans PostgreSQL. |
 | `ports.ts` | Ce que le noyau demande au monde extérieur : heure, identifiants, mots de passe, adresses, lieux, événements, journal. |
 
@@ -57,9 +57,9 @@ Deux chauffeurs peuvent accepter la même course au même instant, un client peu
 
 | Mode | Isolation PostgreSQL | Emploi |
 |---|---|---|
-| `read` | Lecture répétable, sans écriture possible | 26 opérations de lecture |
-| `light` | Lecture validée, avec verrou sur les lignes en jeu | 8 opérations dont la justesse ne dépend que de ces lignes, comme la réservation d'un prix |
-| `strict` | Sérialisable, avec dix reprises au plus | 43 écritures, dont l'acceptation d'une course et la numérotation des factures |
+| `read` | Lecture répétable, sans écriture possible | Toutes les lectures |
+| `light` | Lecture validée, avec verrou sur les lignes en jeu | Écritures dont la justesse ne dépend que de ces lignes, comme la réservation d'un prix |
+| `strict` | Sérialisable, avec dix reprises au plus | Toutes les autres écritures, dont l'acceptation d'une course et la numérotation des factures |
 
 Si dix reprises ne suffisent pas, l'appelant reçoit l'erreur `busy` et peut recommencer. Le magasin en mémoire applique les mêmes refus : une opération déclarée en lecture qui écrirait échoue dès les essais.
 

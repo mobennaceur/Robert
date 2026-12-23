@@ -1,3 +1,4 @@
+import { amount, csv } from '../../csv.ts';
 import { Button, Loading, Row } from '../../design/ui.tsx';
 import { euros, phone, plainDate, plural } from '../../format.ts';
 import { saveFile } from '../../platform/native.ts';
@@ -8,21 +9,23 @@ import { Screen } from '../common/screen.tsx';
 /** Le portefeuille du chauffeur : sa clientèle, exportable à tout moment. */
 export function Clients() {
   const { data } = useData('driver.clients');
-  const csv = () => {
-    const cell = (v: unknown) =>
-      `"${(/^[=+\-@]/.test(String(v ?? '')) && !/^\+33\d{9}$/.test(String(v)) ? `'${v}` : String(v ?? '')).replaceAll('"', '""')}"`;
-    const head = ['Nom', 'Téléphone', 'E-mail', 'Client depuis', 'Courses', 'Montant TTC', 'Dernière course'];
-    const lines = (data ?? []).map((c) => [
-      c.name,
-      c.phone,
-      c.email,
-      c.since?.slice(0, 10),
-      c.rides,
-      (c.spent / 100).toFixed(2).replace('.', ','),
-      c.last?.slice(0, 10),
-    ]);
-    saveFile('ma-clientele.csv', 'text/csv', `\ufeff${[head, ...lines].map((l) => l.map(cell).join(';')).join('\n')}`);
-  };
+  const save = () =>
+    saveFile(
+      'ma-clientele.csv',
+      'text/csv',
+      csv([
+        ['Nom', 'Téléphone', 'E-mail', 'Client depuis', 'Courses', 'Montant TTC', 'Dernière course'],
+        ...(data ?? []).map((c) => [
+          c.name,
+          c.phone,
+          c.email,
+          c.since?.slice(0, 10),
+          c.rides,
+          amount(c.spent),
+          c.last?.slice(0, 10),
+        ]),
+      ]),
+    );
   return (
     <Screen
       cap="Clientèle"
@@ -66,7 +69,7 @@ export function Clients() {
               Faire venir un client
             </Button>
             {data.length > 0 && (
-              <Button kind="calme" icon="download" onClick={csv}>
+              <Button kind="calme" icon="download" onClick={save}>
                 Exporter ma clientèle
               </Button>
             )}

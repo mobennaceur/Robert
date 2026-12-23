@@ -440,7 +440,7 @@ export function scenarios(makeStore: () => Promise<Store>) {
     assert.equal(documents.find((d) => d.kind === 'card')?.status, 'rejected');
   });
 
-  test('entreprise : validation préalable, facture mensuelle et frais de gestion', async () => {
+  test('entreprise : validation préalable, relevé mensuel et frais de gestion', async () => {
     const w = await world();
     const karim = await w.driver('Karim');
     const hotel = await w.client('Accueil', { kind: 'company', company: 'Hôtel des Rives', siren: '732829320' });
@@ -454,7 +454,15 @@ export function scenarios(makeStore: () => Promise<Store>) {
     assert.equal((await w.call(hotel, 'loyalty')).km, 0, 'une entreprise ne cumule pas de kilomètres');
     const month = await w.call(karim.id, 'driver.earnings', { month: '2027-04' });
     assert.equal(month.unpaid.length, 1);
+    const statement = await w.call(hotel, 'rides.statement', { month: '2027-04' });
+    assert.equal(statement.lines.length, 1);
+    assert.equal(statement.lines[0].passenger, 'M. Tanaka');
+    assert.equal(statement.lines[0].seller, 'Karim Transport');
+    assert.match(statement.lines[0].invoice, /^F2027-/);
+    assert.deepEqual([statement.total, statement.due], [ride.price, ride.price]);
+    assert.equal((await w.call(hotel, 'rides.statement', { month: '2027-03' })).lines.length, 0);
     await w.call(karim.id, 'driver.paid', { id: ride.id });
+    assert.equal((await w.call(hotel, 'rides.statement', { month: '2027-04' })).due, 0);
     assert.equal((await w.call(karim.id, 'driver.earnings', { month: '2027-04' })).unpaid.length, 0);
   });
 

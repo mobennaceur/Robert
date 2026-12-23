@@ -1,7 +1,7 @@
 import { type Address, distanceM, inFrance, pointAt } from '../../domain/geo.ts';
 import { PARAMS } from '../../domain/params.ts';
 import { price, takeRate } from '../../domain/pricing.ts';
-import { DAY, iso, MIN, minutesBetween, ms, traffic } from '../../domain/time.ts';
+import { DAY, iso, local, MIN, minutesBetween, ms, traffic } from '../../domain/time.ts';
 import type { Row } from '../../store/schema.ts';
 import { fail } from '../errors.ts';
 import { cancelByClient, propose } from '../flow.ts';
@@ -281,6 +281,47 @@ export const bookingOps = {
         { order: [['pickupAt', 'desc']], limit: 200, only: BRIEF },
       );
       return inTurn(rides, (r) => rideView(ctx, brief(r), 'client'));
+    },
+  }),
+  'rides.statement': op({
+    method: 'GET',
+    path: '/v1/statements/{month}',
+    role: 'client',
+    tag: 'Réservation',
+    summary:
+      'Relevé d’un mois : courses terminées, numéro de facture, montant dû et chauffeur à régler. Prévu pour les entreprises.',
+    input: s.obj({ month: s.text({ pattern: /^\d{4}-\d{2}$/ }) }),
+    run: async (ctx, i) => {
+      const first = ms(`${i.month}-01T00:00:00Z`);
+      const rides = await ctx.tx.find(
+        'ride',
+        { clientId: ctx.me.id, status: 'completed', pickupAt: { gte: iso(first - DAY), lte: iso(first + 32 * DAY) } },
+        { order: [['pickupAt', 'asc']], only: BRIEF },
+      );
+      const lines = await inTurn(
+        rides.filter((r) => local(r.pickupAt).month === i.month),
+        async (r) => {
+          const [invoice] = await ctx.tx.find('invoice', { rideId: r.id }, { limit: 1 });
+          return {
+            rideId: r.id,
+            pickupAt: r.pickupAt,
+            passenger: r.passenger.name as string,
+            from: r.from.label as string,
+            to: r.to.label as string,
+            seller: (invoice?.seller.name as string | undefined) ?? '',
+            siren: (invoice?.seller.siren as string | undefined) ?? '',
+            invoice: invoice?.number ?? '',
+            amount: r.price + r.waitingFee - r.fundCredit,
+            paid: r.paid,
+          };
+        },
+      );
+      return {
+        month: i.month,
+        lines,
+        total: lines.reduce((t, l) => t + l.amount, 0),
+        due: lines.reduce((t, l) => t + (l.paid ? 0 : l.amount), 0),
+      };
     },
   }),
   'rides.get': op({

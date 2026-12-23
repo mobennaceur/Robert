@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks';
 import { PARAMS } from '../../../core/domain/params.ts';
 import { local } from '../../../core/domain/time.ts';
+import { amount, csv } from '../../csv.ts';
 import { NAME } from '../../design/brand.tsx';
 import { Gauge } from '../../design/ribbon.tsx';
 import { Button, Choice, Field, IconButton, Loading, Notice, Row, Sheet, toast } from '../../design/ui.tsx';
@@ -218,16 +219,24 @@ function TrialSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
 export function Invoices() {
   const [year, setYear] = useState(local(now()).year);
   const { data } = useData('driver.invoices', { year });
-  const csv = () => {
-    const head = ['Numéro', 'Date', 'Client', 'HT', 'TVA', 'TTC'];
-    const n = (c: number) => (c / 100).toFixed(2).replace('.', ',');
-    const lines = [...(data ?? [])]
-      .reverse()
-      .map((i) => [i.number, i.issuedAt.slice(0, 10), i.buyer.name, n(i.totals.ht), n(i.totals.vat), n(i.totals.ttc)]);
-    // Un nom de client qui commence par = ou + ne doit pas devenir une formule dans le tableur.
-    const cell = (v: string) => `"${(/^[=+\-@]/.test(v) ? `'${v}` : v).replaceAll('"', '""')}"`;
-    saveFile(`factures-${year}.csv`, 'text/csv', `\ufeff${[head, ...lines].map((l) => l.map(cell).join(';')).join('\n')}`);
-  };
+  const save = () =>
+    saveFile(
+      `factures-${year}.csv`,
+      'text/csv',
+      csv([
+        ['Numéro', 'Date', 'Client', 'HT', 'TVA', 'TTC'],
+        ...[...(data ?? [])]
+          .reverse()
+          .map((i) => [
+            i.number,
+            i.issuedAt.slice(0, 10),
+            i.buyer.name,
+            amount(i.totals.ht),
+            amount(i.totals.vat),
+            amount(i.totals.ttc),
+          ]),
+      ]),
+    );
   return (
     <Screen
       cap="Factures"
@@ -260,7 +269,7 @@ export function Invoices() {
       )}
       <div class="section pile">
         {!!data?.length && (
-          <Button kind="calme" icon="download" onClick={csv}>
+          <Button kind="calme" icon="download" onClick={save}>
             Exporter pour mon comptable
           </Button>
         )}

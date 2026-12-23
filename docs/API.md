@@ -1,6 +1,6 @@
 # API
 
-Le serveur expose 76 opérations en HTTP et JSON. L'application les utilise, une autre peut le faire : une version Android, un logiciel d'hôtel, un tableur.
+Le serveur expose près de 80 opérations en HTTP et JSON. L'application les utilise, une autre peut le faire : une version Android, un logiciel d'hôtel, un tableur.
 
 La description lisible par une machine est dans [openapi.json](openapi.json). Le serveur la publie aussi à l'adresse `/v1/openapi.json`. Les deux viennent du code, comme la liste en bas de cette page.
 
@@ -133,6 +133,7 @@ Le signal dit ce qui a bougé. L'état complet se relit par l'opération corresp
 | `POST /v1/quotes` | `quotes.create` | ouvert | Prix ferme d’un trajet, valable 20 minutes. |
 | `POST /v1/rides` | `rides.create` | client | Réserve au prix annoncé. La demande part au chauffeur choisi, puis à ses confrères. |
 | `GET /v1/rides` | `rides.list` | client | Trajets du client, à venir puis passés. |
+| `GET /v1/statements/{month}` | `rides.statement` | client | Relevé d’un mois : courses terminées, numéro de facture, montant dû et chauffeur à régler. Prévu pour les entreprises. |
 | `GET /v1/rides/{id}` | `rides.get` | compte | Détail d’une course, pour son client, son chauffeur ou le pilotage. |
 | `POST /v1/rides/{id}/cancel` | `rides.cancel` | client | Annule une course. Gratuit jusqu’à 4 heures avant le départ, ou dans les 15 minutes qui suivent la réservation. |
 | `POST /v1/rides/{id}/report` | `rides.report` | compte | Signale un problème. Le pilotage répond dans l’application. |

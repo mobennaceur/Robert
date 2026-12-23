@@ -247,7 +247,7 @@ function Money({ ride: r }: { ride: RideView }) {
       ) : (
         <MoneyLine
           label="Paiement"
-          value={r.payMethod === 'invoice' ? 'Facture mensuelle' : r.payMethod === 'link' ? 'Votre lien' : 'À bord'}
+          value={r.payMethod === 'invoice' ? 'Sur facture, en fin de mois' : r.payMethod === 'link' ? 'Votre lien' : 'À bord'}
         />
       )}
     </div>
