@@ -2,7 +2,7 @@ import { render } from 'preact';
 import { App } from './app.tsx';
 import './design/theme.ts';
 import './design/units.ts';
-import { version as data, start } from './platform/session.ts';
+import { version as data, mode, start } from './platform/session.ts';
 
 declare const __KIND__: string;
 
@@ -12,6 +12,7 @@ start()
   .then(() => {
     render(<App />, root);
     document.getElementById('depart')?.remove();
+    if (mode.value === 'remote') import('./platform/push.ts').then((m) => m.renewPush());
   })
   .catch((error) => {
     console.error(error);
@@ -20,7 +21,7 @@ start()
   });
 
 // L'application installée s'ouvre sans réseau. Le shell iPhone a déjà ses fichiers sur place.
-if (__KIND__ === 'web' && 'serviceWorker' in navigator && location.protocol === 'https:') {
+if (__KIND__ === 'web' && 'serviceWorker' in navigator && isSecureContext) {
   navigator.serviceWorker.register('sw.js').catch(() => undefined);
   navigator.serviceWorker.addEventListener('message', (e) => {
     if (typeof e.data?.hash === 'string') location.hash = e.data.hash;

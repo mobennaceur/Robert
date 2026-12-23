@@ -91,7 +91,8 @@ export class MemoryStore implements Store {
       },
       update: async (t, id, patch) => {
         const row = read(t, id);
-        if (row) write(t, { ...row, ...structuredClone(patch) } as any);
+        const given = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined));
+        if (row) write(t, { ...row, ...structuredClone(given) } as any);
       },
       remove: async (t, id) => {
         draft.set(key(t, id), { table: t, id, row: null });

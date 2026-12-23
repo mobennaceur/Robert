@@ -1,7 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect } from 'preact/hooks';
 import { Confirm, Messages } from './design/ui.tsx';
-import { accountId, me, ready, space } from './platform/session.ts';
+import { accountId, me, ready, setSpace, space, useData } from './platform/session.ts';
 import { go, path } from './router.ts';
 import { Advantages } from './screens/client/advantages.tsx';
 import { Reserve } from './screens/client/reserve.tsx';
@@ -48,6 +48,7 @@ const PAGES: Page[] = [
   [/^essai$/, 'open', () => <Bench />],
   [/^compte$/, 'user', () => <Account />],
   [/^notifications$/, 'user', () => <Notices />],
+  [/^ouvrir\/(\w+)$/, 'user', (id) => <OpenRide id={id} />],
   [/^facture\/(\w+)$/, 'user', (id) => <InvoicePage rideId={id} />],
   [/^reserver$/, 'client', () => <Reserve />],
   [/^trajets$/, 'client', () => <Trips />],
@@ -67,6 +68,18 @@ const PAGES: Page[] = [
   [/^horaires$/, 'driver', () => <ScheduleScreen />],
   [/^confreres$/, 'driver', () => <RelaysScreen />],
 ];
+
+/** Ouvre une course depuis une notification : l'écran dépend du rôle de la personne dans cette course. */
+function OpenRide({ id }: { id: string }) {
+  const { data } = useData('rides.get', { id });
+  useEffect(() => {
+    if (!data) return;
+    const driver = data.viewer === 'driver';
+    if (data.viewer !== 'operator') setSpace(driver ? 'driver' : 'client');
+    go(driver ? `course/${id}` : data.viewer === 'operator' ? `pilotage/course/${id}` : `trajet/${id}`, true);
+  }, [data?.id]);
+  return null;
+}
 
 const home = () => {
   if (space.value === 'ops') return 'pilotage';

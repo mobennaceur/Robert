@@ -6,7 +6,7 @@ import { addDays, fromLocal, local } from '../../../core/domain/time.ts';
 import { Icon } from '../../design/icons.tsx';
 import { Button, Field, Loading, Notice, Switch, toast } from '../../design/ui.tsx';
 import { clock, DAY_NAMES, day, euros } from '../../format.ts';
-import { call, loadMe, now, useData } from '../../platform/session.ts';
+import { call, loadMe, mode, now, useData } from '../../platform/session.ts';
 import { Screen } from '../common/screen.tsx';
 
 const read = (v: string) => Math.round(Number(v.replace(',', '.')) * 100);
@@ -379,13 +379,15 @@ export function RelaysScreen() {
           </Button>
         </form>
       )}
-      <div class="section">
-        <Notice>
-          <span class="petit">
-            Le relais demande un serveur commun : deux téléphones autonomes ne peuvent pas se passer une course tout seuls.
-          </span>
-        </Notice>
-      </div>
+      {mode.value === 'local' && (
+        <div class="section">
+          <Notice>
+            <span class="petit">
+              Le relais demande un serveur commun : deux téléphones autonomes ne peuvent pas se passer une course tout seuls.
+            </span>
+          </Notice>
+        </div>
+      )}
     </Screen>
   );
 }

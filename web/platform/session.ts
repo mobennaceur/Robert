@@ -14,7 +14,8 @@ export type Space = 'client' | 'driver' | 'ops';
 export type Known = { id: string; name: string; roles: string[]; fictional: boolean; company: string | null };
 
 /** Adresse du serveur. Vide : mode autonome. Un serveur ROBERT qui livre lui-même l'application se déclare ici. */
-const served = document.querySelector('meta[name=robert-api]')?.getAttribute('content') || null;
+const declared = document.querySelector('meta[name=robert-api]')?.getAttribute('content');
+const served = declared === 'self' ? location.origin : declared || null;
 export const server = signal<string | null>(pocket.get('server') ?? served);
 export const mode = computed(() => (server.value ? 'remote' : 'local'));
 

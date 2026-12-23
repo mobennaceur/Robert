@@ -5,6 +5,7 @@ import { setTheme, type ThemeChoice, themeChoice } from '../../design/theme.ts';
 import { Button, Choice, confirm, Field, Notice, Row, Sheet, Switch, toast } from '../../design/ui.tsx';
 import { phone, place, plural } from '../../format.ts';
 import { askNotices, installed, isApple, noticesAllowed, saveFile } from '../../platform/native.ts';
+import { subscribePush } from '../../platform/push.ts';
 import {
   call,
   known,
@@ -102,13 +103,16 @@ export function Account() {
             icon="bell"
             title="Autoriser les notifications"
             text={isApple() && !installed() ? 'Installez d’abord l’application sur l’écran d’accueil' : undefined}
-            onClick={async () =>
+            onClick={async () => {
+              const granted = await askNotices();
+              // Sans réseau, l'inscription est retentée à la prochaine ouverture.
+              if (granted) await subscribePush().catch(() => false);
               toast(
-                (await askNotices())
+                granted
                   ? 'Les notifications sont actives.'
                   : 'Les notifications restent coupées. Vous pouvez les activer dans les réglages du téléphone.',
-              )
-            }
+              );
+            }}
           />
         )}
         <Row icon="swap" title={driver ? 'Passer à l’espace client' : 'Passer à l’espace chauffeur'} onClick={change} />
