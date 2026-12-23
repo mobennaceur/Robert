@@ -4,7 +4,7 @@ import type { Platform } from '../api/index.ts';
 import { driverCard, must, myDriver, notify, type Ride, vehicleOf } from '../api/lib.ts';
 import { phoneField } from '../api/operations/account.ts';
 import { address, options } from '../api/operations/booking.ts';
-import { clientByPhone } from '../api/operations/driver.ts';
+import { clientByPhone } from '../api/operations/driving.ts';
 import { type Infer, type Schema, s } from '../api/schema.ts';
 import { roughRoute } from '../domain/geo.ts';
 import { type LinkKind, pack, unpack } from '../domain/links.ts';

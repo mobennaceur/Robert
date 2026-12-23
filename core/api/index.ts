@@ -7,11 +7,22 @@ import { accountOps, tokenHash } from './operations/account.ts';
 import { advantageOps } from './operations/advantages.ts';
 import { bookingOps } from './operations/booking.ts';
 import { driverOps } from './operations/driver.ts';
+import { drivingOps } from './operations/driving.ts';
+import { incomeOps } from './operations/income.ts';
 import { opsOps } from './operations/ops.ts';
 import { publicOps } from './operations/public.ts';
 
 /** Contrat complet de la plateforme. L'application, le serveur et la documentation s'appuient tous sur cette liste. */
-export const OPS = { ...accountOps, ...bookingOps, ...publicOps, ...driverOps, ...advantageOps, ...opsOps };
+export const OPS = {
+  ...accountOps,
+  ...bookingOps,
+  ...publicOps,
+  ...driverOps,
+  ...drivingOps,
+  ...incomeOps,
+  ...advantageOps,
+  ...opsOps,
+};
 export type OpName = keyof typeof OPS;
 export type Input<N extends OpName> = Parameters<(typeof OPS)[N]['run']>[1];
 export type Output<N extends OpName> = Awaited<ReturnType<(typeof OPS)[N]['run']>>;
