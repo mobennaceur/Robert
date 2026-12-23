@@ -1,8 +1,10 @@
 name: Version
-# Une étiquette v1.2.3 publie une version : contrôles complets, notes tirées du CHANGELOG, application prête à déposer.
+# Publie la version inscrite dans package.json : contrôles complets, notes tirées du CHANGELOG, application prête à déposer.
+# Se lance par une étiquette v1.2.3, par une version créée à la main sur GitHub, ou par le bouton « Run workflow », qui pose l'étiquette.
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 permissions: { contents: write }
 defaults: { run: { shell: bash } }
 jobs:
@@ -15,13 +17,22 @@ jobs:
         with: { node-version: 26, cache: npm }
       - run: npm ci
       - name: L'étiquette correspond à la version du paquet
-        run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+        run: |
+          echo "TAG=v$(node -p "require('./package.json').version")" >> "$GITHUB_ENV"
+          test "$GITHUB_REF_TYPE" = branch || test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
       - run: npm run typecheck && npm run lint && npm test && npm run build
       - name: Préparer les fichiers
         run: |
-          (cd dist/web && zip -qr "../../robert-web-$GITHUB_REF_NAME.zip" .)
-          npm sbom --omit=dev --sbom-format cyclonedx > "robert-composants-$GITHUB_REF_NAME.json"
-          node tools/notes.mjs "${GITHUB_REF_NAME#v}" > notes.md
+          (cd dist/web && zip -qr "../../robert-web-$TAG.zip" .)
+          npm sbom --omit=dev --sbom-format cyclonedx > "robert-composants-$TAG.json"
+          node tools/notes.mjs "${TAG#v}" > notes.md
       - name: Créer la version
         env: { GH_TOKEN: "${{ github.token }}" }
-        run: gh release create "$GITHUB_REF_NAME" --title "ROBERT ${GITHUB_REF_NAME#v}" --notes-file notes.md robert-web-*.zip robert-composants-*.json docs/openapi.json
+        run: |
+          files=(robert-web-*.zip robert-composants-*.json docs/openapi.json)
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release edit "$TAG" --title "ROBERT ${TAG#v}" --notes-file notes.md
+            gh release upload "$TAG" "${files[@]}" --clobber
+          else
+            gh release create "$TAG" --target "$GITHUB_SHA" --title "ROBERT ${TAG#v}" --notes-file notes.md "${files[@]}"
+          fi

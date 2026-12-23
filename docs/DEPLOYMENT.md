@@ -137,6 +137,6 @@ Un passage par l'App Store demande en plus une adresse de politique de confident
 
 1. Mettez à jour `version` dans `package.json` et la section correspondante de `CHANGELOG.md`.
 2. Fusionnez dans `main` et attendez que les contrôles passent.
-3. Posez l'étiquette : `git tag v0.2.0 && git push origin v0.2.0`.
+3. Dans l'onglet Actions, ouvrez « Version », puis « Run workflow » : l'étiquette est posée et la version publiée. En ligne de commande : `git tag v0.2.0 && git push origin v0.2.0`.
 
 GitHub rejoue les contrôles, puis publie la version avec ses notes, l'application prête à déposer sur n'importe quel hébergeur, la description de l'API et la liste des composants.

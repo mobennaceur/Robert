@@ -62,7 +62,7 @@ npm run typecheck
 
 Les essais du serveur et des navigateurs demandent PostgreSQL et Playwright. Tout est décrit dans [docs/TESTS.md](docs/TESTS.md).
 
-**Branches et versions.** `main` reste publiable à tout moment. Une évolution se fait sur `feat/`, `fix/` ou `docs/`, puis passe par une demande de fusion que les contrôles valident. Les commits suivent [Conventional Commits](https://www.conventionalcommits.org/fr/), les versions [SemVer](https://semver.org/lang/fr/). Pour publier : mettre à jour `package.json` et `CHANGELOG.md`, puis poser l'étiquette `v0.2.0`.
+**Branches et versions.** `main` reste publiable à tout moment. Une évolution se fait sur `feat/`, `fix/` ou `docs/`, puis passe par une demande de fusion que les contrôles valident. Les commits suivent [Conventional Commits](https://www.conventionalcommits.org/fr/), les versions [SemVer](https://semver.org/lang/fr/). Pour publier : mettre à jour `package.json` et `CHANGELOG.md`, puis lancer « Version » dans l'onglet Actions, qui pose l'étiquette.
 
 ## Documentation
 
