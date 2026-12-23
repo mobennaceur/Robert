@@ -117,6 +117,12 @@ export class FlatMap {
     };
   }
 
+  box(): [number, number, number, number] {
+    const a = this.unproject([0, this.host.clientHeight]);
+    const b = this.unproject([this.host.clientWidth, 0]);
+    return [a.lng, a.lat, b.lng, b.lat];
+  }
+
   easeTo(o: { center?: LngLat; zoom?: number; padding?: Pad; duration?: number }) {
     const from = { ...this.view, pad: this.pad };
     const to = { center: o.center ?? from.center, zoom: o.zoom ?? from.zoom, pad: o.padding ?? this.pad };

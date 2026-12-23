@@ -2,6 +2,8 @@
 const KEY = '__KEY__';
 const FILES = __FILES__;
 
+/** Pages livrées avec l'application, ouvertes sans réseau. Les autres adresses passent par le réseau. */
+const own = (url) => url.pathname.endsWith('/activite.html');
 const home = (url) => url.pathname === new URL('./', self.registration.scope).pathname || url.pathname.endsWith('/index.html');
 
 self.addEventListener('install', (e) =>
@@ -21,15 +23,17 @@ self.addEventListener('activate', (e) =>
       // L'ancienne version répondait à toutes les adresses par la page d'accueil : les autres pages sont rouvertes à leur place.
       .then(() => self.clients.matchAll({ type: 'window' }))
       .then((list) =>
-        Promise.all(list.filter((c) => !home(new URL(c.url))).map((c) => c.navigate(c.url).catch(() => undefined))),
+        Promise.all(
+          list.filter((c) => !home(new URL(c.url)) && !own(new URL(c.url))).map((c) => c.navigate(c.url).catch(() => undefined)),
+        ),
       ),
   ),
 );
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin || url.pathname.includes('/v1/')) return;
-  if (e.request.mode === 'navigate' && !home(url)) return;
-  const wanted = e.request.mode === 'navigate' ? './' : e.request;
+  if (e.request.mode === 'navigate' && !home(url) && !own(url)) return;
+  const wanted = e.request.mode !== 'navigate' ? e.request : own(url) ? 'activite.html' : './';
   e.respondWith(caches.match(wanted, { ignoreSearch: true, cacheName: KEY }).then((hit) => hit || fetch(e.request)));
 });
 

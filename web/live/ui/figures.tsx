@@ -12,7 +12,7 @@ const SHAPE: Record<string, [width: number, path: string]> = {
   '7': [58, 'M4 5H41A12 12 0 0 1 52 21L28 85'],
   '8': [60, 'M30 5A20 20 0 1 1 29.9 5ZM30 45A20 20 0 1 1 29.9 45Z'],
   '9': [60, 'M12 85H24A31 31 0 0 0 55 54V30A25 25 0 0 0 5 30A23 23 0 0 0 28 53H54'],
-  ',': [24, 'M12 78V94'],
+  ',': [22, 'M15 78V84A16 16 0 0 1 5 99'],
   ':': [24, 'M12 28V38M12 62V72'],
   '+': [58, 'M4 48H50M27 25V71'],
   '−': [52, 'M4 48H46'],
@@ -32,7 +32,7 @@ export function Figures({ value, height, tone, label }: { value: string; height:
   return (
     <svg
       class="chiffres"
-      viewBox={`0 -2 ${total} 98`}
+      viewBox={`0 -2 ${total} ${value.includes(',') ? 106 : 92}`}
       height={height}
       fill="none"
       stroke-width="10"

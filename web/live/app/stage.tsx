@@ -1,0 +1,257 @@
+import { effect } from '@preact/signals';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { type LngLat, tilesIn } from '../../../core/live/grid.ts';
+import type { City } from '../map/city.ts';
+import { at, client, driver, here, network, role, searchRide, session, show, theme, view } from '../state/app.ts';
+import { carNow, clientPicture, clientTags, driverPicture, driverTags, openRequest, type Tag, waysSeen } from './picture.ts';
+
+export let map: City | null = null;
+/** La carte suit la situation tant que la personne ne l'a pas déplacée. */
+let held = false;
+const watchers = new Set<(held: boolean) => void>();
+const hold = (on: boolean) => {
+  held = on;
+  for (const w of watchers) w(on);
+};
+const dockHeight = () => Number.parseFloat(document.documentElement.style.getPropertyValue('--panneau')) || 240;
+
+/** Cadre la carte sur ce qui compte dans la situation en cours. */
+export function look(ms = 1000) {
+  const c = map;
+  if (!c || view.value?.name === 'pick') return;
+  hold(false);
+  const room = { top: 124, bottom: Math.min(dockHeight() + 34, innerHeight * 0.68), left: 48, right: 64 };
+  const v = view.value?.name;
+  const ride = client.value?.ride ?? driver.value?.ride;
+  const mine = here.value ? at(here.value) : null;
+  if (ride) {
+    const car = carNow(ride)?.at;
+    if (ride.state === 'approach' && ride.approach) {
+      const from = car ?? ride.approach.line[0];
+      return c.frame(
+        [from as LngLat, at(ride.from)],
+        { ...room, top: 170, left: 84, right: 84 },
+        { pitch: 42, maxZoom: 15.6, ms },
+      );
+    }
+    if (ride.state === 'onboard' && car) return follow(ms);
+    return c.go(at(ride.state === 'arrived' ? ride.from : ride.to), {
+      zoom: 16.4,
+      pitch: 50,
+      bearing: -20,
+      room: { bottom: room.bottom },
+      ms,
+    });
+  }
+  const s = client.value?.search;
+  if (s) return c.frame([...s.route.line, at(s.from), at(s.to)], room, { pitch: 26, ms });
+  if (v === 'where') return;
+  const d = driver.value;
+  const r = openRequest();
+  if (r && d) {
+    if (mine)
+      return c.frame([...r.line, mine, ...(d.direction ? [at(d.direction.to)] : [])] as LngLat[], room, { pitch: 26, ms });
+  }
+  if (d?.direction?.line && mine) return c.frame([mine, ...(d.direction.line as LngLat[])], room, { pitch: 30, ms });
+  if (mine)
+    c.go(mine, {
+      zoom: role.value === 'driver' ? 12.4 : 12.5,
+      pitch: 36,
+      bearing: role.value === 'driver' ? 0 : -10,
+      room: { top: 60, bottom: room.bottom },
+      ms,
+    });
+}
+/** À bord, la carte se place derrière la voiture et tourne avec elle. */
+function follow(ms: number) {
+  const ride = client.value?.ride ?? driver.value?.ride;
+  const car = ride && carNow(ride);
+  if (!car || !map) return;
+  const [a, b] = [car.at, car.ahead];
+  const bearing = (Math.atan2((b[0] - a[0]) * 0.658, b[1] - a[1]) * 180) / Math.PI;
+  map.go(a, { zoom: 15.6, pitch: 56, bearing, room: { bottom: dockHeight() - 20 }, ms, steady: ms < 1200 });
+}
+
+/** Tuiles visibles, demandées au monde quand la carte s'arrête. */
+function watchFrame(c: City) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const ask = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => session.value?.frame(tilesIn(c.box())), 250);
+  };
+  ask();
+  return c.onMove(ask);
+}
+
+function Tags({ city }: { city: City }) {
+  const [tags, setTags] = useState<Tag[]>([]);
+  const refs = useRef(new Map<string, HTMLElement>());
+  useEffect(
+    () =>
+      effect(() => {
+        const next =
+          role.value === 'client'
+            ? clientTags((to) => void (here.value && searchRide(here.value, to)))
+            : driverTags((id) => show({ name: 'request', id }));
+        setTags(view.value && view.value.name !== 'request' ? [] : next.sort((a, b) => a.rank - b.rank).slice(0, 24));
+      }),
+    [],
+  );
+  useEffect(() => {
+    const place = () => {
+      const taken: [number, number, number, number][] = [];
+      const width = document.documentElement.clientWidth;
+      const floor = innerHeight - dockHeight() - 8;
+      let ways = 0;
+      /** Dernière partie visible d'un ruban, en laissant la place d'écrire. */
+      const along = (line: Tag['line']) => {
+        if (!line) return null;
+        const step = Math.max(1, Math.floor(line.length / 40));
+        for (let i = line.length - 1; i >= 0; i -= step) {
+          const p = city.project(line[i] as LngLat);
+          if (p.x > 14 && p.x < width - 40 && p.y > 112 && p.y < floor - 74) return p;
+        }
+        return null;
+      };
+      for (const t of tags) {
+        const el = refs.current.get(t.id);
+        if (!el) continue;
+        const p = t.line ? along(t.line) : city.project(t.at);
+        if (!p) {
+          el.style.opacity = '0';
+          el.style.pointerEvents = 'none';
+          continue;
+        }
+        if (t.line) ways++;
+        const w = el.offsetWidth;
+        const h = el.offsetHeight;
+        const inside = p.x > -10 && p.x < width + 10 && p.y > 60 && p.y < floor + 20;
+        const right = t.anchor !== 'gauche' && p.x + 16 + w < width - 8;
+        const x = t.anchor === 'haut' ? p.x - w / 2 : right ? p.x + 16 : p.x - w - 16;
+        const y = t.anchor === 'haut' ? p.y - 54 : p.y - h / 2;
+        const box: [number, number, number, number] = [Math.max(8, x), Math.min(floor - h, Math.max(92, y)), w, h];
+        // Deux étiquettes ne se couvrent jamais : la moins utile s'efface.
+        const free = !taken.some(
+          ([a, b, c, d]) => box[0] < a + c + 6 && a < box[0] + w + 6 && box[1] < b + d + 5 && b < box[1] + h + 5,
+        );
+        const show = inside && free;
+        if (show) taken.push(box);
+        el.style.transform = `translate(${Math.round(box[0])}px, ${Math.round(box[1])}px)`;
+        el.style.opacity = show ? '1' : '0';
+        el.style.pointerEvents = show && t.onClick ? 'auto' : 'none';
+      }
+      if (waysSeen.value !== ways) waysSeen.value = ways;
+    };
+    place();
+    const off = city.onMove(place);
+    const eye = new ResizeObserver(place);
+    eye.observe(document.documentElement);
+    return () => {
+      off();
+      eye.disconnect();
+    };
+  }, [city, tags]);
+  return (
+    <div class="etiquettes">
+      {tags.map((t) => (
+        <button
+          type="button"
+          key={t.id}
+          tabIndex={t.onClick ? 0 : -1}
+          class={`etiquette ${t.warm ? 'chaud' : ''}`}
+          onClick={t.onClick}
+          ref={(el) => {
+            if (el) refs.current.set(t.id, el);
+            else refs.current.delete(t.id);
+          }}
+        >
+          {t.text}
+          {t.small && <small>{t.small}</small>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Branche la carte sur la situation. Rend la fonction qui la débranche. */
+function animate(c: City, el: HTMLElement, setAway: (away: boolean) => void) {
+  map = c;
+  c.overlay.picture = () => (role.value === 'client' ? clientPicture() : driverPicture());
+  el.addEventListener('pointermove', (e) => e.buttons && hold(true));
+  el.addEventListener('wheel', () => hold(true), { passive: true });
+  watchers.add(setAway);
+  let last = '';
+  const stops = [
+    effect(() => c.setTheme(theme.value)),
+    watchFrame(c),
+    effect(() => {
+      if (session.value?.state.value === 'live') session.value.frame(tilesIn(c.box()));
+    }),
+    // Une nouvelle étape recadre la carte. Un simple changement de position ne la déplace pas.
+    effect(() => {
+      const ride = client.value?.ride ?? driver.value?.ride;
+      const key = [
+        role.value,
+        ride?.state,
+        client.value?.search?.to.label,
+        driver.value?.direction?.to.label,
+        !!driver.value?.direction?.line,
+        openRequest()?.id,
+        here.value?.label,
+      ].join('|');
+      if (key === last) return;
+      last = key;
+      setTimeout(() => look(), 40);
+    }),
+  ];
+  let beats = 0;
+  const chase = setInterval(() => {
+    const ride = client.value?.ride ?? driver.value?.ride;
+    if (held || document.hidden || !ride) return;
+    if (ride.state === 'onboard') follow(1050);
+    else if (ride.state === 'approach' && ++beats % 3 === 0) look(1500);
+  }, 1000);
+  return () => {
+    for (const s of stops) s();
+    clearInterval(chase);
+    watchers.delete(setAway);
+    map = null;
+    c.destroy();
+  };
+}
+
+export function Stage() {
+  const host = useRef<HTMLDivElement>(null);
+  const [city, setCity] = useState<City | null>(null);
+  const [away, setAway] = useState(false);
+  useEffect(() => {
+    let off = () => {};
+    let gone = false;
+    // Le moteur de carte pèse plus que tout le reste : l'écran s'affiche sans l'attendre.
+    import('../map/city.ts').then(({ City }) => {
+      if (gone) return;
+      const el = host.current as HTMLDivElement;
+      const start = here.value ? at(here.value) : ([2.3505, 48.8605] as LngLat);
+      const c = new City(el, { theme: theme.value, network: network.value, center: start, zoom: 12.6, pitch: 36 });
+      setCity(c);
+      off = animate(c, el, setAway);
+    });
+    return () => {
+      gone = true;
+      off();
+    };
+  }, []);
+  return (
+    <>
+      <div class="ville" ref={host} />
+      {city && <Tags city={city} />}
+      {away && view.value?.name !== 'pick' && (
+        <button type="button" class="recentrer" onClick={() => look()} aria-label="Recentrer la carte">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 3L19 20L12 16L5 20Z" />
+          </svg>
+        </button>
+      )}
+    </>
+  );
+}

@@ -214,7 +214,8 @@ class Phone:
             options = {'service_workers': 'block', **options}
         self.context = browser.new_context(**{**IPHONE, **options})
         self.context.add_init_script(SHARE)
-        self.requests, self.errors, self.base = Requests(), [], base
+        # Agenda, factures et clientèle vivent sur leur propre page ; la carte est la page d'accueil.
+        self.requests, self.errors, self.root, self.base = Requests(), [], base, base + 'activite.html'
         self.began, self.journal = time.monotonic(), collections.deque(maxlen=60)
         public_services(self.context, self.requests)
         self.page = self.context.new_page()

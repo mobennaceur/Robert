@@ -85,12 +85,16 @@ export const Portrait = ({ name, small, warm }: { name: string; small?: boolean;
 );
 
 type Tab = { to: string; label: string; icon: IconName; also?: RegExp };
+/** Retour à la page d'accueil de l'application : la carte vivante. */
+const MAP: Tab = { to: './', label: 'Carte', icon: 'pin' };
 const CLIENT: Tab[] = [
+  MAP,
   { to: 'reserver', label: 'Réserver', icon: 'route' },
   { to: 'trajets', label: 'Trajets', icon: 'calendar' },
   { to: 'avantages', label: 'Avantages', icon: 'gift' },
 ];
 const DRIVER: Tab[] = [
+  MAP,
   { to: 'agenda', label: 'Agenda', icon: 'calendar' },
   { to: 'demandes', label: 'Demandes', icon: 'bell' },
   { to: 'revenus', label: 'Revenus', icon: 'chart' },
@@ -124,7 +128,7 @@ export function Tabs() {
       )}
       <nav aria-label="Navigation principale">
         {tabs.map((t) => (
-          <a key={t.to} href={`#/${t.to}`} aria-current={path.value === t.to ? 'page' : undefined}>
+          <a key={t.to} href={t === MAP ? t.to : `#/${t.to}`} aria-current={path.value === t.to ? 'page' : undefined}>
             <Icon name={t.icon} />
             {t.to === 'demandes' && <Waiting />}
             <span>{t.label}</span>

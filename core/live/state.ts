@@ -7,6 +7,7 @@ import type {
   Profile,
   Proposal,
   Realm,
+  RideEnd,
   RideState,
   RouteInfo,
   Sponsor,
@@ -42,6 +43,7 @@ export type Person = {
   fixT: number;
   heading: number | null;
   notice: { id: number; text: string } | null;
+  last: RideEnd | null;
 };
 export type Client = Person & {
   role: 'client';

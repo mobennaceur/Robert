@@ -19,7 +19,7 @@ Une seule application, trois espaces : client, chauffeur, pilotage. ROBERT est u
 
 1. Dans Safari, sur iPhone : **https://mobennaceur.github.io/Robert/**
 2. Touchez « Installer ROBERT » et suivez les trois étapes affichées.
-3. Ouvrez l'icône. « Essai avec données fictives » crée un parcours complet, à voir des deux côtés.
+3. Ouvrez l'icône. La carte montre une ville de simulation, signalée par l'étiquette « Simulation ». Touchez cette étiquette pour passer de la cliente à la chauffeuse.
 
 Le guide détaillé est dans [docs/INSTALL.md](docs/INSTALL.md).
 

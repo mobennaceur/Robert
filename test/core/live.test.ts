@@ -224,7 +224,7 @@ test('une direction opposée n’est pas proposée comme un retour', () => {
 test('une course complète, de la recherche à la porte fermée', () => {
   const w = city();
   w.driver('d1', NORD, nadia, returning);
-  w.client('c1', MARTYRS, { ...camille, doorCheck: true, trusted: 'Léa' } as Profile);
+  w.client('c1', MARTYRS, { ...camille, doorCheck: true } as Profile);
   w.search('c1');
   const [p] = w.c('c1').search!.proposals;
   w.ok('c1', { kind: 'request', driverId: p.driverId });
@@ -262,10 +262,10 @@ test('une course complète, de la recherche à la porte fermée', () => {
   assert.match(d.notice!.text, /à l’intérieur/);
 });
 
-test('sans confirmation à la porte, le proche est prévenu et le chauffeur repart', () => {
+test('sans confirmation à la porte, le chauffeur est averti avant de repartir', () => {
   const w = city();
   w.driver('d1', MARTYRS);
-  w.client('c1', MARTYRS, { ...camille, doorCheck: true, trusted: 'Léa' } as Profile);
+  w.client('c1', MARTYRS, { ...camille, doorCheck: true } as Profile);
   w.search('c1');
   w.ok('c1', { kind: 'request', driverId: 'd1' });
   w.ok('d1', { kind: 'take', requestId: w.d('d1').requests[0].id });
@@ -273,7 +273,7 @@ test('sans confirmation à la porte, le proche est prévenu et le chauffeur repa
   w.ok('d1', { kind: 'start' });
   w.ok('d1', { kind: 'finish' });
   w.pass(LIVE.door, { d1: ITALIE });
-  assert.match(w.c('c1').notice!.text, /Léa est prévenu/);
+  assert.match(w.d('d1').notice!.text, /Camille n’a pas confirmé/);
   assert.equal(w.d('d1').ride, null);
 });
 

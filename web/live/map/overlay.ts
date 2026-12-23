@@ -354,7 +354,8 @@ export class Overlay {
     ctx.beginPath();
     trace([...ring, ring[0], ring[1]], 10, ctx);
     const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
-    const heat = [0, 0.1, 0.34, 0.62][z.level] * breath;
+    // Plus on cherche au même endroit, plus la zone est chaude.
+    const heat = [0, 0.1, Math.min(0.5, 0.2 + z.count * 0.09), 0.66][z.level] * breath;
     g.addColorStop(0, `rgba(253,74,140,${heat})`);
     g.addColorStop(1, `rgba(255,176,46,${heat * 0.35})`);
     ctx.fillStyle = z.level === 1 ? `rgba(150,157,214,${this.night ? 0.16 : 0.22})` : g;

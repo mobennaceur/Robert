@@ -10,6 +10,7 @@ import type {
   Place,
   Profile,
   Reply,
+  RideEnd,
   RideState,
   RideView,
   Role,
@@ -81,7 +82,7 @@ export class World implements State {
       return;
     }
     if (known) this.leave(id);
-    const person = { id, joined: now, seen: now, at: null, fixT: 0, heading: null, notice: null, rideId: null };
+    const person = { id, joined: now, seen: now, at: null, fixT: 0, heading: null, notice: null, last: null, rideId: null };
     if (profile.role === 'client')
       this.people.set(id, { ...person, role: 'client', profile, state: 'present', search: null, requestId: null });
     else
@@ -138,7 +139,7 @@ export class World implements State {
       if (ride) this.advance(ride, p, now);
       else if (p.direction && distanceM(at, p.direction.to) < LIVE.meetM) {
         this.driverOrder(p, { kind: 'closeReturn' }, now);
-        this.tell(p.id, 'Vous êtes arrivé. Votre retour est fermé.');
+        this.tell(p.id, 'Vous êtes à destination. Votre retour est fermé.');
       } else if (p.direction?.line && new Track(p.direction.line).nearest([at.lon, at.lat]).offM > 120) this.aim(p);
     }
     return true;
@@ -383,6 +384,7 @@ export class World implements State {
         ? { proposal: r.proposal, expiresAt: r.expiresAt, seenBy: r.driverId ? 1 : near(this, r.from, now).length }
         : null,
       ride: ride && this.rideView(ride, 'client', now),
+      last: c.last,
       notice: c.notice,
     };
   }
@@ -404,6 +406,7 @@ export class World implements State {
       requests,
       ride: ride && this.rideView(ride, 'driver', now),
       day: { ...d.day },
+      last: d.last,
       notice: d.notice,
     };
   }
@@ -556,17 +559,33 @@ export class World implements State {
     ride.doorUntil = now + LIVE.door * 1000;
     this.step(ride, 'door', now);
   }
+  /** Personne n'a confirmé : le chauffeur, encore sur place, est le premier à pouvoir vérifier. */
   private doorTimeout(ride: Ride, now: number): void {
-    const c = this.people.get(ride.clientId) as Client | undefined;
-    if (c)
-      this.tell(c.id, c.profile.trusted ? `Sans réponse, ${c.profile.trusted} est prévenu.` : 'Votre chauffeur est reparti.');
+    const name = this.people.get(ride.clientId)?.profile.name ?? 'Votre client';
+    this.tell(ride.driverId, `${name} n’a pas confirmé être à l’intérieur. Vérifiez avant de repartir.`);
+    this.tell(ride.clientId, 'Vous n’avez pas confirmé votre arrivée. Votre chauffeur en est averti.');
     this.close(ride, 'done', now);
   }
   private close(ride: Ride, state: 'done' | 'cancelled', now: number): void {
     this.step(ride, state, now);
     const c = this.people.get(ride.clientId) as Client | undefined;
     const d = this.people.get(ride.driverId) as Driver | undefined;
+    const end = (name: string): RideEnd => ({
+      id: ride.id,
+      state,
+      at: now,
+      name,
+      kind: ride.kind,
+      from: ride.from,
+      to: ride.to,
+      meters: Math.round(ride.route.meters),
+      price: ride.price,
+      clientPays: Math.max(0, ride.price - (ride.sponsor?.amount ?? 0)),
+      net: netOf(ride.price),
+      sponsor: ride.sponsor,
+    });
     if (d) {
+      d.last = end(c?.profile.name ?? '');
       if (state === 'done') {
         d.day.net += netOf(ride.price);
         d.day.rides++;
@@ -578,6 +597,7 @@ export class World implements State {
       if (state === 'cancelled') this.aim(d);
     }
     if (c) {
+      c.last = end(d?.profile.name ?? '');
       c.rideId = null;
       c.search = null;
       c.state = 'present';

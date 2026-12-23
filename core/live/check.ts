@@ -39,9 +39,7 @@ function profile(v: unknown): Profile | null {
   const tel = maybe(v.phone, phone);
   if (!name || tel === null) return null;
   if (v.role === 'client') {
-    const trusted = maybe(v.trusted, (t) => text(t, 40));
-    if (trusted === null) return null;
-    return { role: 'client', name, phone: tel, trusted, doorCheck: v.doorCheck === true };
+    return { role: 'client', name, phone: tel, doorCheck: v.doorCheck === true };
   }
   if (v.role !== 'driver' || !isObject(v.car)) return null;
   const { car } = v;

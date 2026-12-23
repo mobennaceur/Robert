@@ -13,14 +13,14 @@ const TYPES = {
   '.webmanifest': 'application/manifest+json',
 };
 
-/** `extra` ajoute un script d'essai à la page d'accueil, sans toucher au site construit. */
+/** `extra` ajoute un script d'essai à une page, sans toucher au site construit. */
 export function serveSite(port, extra) {
   return createServer((request, response) => {
     const path = new URL(request.url, 'http://localhost').pathname.replace(/\/$/, '/index.html');
     try {
       const added = extra && path === `/${extra.name}`;
       let data = readFileSync(added ? extra.file : join('dist/web', path));
-      if (extra && path === '/index.html')
+      if (extra && path === `/${extra.page}`)
         data = String(data).replace('</body>', `<script type="module" src="${extra.name}"></script>\n</body>`);
       response.writeHead(200, { 'content-type': TYPES[extname(path)] ?? 'application/octet-stream' }).end(data);
     } catch {

@@ -13,11 +13,14 @@ export function Dock({
   lit = 0,
   children,
   label,
+  tall,
 }: {
   tone: Tone;
   lit?: number;
   children: ComponentChildren;
   label: string;
+  /** Occupe presque tout l'écran : saisie, réglages, historique. */
+  tall?: boolean;
 }) {
   const box = useRef<HTMLElement>(null);
   const [size, setSize] = useState<[number, number]>([0, 0]);
@@ -35,7 +38,7 @@ export function Dock({
   const [w, h] = size;
   const d = `M0 3H${w - R}A${R - 3} ${R - 3} 0 0 1 ${w - 3} ${R}V${h}`;
   return (
-    <section class="panneau" ref={box} aria-label={label}>
+    <section class={`panneau${tall ? ' haut-plein' : ''}`} ref={box} aria-label={label}>
       {w > 0 && (
         <svg class="bord" width={w} height={h} fill="none" stroke-width="6" aria-hidden="true">
           <defs>
@@ -49,7 +52,7 @@ export function Dock({
           <path d={d} stroke="url(#bord)" pathLength={1} class="allume" style={{ strokeDasharray: `${lit} 2` }} />
         </svg>
       )}
-      {children}
+      {tall ? <div class="defile">{children}</div> : children}
     </section>
   );
 }
@@ -60,21 +63,35 @@ export function Act({
   side,
   tone,
   onClick,
+  held,
 }: {
   children: ComponentChildren;
   side?: ComponentChildren;
   tone: Tone;
-  onClick?: () => void;
+  /** Tant que l'action n'est pas confirmée, le bouton reste en attente : un double appui ne part pas deux fois. */
+  onClick?: () => unknown;
+  /** Le bouton vient d'apparaître sous le doigt : il n'accepte pas encore d'appui. */
+  held?: boolean;
 }) {
+  const [busy, setBusy] = useState(false);
+  const run = async () => {
+    if (busy || held) return;
+    setBusy(true);
+    try {
+      await onClick?.();
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
-    <button type="button" class={`agir ${tone}`} onClick={onClick}>
+    <button type="button" class={`agir ${tone}`} onClick={run} aria-busy={busy} aria-disabled={held}>
       <span>{children}</span>
       {side && <span class="cote">{side}</span>}
     </button>
   );
 }
 
-export function Face({ letter, tone, electric }: { letter: string; tone: Tone; electric?: boolean }) {
+export function Face({ letter, tone, electric }: { letter: string; tone: Tone | 'sobre'; electric?: boolean }) {
   return (
     <span class={`visage ${tone}`} aria-hidden="true">
       {letter}

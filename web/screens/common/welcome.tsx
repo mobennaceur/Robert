@@ -30,7 +30,12 @@ export function Welcome() {
   };
   return (
     <main class="accueil">
-      <Wordmark height={24} />
+      <div class="rang entre">
+        <Wordmark height={24} />
+        <Link href="./" icon="pin">
+          La carte
+        </Link>
+      </div>
       <div class="affiche" aria-hidden="true">
         <Monogram size={480} />
       </div>

@@ -33,7 +33,7 @@ with sync_playwright() as playwright:
         flags = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] if name == 'chromium' else []
         browser = getattr(playwright, name).launch(args=flags)
         page = browser.new_page(viewport={'width': 402, 'height': 874}, device_scale_factor=2, locale='fr-FR')
-        page.goto(f'http://localhost:{server.server_port}/')
+        page.goto(f'http://localhost:{server.server_port}/activite.html')
         page.get_by_role('button', name='Essai avec données fictives').click()
         page.locator('a.course').first.click(timeout=90_000)
         try:

@@ -8,6 +8,7 @@ setWorkerUrl(new URL('map-worker.js#.cjs', document.baseURI).href);
 
 export type Room = { top?: number; bottom?: number; left?: number; right?: number };
 export type Angle = { pitch?: number; bearing?: number; maxZoom?: number; ms?: number };
+const steady = (k: number) => k;
 type Start = { theme: Theme; network: Network | null; center: [number, number]; zoom: number; pitch?: number; bearing?: number };
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -62,6 +63,22 @@ export class City {
   };
   project(p: [number, number]) {
     return this.map.project(p);
+  }
+
+  /** Rectangle visible : ouest, sud, est, nord. */
+  box(): [number, number, number, number] {
+    if (this.flat) return this.flat.box();
+    const b = (this.deep as MapView).getBounds();
+    return [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()];
+  }
+  /** Coordonnées d'un point de l'écran, pour choisir un lieu du doigt. */
+  unproject([x, y]: [number, number]): [number, number] {
+    if (this.flat) {
+      const p = this.flat.unproject([x, y]);
+      return [p.lng, p.lat];
+    }
+    const p = (this.deep as MapView).unproject([x, y]);
+    return [p.lng, p.lat];
   }
 
   private open(start: Start, done: () => void) {
@@ -145,11 +162,20 @@ export class City {
     this.deep?.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
     this.deep?.fitBounds(box, { padding, pitch: view.pitch ?? 0, bearing: view.bearing ?? 0, maxZoom, duration: ms });
   }
-  go(center: [number, number], view: { zoom: number; pitch?: number; bearing?: number; room?: Room; ms?: number }) {
+  go(
+    center: [number, number],
+    view: { zoom: number; pitch?: number; bearing?: number; room?: Room; ms?: number; steady?: boolean },
+  ) {
     const padding = { top: 0, bottom: 0, left: 0, right: 0, ...view.room };
     const move = { center, zoom: view.zoom, padding, duration: calm() ? 0 : (view.ms ?? 1100) };
     this.flat?.easeTo(move);
-    this.deep?.easeTo({ ...move, pitch: view.pitch ?? 0, bearing: view.bearing ?? 0 });
+    // Pour suivre une voiture, le mouvement garde la même allure d'un pas à l'autre.
+    this.deep?.easeTo({
+      ...move,
+      pitch: view.pitch ?? 0,
+      bearing: view.bearing ?? 0,
+      ...(view.steady ? { easing: steady } : {}),
+    });
   }
   destroy() {
     this.overlay.destroy();

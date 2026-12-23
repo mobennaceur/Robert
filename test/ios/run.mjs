@@ -17,8 +17,9 @@ for (const d of [copy, shots]) rmSync(d, { recursive: true, force: true });
 mkdirSync(shots, { recursive: true });
 cpSync(app, copy, { recursive: true });
 cpSync('test/ios/selfcheck.js', `${copy}/public/selfcheck.js`);
+// La copie d'essai s'ouvre sur « Mon activité », que ce fichier parcourt.
 const page = `${copy}/public/index.html`;
-const html = readFileSync(page, 'utf8').replace('</body>', '<script type="module" src="selfcheck.js"></script>\n</body>');
+const html = readFileSync(`${copy}/public/activite.html`, 'utf8').replace('</body>', '<script type="module" src="selfcheck.js"></script>\n</body>');
 if (!html.includes('selfcheck.js')) throw new Error('la page d’essai n’a pas pu être préparée');
 writeFileSync(page, html);
 // Seule la copie d'essai a le droit de parler au Mac en http.
@@ -86,8 +87,8 @@ await run('Seconde ouverture, texte agrandi', 180, open);
 sh('simctl', 'terminate', phone.id, appId);
 sh('simctl', 'ui', phone.id, 'content_size', 'large');
 
-const site = serveSite(9100, { name: 'selfcheck.js', file: 'test/ios/selfcheck.js' });
-await run('Site ouvert dans Safari', 300, () => sh('simctl', 'openurl', phone.id, 'http://localhost:9100/'));
+const site = serveSite(9100, { name: 'selfcheck.js', file: 'test/ios/selfcheck.js', page: 'activite.html' });
+await run('Site ouvert dans Safari', 300, () => sh('simctl', 'openurl', phone.id, 'http://localhost:9100/activite.html'));
 site.close();
 server.close();
 

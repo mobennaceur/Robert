@@ -59,7 +59,7 @@ export class Simulation {
   private size: { drivers: number; clients: number };
 
   constructor(network: Network, options: SimulationOptions = {}) {
-    const { seed = 7, drivers = 34, clients = 64, start = Date.now(), display = 'network', places = [] } = options;
+    const { seed = 7, drivers = 42, clients = 150, start = Date.now(), display = 'network', places = [] } = options;
     this.network = network;
     this.random = dice(seed);
     this.size = { drivers, clients };
@@ -88,7 +88,7 @@ export class Simulation {
   adopt(id: string) {
     this.hand();
     const p = this.world.people.get(id);
-    this.player = { id, calm: this.now + 9_000, driven: null };
+    this.player = { id, calm: this.quiet(4), driven: null };
     if (p?.role === 'driver') this.player.driven = this.cab(id, p.profile.home ?? GATES[0]);
   }
 
@@ -125,9 +125,17 @@ export class Simulation {
     for (const c of [...this.cabs.values()]) this.drive(c, s);
     for (const p of [...this.passengers.values()]) this.live(p);
     if (this.player?.driven) this.move(this.player.driven, s);
+    else if (this.player) this.carry(this.player.id);
     if (this.player) this.stage(this.player);
     if (this.cabs.size < this.size.drivers && this.random() < 0.08 * s) this.hire(false);
     if (this.passengers.size < this.size.clients && this.random() < 0.15 * s) this.welcome();
+  }
+
+  /** À bord, le téléphone du client se déplace avec la voiture. */
+  private carry(id: string) {
+    const ride = this.world.rides.get(this.world.people.get(id)?.rideId ?? '');
+    const at = ride?.state === 'onboard' || ride?.state === 'door' ? this.world.people.get(ride.driverId)?.at : null;
+    if (at) this.world.position(id, at, this.now);
   }
 
   // Tirages
@@ -280,7 +288,8 @@ export class Simulation {
   }
   private search(id: string, to: Address) {
     const at = this.world.people.get(id)?.at as Point;
-    const from = { label: 'Point de départ', ...at };
+    const near = PLACES.find((x) => distanceM(x, at) < 900);
+    const from = { label: near ? `Secteur ${near.label}` : 'Point de départ', ...at };
     return this.send(id, { kind: 'search', from, to }, this.route(from, to));
   }
 
@@ -309,11 +318,11 @@ export class Simulation {
     else if (stage === 'door') this.send(p.id, { kind: 'home' });
     else if (stage === 'search') this.decide(p, c);
   }
-  /** Beaucoup regardent, peu réservent : une recherche sur quatre devient une demande. */
+  /** Beaucoup regardent, peu réservent : une recherche sur huit devient une demande. */
   private decide(p: Passenger, c: Client) {
     p.tries++;
     const list = proposals(this.world, c, this.now).filter((x) => x.driverId !== this.player?.id);
-    if (this.random() > 0.26 && p.tries < 9) {
+    if (this.random() > 0.13 && p.tries < 9) {
       this.send(p.id, { kind: 'forget' });
       return;
     }
@@ -324,16 +333,19 @@ export class Simulation {
 
   // Mise en situation de la personne qui joue
 
+  /** Un répit compté en secondes réelles : même en temps accéléré, la personne a le temps de lire son écran. */
+  private quiet = (realS: number) => this.now + realS * 1000 * this.pace;
+
   /** Un chauffeur qui essaie l'application reçoit une demande plausible au bout de quelques secondes, dans le sens de son retour s'il en a un. */
   private stage(player: { id: string; calm: number }) {
     const d = this.world.people.get(player.id);
     if (d?.role !== 'driver' || !d.at || (d.state !== 'free' && d.state !== 'return')) {
-      player.calm = this.now + 25_000;
+      player.calm = this.quiet(9);
       return;
     }
-    if (requestsFor(this.world, d).length) player.calm = this.now + 40_000;
+    if (requestsFor(this.world, d).length) player.calm = this.quiet(9);
     if (player.calm > this.now) return;
-    player.calm = this.now + 12_000;
+    player.calm = this.quiet(5);
     const p = this.welcome(this.around(d.at, 900));
     const from = this.world.people.get(p.id)?.at as Point;
     const home = d.direction?.to;

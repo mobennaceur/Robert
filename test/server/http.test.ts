@@ -27,6 +27,7 @@ describe('API HTTP', { skip }, () => {
   before(async () => {
     const site = mkdtempSync(join(tmpdir(), 'robert-'));
     writeFileSync(join(site, 'index.html'), '<!DOCTYPE html><title>ROBERT</title>');
+    writeFileSync(join(site, 'activite.html'), '<!DOCTYPE html><title>ROBERT</title>');
     writeFileSync(join(site, 'app.js'), 'export {};');
     const config = readConfig({
       DATABASE_URL: await freshUrl(),

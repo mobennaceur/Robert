@@ -105,6 +105,10 @@ p {
 .calque {
   pointer-events: none;
 }
+/* Les commandes du moteur de carte restent sous le panneau. */
+.ville {
+  isolation: isolate;
+}
 .ville .maplibregl-ctrl-top-left {
   top: calc(env(safe-area-inset-top) + 62px);
   left: 6px;
@@ -278,6 +282,7 @@ p {
 }
 .offre .visage {
   grid-row: span 2;
+  align-self: center;
 }
 .offre .fort {
   font-size: 1.125rem;
@@ -293,8 +298,12 @@ p {
   font-size: 0.9375rem;
   color: var(--texte-2);
 }
-.offre small:last-child {
+.offre small:nth-of-type(2) {
   text-align: right;
+}
+.offre .detail {
+  grid-column: 2 / -1;
+  margin-top: 4px;
 }
 
 .visage {
@@ -398,9 +407,9 @@ p {
 }
 .signal svg.fond {
   position: absolute;
-  inset: 0;
+  inset: 0 0 auto;
   width: 100%;
-  height: 100%;
+  height: calc(100% - 336px - env(safe-area-inset-bottom));
 }
 .signal > :not(.fond) {
   position: relative;
@@ -473,6 +482,505 @@ p {
   margin-bottom: 7px;
   background: var(--teinte);
 }
+/* Panneau haut : saisie, réglages, historique. Il laisse voir un bord de carte. */
+.panneau.haut-plein {
+  top: calc(env(safe-area-inset-top) + 74px);
+  padding: 0;
+  display: block;
+}
+.defile {
+  position: absolute;
+  inset: 6px 0 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 22px 22px calc(28px + env(safe-area-inset-bottom) + var(--clavier, 0px));
+  display: grid;
+  align-content: start;
+  gap: 20px;
+  border-radius: 0 38px 0 0;
+}
+.tete {
+  align-items: flex-start;
+}
+.tete h1 {
+  padding-top: 7px;
+}
+.fermer,
+.retour {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+}
+.fermer {
+  margin: 0 -6px 0 0;
+}
+.fermer svg,
+.retour svg {
+  width: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.retour {
+  background: var(--panneau-fond);
+}
+.marque {
+  height: 44px;
+  display: grid;
+  place-items: center;
+}
+.centre {
+  justify-self: center;
+}
+.colonne {
+  flex-direction: column;
+  gap: 2px;
+}
+.calme:disabled {
+  opacity: 0.4;
+}
+.actions {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+.panneau h1 + .doux,
+.panneau h2 + :is(.doux, p) {
+  margin-top: 6px;
+}
+.panneau a:not(.calme) {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: var(--texte);
+}
+.agir:is([aria-busy="true"], [aria-disabled="true"]) {
+  opacity: 0.6;
+}
+.agir s {
+  opacity: 0.6;
+  font-weight: 500;
+}
+
+/* Départ et arrivée : deux champs reliés par le ruban du trajet. */
+.trajet {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  padding-left: 30px;
+}
+.trajet::before {
+  content: "";
+  position: absolute;
+  left: 7px;
+  top: 20px;
+  bottom: 20px;
+  width: 9px;
+  border-radius: 1px 1px 9px 9px;
+  background: linear-gradient(#ffb02e, #fd4a8c);
+}
+.champ {
+  width: 100%;
+  min-height: 50px;
+  padding: 0 22px 0 16px;
+  border: 0;
+  border-radius: 7px 99px 99px 7px;
+  background: var(--leger);
+  color: var(--texte);
+  font:
+    600 1.125rem "Figtree",
+    system-ui,
+    sans-serif;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  appearance: none;
+}
+input.champ {
+  outline: none;
+  box-shadow: inset 5px 0 0 #fd4a8c;
+}
+input.champ.seul {
+  box-shadow: inset 5px 0 0 #3f8df7;
+}
+input::placeholder {
+  color: var(--texte-2);
+  opacity: 1;
+  font-weight: 500;
+}
+input[type="search"]::-webkit-search-cancel-button {
+  display: none;
+}
+.resultats {
+  list-style: none;
+  padding: 0;
+  display: grid;
+}
+.resultats button {
+  display: grid;
+  align-content: center;
+  gap: 2px;
+  width: 100%;
+  min-height: 58px;
+}
+.resultats b {
+  font-weight: 600;
+  font-size: 1.0625rem;
+}
+.resultats small,
+.trajets small,
+.journee small,
+.bascule small {
+  font-size: 0.9375rem;
+  color: var(--texte-2);
+}
+.resultats button:active {
+  opacity: 0.6;
+}
+
+/* Repère fixe au centre : c'est la carte qui bouge dessous. */
+.repere {
+  position: absolute;
+  left: 50%;
+  top: calc((100% - var(--panneau)) / 2);
+  width: 44px;
+  height: 64px;
+  transform: translate(-50%, -100%);
+  pointer-events: none;
+}
+.repere svg {
+  width: 100%;
+  fill: var(--panneau-fond);
+  stroke: #fd4a8c;
+  stroke-width: 8;
+  stroke-linecap: round;
+}
+
+.recentrer {
+  position: absolute;
+  right: 16px;
+  bottom: calc(var(--panneau) + 14px);
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  background: var(--panneau-fond);
+  display: grid;
+  place-items: center;
+}
+.recentrer svg {
+  width: 24px;
+  fill: #36a3ff;
+  transform: rotate(38deg);
+}
+
+.etiquettes {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.etiquette {
+  transition: opacity 0.2s;
+}
+
+/* Une nouvelle : un ruban qui entre par la gauche, sous l'en-tête. */
+.annonce,
+.coupure {
+  position: absolute;
+  left: 0;
+  top: calc(env(safe-area-inset-top) + 72px);
+  max-width: calc(100% - 40px);
+  padding: 13px 24px 13px 20px;
+  border-radius: 0 99px 99px 0;
+  background: #fff;
+  color: #14183a;
+  font-weight: 600;
+  line-height: 1.3;
+  animation: entre 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.coupure {
+  background: #ffb02e;
+  color: #2a1503;
+}
+:root[data-lumiere="jour"] .annonce {
+  background: #14183a;
+  color: #fff;
+}
+@keyframes entre {
+  from {
+    transform: translateX(-100%);
+  }
+}
+.alerte {
+  font-weight: 600;
+  color: #ffb02e;
+}
+:root[data-lumiere="jour"] .alerte {
+  color: #9a4b00;
+}
+.plaque-mot {
+  white-space: nowrap;
+  letter-spacing: 0.03em;
+}
+.recit {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+}
+
+.visage.sobre {
+  background:
+    linear-gradient(var(--encre), var(--encre)) padding-box,
+    linear-gradient(#7d84b8, #7d84b8) border-box;
+}
+
+.quatre {
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+  justify-content: space-between;
+}
+.quatre div {
+  display: grid;
+}
+.quatre div::before {
+  content: "";
+  height: 5px;
+  width: 30px;
+  border-radius: 1px 9px 9px 1px;
+  margin-bottom: 7px;
+  background: var(--teinte);
+}
+.quatre dd {
+  margin: 0;
+  font:
+    600 1.625rem / 1 "Red Hat Display",
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.quatre dt {
+  font-size: 0.9375rem;
+  color: var(--texte-2);
+  margin-top: 3px;
+}
+
+.choix {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.choix legend,
+.saisie {
+  font-weight: 600;
+  margin-bottom: 10px;
+  padding: 0;
+}
+.choix button {
+  min-height: 46px;
+  padding: 0 20px 0 14px;
+  border-radius: 7px 99px 99px 7px;
+  background: var(--leger);
+  font-weight: 600;
+}
+.choix button[aria-pressed="true"] {
+  background: var(--froid);
+  color: #020a1c;
+}
+.choix.chaud button[aria-pressed="true"] {
+  background: var(--chaud);
+  color: #16060f;
+}
+
+.glisser {
+  display: grid;
+  gap: 8px;
+  font-weight: 600;
+}
+.glisser b {
+  font:
+    700 1.25rem "Red Hat Display",
+    sans-serif;
+}
+.glisser input {
+  appearance: none;
+  width: 100%;
+  height: 40px;
+  margin: 0;
+  background: none;
+}
+.glisser input::-webkit-slider-runnable-track {
+  height: 12px;
+  border-radius: 2px 99px 99px 2px;
+  background:
+    linear-gradient(90deg, #1fc2ff, #6f63f0) 0 0 / var(--part) 100% no-repeat,
+    var(--eteint);
+}
+.glisser input::-moz-range-track {
+  height: 12px;
+  border-radius: 2px 99px 99px 2px;
+  background:
+    linear-gradient(90deg, #1fc2ff, #6f63f0) 0 0 / var(--part) 100% no-repeat,
+    var(--eteint);
+}
+.glisser input::-webkit-slider-thumb {
+  appearance: none;
+  width: 34px;
+  height: 34px;
+  margin-top: -11px;
+  border-radius: 50%;
+  background: #fff;
+  border: 7px solid #6f63f0;
+}
+.glisser input::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  border: 7px solid #6f63f0;
+}
+
+.bascule {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  min-height: 48px;
+  font-weight: 600;
+}
+.bascule small {
+  display: block;
+  font-weight: 400;
+  margin-top: 3px;
+}
+.bascule input {
+  appearance: none;
+  flex: none;
+  position: relative;
+  width: 58px;
+  height: 34px;
+  margin: 0;
+  border-radius: 6px 99px 99px 6px;
+  background: var(--eteint);
+  transition: background 0.2s;
+}
+.bascule input::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  width: 26px;
+  height: 26px;
+  border-radius: 5px 50% 50% 5px;
+  background: #fff;
+  transition: transform 0.2s;
+}
+.bascule input:checked {
+  background: var(--froid);
+}
+.bascule input:checked::after {
+  transform: translateX(24px);
+  border-radius: 50%;
+}
+
+.saisie {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  font-size: 0.9375rem;
+  color: var(--texte-2);
+}
+.saisie input {
+  min-height: 50px;
+  padding: 0 20px 0 16px;
+  border: 0;
+  border-radius: 7px 99px 99px 7px;
+  background: var(--leger);
+  color: var(--texte);
+  font:
+    600 1.0625rem "Figtree",
+    system-ui,
+    sans-serif;
+}
+
+.trajets {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 20px;
+}
+.trajets li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 14px;
+}
+.trajets .fort {
+  font-weight: 600;
+  font-size: 1.0625rem;
+}
+.trajets .prix {
+  font-weight: 600;
+}
+.trajets small:nth-of-type(2) {
+  text-align: right;
+}
+.trajets .large {
+  grid-column: 1 / -1;
+}
+.journee small {
+  display: block;
+}
+
+.signal {
+  z-index: 5;
+  color: #fff;
+}
+.signal .calme {
+  color: #fff;
+}
+.signal .onde {
+  animation: onde 1.8s ease-in-out infinite;
+}
+.signal .o1 {
+  animation-delay: 0.2s;
+}
+.signal .o2 {
+  animation-delay: 0.4s;
+}
+@keyframes onde {
+  50% {
+    opacity: 0.74;
+  }
+}
+
+#depart {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+/* Tablette et ordinateur : le panneau reste à gauche, à portée de lecture. */
+@media (min-width: 760px) {
+  .panneau {
+    width: 430px;
+  }
+  .panneau.haut-plein {
+    top: 90px;
+  }
+  .phrase {
+    right: auto;
+    width: 380px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;

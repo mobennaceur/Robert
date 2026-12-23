@@ -215,7 +215,7 @@ export function makeServer(deps: {
     const full = join(config.site, wanted);
     const info = full.startsWith(join(config.site, '/')) ? await stat(full).catch(() => null) : null;
     if (!info?.isFile()) throw new AppError('not_found');
-    const page = wanted === 'index.html';
+    const page = wanted === 'index.html' || wanted === 'activite.html';
     const lasting = wanted.startsWith('parts/') ? 'public, max-age=31536000, immutable' : /^(fonts|icons)\//.test(wanted);
     response.writeHead(200, {
       'content-type': TYPES[extname(wanted)] ?? 'application/octet-stream',

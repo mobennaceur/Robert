@@ -8,7 +8,7 @@ export type Realm = 'real' | 'simulation';
 
 export type CarCard = { model: string; color: string; plate: string; electric: boolean; seats: number };
 export type Profile =
-  | { role: 'client'; name: string; phone?: string; trusted?: string; doorCheck?: boolean }
+  | { role: 'client'; name: string; phone?: string; doorCheck?: boolean }
   | {
       role: 'driver';
       name: string;
@@ -83,6 +83,22 @@ export type RideView = {
   net: number | null;
 };
 
+/** Bilan de la dernière course close, pour l'écran de fin et l'historique du téléphone. */
+export type RideEnd = {
+  id: string;
+  state: 'done' | 'cancelled';
+  at: number;
+  name: string;
+  kind: 'return' | 'direct';
+  from: Address;
+  to: Address;
+  meters: number;
+  price: number;
+  clientPays: number;
+  net: number;
+  sponsor: Sponsor | null;
+};
+
 export type ClientView = {
   role: 'client';
   state: 'present' | 'search' | 'request' | 'ride';
@@ -96,6 +112,7 @@ export type ClientView = {
   } | null;
   request: { proposal: Proposal | null; expiresAt: number; seenBy: number } | null;
   ride: RideView | null;
+  last: RideEnd | null;
   /** Dernière nouvelle à annoncer, une seule fois. */
   notice: { id: number; text: string } | null;
 };
@@ -126,6 +143,7 @@ export type DriverView = {
   hint: { at: LngLat; searching: number; minutes: number } | null;
   requests: DriverRequest[];
   ride: RideView | null;
+  last: RideEnd | null;
   day: { net: number; rides: number; returns: number; onlineS: number; emptyM: number; paidM: number };
   notice: { id: number; text: string } | null;
 };

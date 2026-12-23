@@ -1,0 +1,93 @@
+import { mine, profile, role, set, settings, show, world } from '../state/app.ts';
+import { split } from '../state/where.ts';
+import { Dock } from '../ui/dock.tsx';
+import { Choice, Head, Switch, Text } from '../ui/parts.tsx';
+import { car } from '../ui/words.ts';
+
+/** La personne : son nom, sa voiture si elle conduit, et l'accès à ses trajets. */
+export function ProfileSheet() {
+  const m = mine.value;
+  const change = (part: Partial<typeof m>) => {
+    mine.value = { ...m, ...part };
+  };
+  const p = profile.value;
+  const played = world.value === 'simulation';
+  const tone = role.value === 'client' ? 'chaud' : 'froid';
+  return (
+    <Dock tone={tone} lit={0.35} label="Mon espace" tall>
+      <Head title={played ? p.name : m.name || 'Mon espace'} onClose={() => show(null)} />
+      {played ? (
+        <p class="doux">
+          Personnage de simulation{p.role === 'driver' ? `. ${car(p.car)}, ${p.car.plate}` : ''}. Vos vraies coordonnées ne sont
+          pas demandées ici.
+        </p>
+      ) : (
+        <>
+          <Text label="Prénom" value={m.name} complete="given-name" onChange={(name) => change({ name })} />
+          <Text
+            label="Téléphone, montré seulement pendant une course"
+            value={m.phone}
+            mode="tel"
+            complete="tel"
+            max={20}
+            onChange={(phone) => change({ phone })}
+          />
+          {role.value === 'client' ? (
+            <Switch
+              label="Attendre que ma porte se ferme"
+              note="Le chauffeur reste jusqu’à votre confirmation, deux minutes au plus."
+              on={m.doorCheck}
+              onChange={(doorCheck) => change({ doorCheck })}
+            />
+          ) : (
+            <>
+              <Text
+                label="Voiture"
+                value={m.car.model}
+                placeholder="Renault Mégane"
+                onChange={(model) => change({ car: { ...m.car, model } })}
+              />
+              <Text label="Couleur" value={m.car.color} max={24} onChange={(color) => change({ car: { ...m.car, color } })} />
+              <Text
+                label="Plaque"
+                value={m.car.plate}
+                max={12}
+                onChange={(plate) => change({ car: { ...m.car, plate: plate.toUpperCase() } })}
+              />
+              <Switch
+                label="Voiture électrique"
+                on={m.car.electric}
+                onChange={(electric) => change({ car: { ...m.car, electric } })}
+              />
+              <button type="button" class="calme" onClick={() => show({ name: 'where', field: 'home' })}>
+                {m.home ? `Je rentre à ${split(m.home.label)[0]}` : 'Indiquer où je rentre le soir'}
+              </button>
+            </>
+          )}
+        </>
+      )}
+      <Choice
+        label="Affichage"
+        tone={tone}
+        value={settings.value.light}
+        options={[
+          ['auto', 'Selon l’heure'],
+          ['jour', 'Jour'],
+          ['nuit', 'Nuit'],
+        ]}
+        onChange={(light) => set({ light })}
+      />
+      <div class="actions colonne">
+        <button type="button" class="calme" onClick={() => show({ name: role.value === 'client' ? 'trips' : 'day' })}>
+          {role.value === 'client' ? 'Mes trajets' : 'Ma journée'}
+        </button>
+        <a class="calme" href="activite.html">
+          {role.value === 'client' ? 'Réserver pour un autre jour' : 'Agenda, factures et clientèle'}
+        </a>
+        <a class="calme" href="activite.html#/confidentialite">
+          Confidentialité
+        </a>
+      </div>
+    </Dock>
+  );
+}

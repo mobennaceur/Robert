@@ -267,7 +267,7 @@
       if (!ready) throw new Error('le travailleur de service n’a pas démarré');
       const [key] = await caches.keys();
       const kept = (await (await caches.open(key)).keys()).map((r) => new URL(r.url).pathname);
-      if (!kept.includes('/') || !kept.includes('/app.js')) throw new Error(`fichiers gardés : ${kept}`);
+      if (!kept.includes('/') || !kept.includes('/activite.js')) throw new Error(`fichiers gardés : ${kept}`);
       return { fichiers: kept.length };
     });
   }

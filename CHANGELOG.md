@@ -2,6 +2,27 @@
 
 Les versions suivent [SemVer](https://semver.org/lang/fr/). Tant que le premier chiffre est 0, une version peut changer l'API.
 
+## [0.3.0] - en préparation
+
+Refonte du produit et de l'expérience : la page d'accueil devient une carte vivante. La vision est dans [docs/VISION_ROBERT_V2.md](docs/VISION_ROBERT_V2.md).
+
+### Ajouté
+
+- Monde temps réel : présences, recherches, demandes et courses sont quatre états distincts, avec des règles de visibilité écrites et testées.
+- Retours ouverts : un chauffeur annonce sa direction, un client monte moins cher sur un trajet qui se ferait à vide.
+- Ville de simulation : 42 chauffeurs et 150 clients virtuels dans les vraies rues de Paris, avec le même moteur que le réel. Elle porte ses propres identifiants et ne parle à aucun serveur.
+- Gain réel affiché au chauffeur avant sa réponse, trajets à vide et coût au kilomètre compris.
+- Signal de rencontre commun aux deux téléphones, attente jusqu'à la porte, récit de route tiré de Wikipédia.
+- Second service d'adresses, appelé quand le premier ne répond pas.
+
+### Changé
+
+- L'agenda, les réservations à l'avance, les factures et la clientèle vivent maintenant sur la page « Mon activité ». Les liens déjà partagés y mènent.
+
+### Pas encore fait
+
+- Le serveur temps réel n'est pas branché : aujourd'hui, seule la simulation utilise la nouvelle carte.
+
 ## [0.2.0] - 2026-12-23
 
 Première version utilisable. Elle sert à préparer le test terrain avec dix chauffeurs.
