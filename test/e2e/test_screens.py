@@ -1,4 +1,4 @@
-"""Tous les écrans, dans les deux thèmes : accessibilité (WCAG 2.1 A et AA), débordement, erreurs. Les captures servent à la revue visuelle."""
+"""Tous les écrans, dans les deux thèmes : accessibilité (WCAG 2.2 A et AA), débordement, erreurs. Les captures servent à la revue visuelle."""
 import re
 
 from harness import ROOT, Case
@@ -18,7 +18,7 @@ OUTSIDE = """() => {
 class Screens(Case):
     def check(self, p, name, full=True):
         p.page.wait_for_timeout(350)
-        found = p.page.evaluate("""async () => (await axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] }))
+        found = p.page.evaluate("""async () => (await axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] }))
           .violations.flatMap((v) => v.nodes.map((n) => `${v.id} : ${n.target.join(' ')} ${n.any[0]?.message ?? ''}`))""")
         for f in found:
             self.problems.append(f'{name}, {f}')

@@ -15,7 +15,22 @@
 
 ## Résultats du 23 décembre 2026
 
-<!-- resultats -->
+Mesurés sur les machines de GitHub, sauf mention contraire.
+
+| Niveau | Résultat |
+|---|---|
+| Règles métier et parcours en mémoire | 87 essais, tous réussis |
+| Serveur et parcours sur PostgreSQL 16 | 57 essais, tous réussis |
+| Chromium | 17 parcours, tous réussis |
+| WebKit | 16 parcours réussis, 1 ignoré : la coupure du réseau ne se simule qu'avec Chromium |
+| Accessibilité | 36 écrans dans les deux thèmes, aucune anomalie aux règles automatiques WCAG 2.2 niveau AA |
+| Texte agrandi deux fois, écran de 320 points | Aucun débordement |
+| iPhone simulé | <!-- iphone --> |
+| Déploiement | Image construite, HTTPS, sauvegarde, puis restauration dans une base vide |
+| Services publics | IGN, OpenFreeMap et Wikipédia répondent sous la forme attendue |
+| Bibliothèques et analyse du code | Aucune vulnérabilité connue, aucune alerte CodeQL |
+
+**Charge.** Vingt appels simultanés sur une base de 200 chauffeurs, 3 000 clients et 20 000 courses, avec deux cœurs de processeur. La moitié des profils se lit en moins de 36 millisecondes, 95 % en moins de 77. Une réservation avec son chauffeur prend 105 millisecondes, 132 au pire dans 95 % des cas ; une recherche dans tout le réseau, 220 et 269. Les autres mesures sont dans [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Ce que les essais ont trouvé
 

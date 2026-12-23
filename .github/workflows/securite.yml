@@ -1,8 +1,8 @@
 name: Sécurité
-# Analyse statique du code par CodeQL, à chaque changement et une fois par semaine.
+# Analyse statique du code par CodeQL, à chaque changement et une fois par semaine. Une alerte fait échouer le contrôle.
 on:
   push:
-    branches: [main]
+    branches: [main, essai]
   pull_request:
   schedule:
     - cron: "23 5 * * 1"
@@ -20,3 +20,10 @@ jobs:
       - uses: github/codeql-action/init@v4
         with: { languages: "${{ matrix.langage }}", build-mode: none, queries: security-extended }
       - uses: github/codeql-action/analyze@v4
+        id: analyse
+      - name: Lister les alertes
+        run: |
+          jq -r '.runs[].results[] | "\(.ruleId)  \(.locations[0].physicalLocation.artifactLocation.uri):\(.locations[0].physicalLocation.region.startLine)  \(.message.text)"' "$SARIF"/*.sarif | tee alertes.txt
+          echo "$(wc -l < alertes.txt) alerte(s)"
+          test ! -s alertes.txt
+        env: { SARIF: "${{ steps.analyse.outputs.sarif-output }}" }

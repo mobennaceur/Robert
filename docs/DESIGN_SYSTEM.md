@@ -73,7 +73,7 @@ Un bouton qui lance une opération montre qu'elle est en cours et refuse un seco
 
 ## Accessibilité
 
-Tous les écrans sont contrôlés dans les deux thèmes avec axe-core, sur les règles WCAG 2.1 de niveau A et AA, à chaque modification. Le résultat courant figure dans [TESTS.md](TESTS.md).
+Tous les écrans sont contrôlés dans les deux thèmes avec axe-core, sur les règles WCAG 2.2 de niveau A et AA, à chaque modification. Le résultat courant figure dans [TESTS.md](TESTS.md).
 
 - Zones à toucher de 44 pixels au moins.
 - Feuilles et questions construites sur l'élément `dialog` : clavier, retour et lecteur d'écran sont gérés par le système.
