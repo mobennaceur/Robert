@@ -72,9 +72,10 @@ export async function openApp(config: Config, log: Log, outside: { geo?: Geo; si
     }
   };
   const clean = async () => {
-    // Sessions et prix périmés : aucune raison de les garder.
+    // Sessions et prix périmés, avis anciens : aucune raison de les garder.
     await pool.query('DELETE FROM "session" WHERE "expires_at" < now()');
     await pool.query('DELETE FROM "quote" WHERE "expires_at" < now() - interval \'1 day\'');
+    await pool.query('DELETE FROM "notice" WHERE "at" < now() - interval \'90 days\'');
   };
   const timers = [
     setInterval(tick, 30_000),

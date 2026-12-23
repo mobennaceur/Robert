@@ -1,7 +1,9 @@
 import { phone, validSiren } from '../../domain/compliance.ts';
+import { CONSENTS, PREFERENCES } from '../../domain/params.ts';
 import { DAY, iso, ms } from '../../domain/time.ts';
 import type { Row } from '../../store/schema.ts';
 import { fail } from '../errors.ts';
+import { forget } from '../forget.ts';
 import { audit, myClient, notifyOperators } from '../lib.ts';
 import { type Ctx, op } from '../op.ts';
 import { s } from '../schema.ts';
@@ -12,9 +14,6 @@ export const email = () =>
 export const phoneField = () => s.text({ max: 24, clean: phone, label: 'Téléphone' });
 const name = (label: string) => s.text({ max: 60, label });
 const password = () => s.text({ min: 10, max: 200, label: 'Mot de passe (10 caractères au moins)' });
-
-export const PREFERENCES = { music: 'none', talk: 'any', temperature: 21, notes: '' };
-export const CONSENTS = { offers: false, sights: false, at: null as string | null };
 
 /** Empreinte du jeton : la base ne contient jamais le jeton lui-même. */
 export async function tokenHash(token: string) {
@@ -33,6 +32,13 @@ async function openSession(ctx: Ctx, accountId: string, device: string) {
     expiresAt,
   });
   return { token, expiresAt };
+}
+
+/** Une session utilisée se prolonge : personne n'est déconnecté au milieu d'une course. Elle s'éteint après 30 jours sans ouverture. */
+async function keepOpen(ctx: Ctx) {
+  const session = ctx.sessionId ? await ctx.tx.get('session', ctx.sessionId) : null;
+  if (!session || ms(session.expiresAt) - ms(ctx.now) > (SESSION_DAYS - 1) * DAY) return;
+  await ctx.tx.update('session', session.id, { expiresAt: iso(ms(ctx.now) + SESSION_DAYS * DAY) });
 }
 
 export async function createClient(
@@ -161,7 +167,7 @@ export const accountOps = {
           siren: i.siren ?? null,
           ...(await invitation(ctx, i.invitedBy)),
         });
-        if (i.kind === 'company') await notifyOperators(ctx, 'company', { company: i.company });
+        if (i.kind === 'company') await notifyOperators(ctx, 'company', { company: i.company, about: id });
       }
       await audit(ctx, 'account.register', id, { kind: i.kind });
       return { accountId: id, ...(await openSession(ctx, id, i.device ?? 'Appareil')) };
@@ -218,8 +224,13 @@ export const accountOps = {
     role: 'user',
     tag: 'Comptes',
     summary: 'Profil, espaces ouverts et notifications non lues.',
+    // Prolonge la session, une fois par jour au plus.
+    mode: 'light',
     input: s.obj({}),
-    run: me,
+    run: async (ctx) => {
+      await keepOpen(ctx);
+      return me(ctx);
+    },
   }),
   'me.update': op({
     method: 'PATCH',
@@ -309,7 +320,7 @@ export const accountOps = {
     path: '/v1/me',
     role: 'user',
     tag: 'Comptes',
-    summary: 'Supprime le compte. Les courses et factures restent, sans nom, pour la durée légale de conservation.',
+    summary: 'Supprime le compte et les données personnelles. Seules les factures restent, pour la durée légale de conservation.',
     input: s.obj({ confirm: s.oneOf(['SUPPRIMER']) }),
     run: async (ctx) => {
       const id = ctx.me.id;
@@ -325,27 +336,7 @@ export const accountOps = {
       );
       if (open[0] || driving[0])
         fail('wrong_state', { message: 'Terminez ou annulez vos courses en cours avant de supprimer le compte.' });
-      for (const t of ['session', 'notice', 'push'] as const)
-        for (const r of await ctx.tx.find(t, { accountId: id } as any)) await ctx.tx.remove(t, r.id);
-      for (const t of ['place', 'kilometer', 'voucher'] as const)
-        for (const r of await ctx.tx.find(t, { clientId: id } as any)) await ctx.tx.remove(t, r.id);
-      for (const d of await ctx.tx.find('document', { driverId: id })) {
-        await ctx.tx.remove('scan', d.id);
-        await ctx.tx.remove('document', d.id);
-      }
-      for (const r of await ctx.tx.find('ride', { clientId: id }))
-        await ctx.tx.update('ride', r.id, { passenger: { name: 'Client supprimé', phone: null } });
-      if (await ctx.tx.get('driver', id))
-        await ctx.tx.update('driver', id, { status: 'closed', acceptsNetwork: false, position: null, payLink: null, bio: '' });
-      await ctx.tx.update('account', id, {
-        firstName: 'Compte',
-        lastName: 'supprimé',
-        email: null,
-        phone: null,
-        passwordHash: null,
-        status: 'deleted',
-        roles: [],
-      });
+      await forget(ctx, id);
       await audit(ctx, 'me.delete', id);
       return { deleted: true };
     },

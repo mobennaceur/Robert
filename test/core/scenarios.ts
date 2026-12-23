@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { AppError } from '../../core/api/errors.ts';
 import { PARAMS } from '../../core/domain/params.ts';
+import { TABLES, type TableName } from '../../core/store/schema.ts';
 import type { Store } from '../../core/store/store.ts';
 import { PLACES, World } from './world.ts';
 
@@ -9,6 +10,19 @@ const refuses = (code: string) => (e: unknown) => {
   assert.equal((e as AppError).code, code, (e as Error).stack);
   return true;
 };
+/** Cherche des données personnelles dans toute la base. Les factures en gardent, et elles seules. */
+async function leavesNoTrace(w: World, traces: string[], except: TableName[] = []) {
+  assert.ok(
+    traces.every((t) => t?.length > 3),
+    `traces à chercher : ${traces}`,
+  );
+  await w.store.tx(async (tx) => {
+    for (const table of Object.keys(TABLES).filter((t) => t !== 'invoice' && !except.includes(t as TableName)) as TableName[]) {
+      const text = JSON.stringify(await tx.find(table, {}));
+      for (const trace of traces) assert.ok(!text.includes(trace), `« ${trace} » reste dans la table ${table}`);
+    }
+  });
+}
 const TUE = '2027-04-06';
 const WED = '2027-04-07';
 
@@ -545,7 +559,41 @@ export function scenarios(makeStore: () => Promise<Store>) {
     await assert.rejects(w.call(claire, 'me'), refuses('auth_required'));
     const seen = await w.call(karim.id, 'rides.get', { id: ride.id });
     assert.equal(seen.passenger.name, 'Client supprimé');
+    assert.equal((await w.call(karim.id, 'driver.clients')).length, 0);
     assert.equal((await w.call(karim.id, 'driver.invoices', { year: 2027 })).length, 1);
+    await assert.rejects(w.call(null, 'public.ride', { token: ride.token as string }), refuses('not_found'));
+    await leavesNoTrace(w, ['Claire', 'Martin', copy.account.phone as string, 'claire@exemple.fr']);
+    await leavesNoTrace(w, [ride.from.label, ride.to.label], ['driver']);
+  });
+
+  test('départ d’un chauffeur : son dossier disparaît, ses clients choisissent quelqu’un d’autre', async () => {
+    const w = await world();
+    const karim = await w.driver('Karim');
+    const sonia = await w.driver('Sonia');
+    const claire = await w.client('Claire', { invitedBy: karim.slug });
+    const ride = await w.book(claire, { date: WED, hour: 10, driverId: karim.id });
+    await w.accept(karim.id);
+    await assert.rejects(w.call(karim.id, 'me.delete', { confirm: 'SUPPRIMER' }), refuses('wrong_state'));
+    await w.drive(karim.id, ride.id);
+    const before = (await w.call(karim.id, 'driver.get')).driver;
+    const { phone } = (await w.call(karim.id, 'me')) as { phone: string };
+    await w.call(karim.id, 'me.delete', { confirm: 'SUPPRIMER' });
+    await assert.rejects(w.call(null, 'public.driver', { slug: karim.slug }), refuses('not_found'));
+    await leavesNoTrace(w, ['Karim', phone, karim.slug]);
+    const row = await w.store.tx((tx) => tx.get('driver', karim.id));
+    assert.deepEqual([row?.siren, row?.address, row?.vtcCard, row?.registryNumber, row?.base], ['', '', '', '', null]);
+    const card = (await w.call(claire, 'rides.get', { id: ride.id })).driver;
+    assert.deepEqual([card?.siren, card?.address, card?.plate, card?.legalName], ['', '', '', '']);
+    // La facture de la cliente garde l'identité de l'entreprise, comme la loi l'impose.
+    const invoice = await w.call(claire, 'invoices.forRide', { id: ride.id });
+    assert.equal(invoice.seller.siren, before.siren);
+
+    // La course suivante, chez un autre chauffeur, ne verse plus rien au premier.
+    assert.equal((await w.call(claire, 'me')).client?.favoriteDriverId ?? null, null);
+    const next = await w.book(claire, { date: '2027-04-08', hour: 10, driverId: sonia.id });
+    await w.accept(sonia.id);
+    const { split } = await w.drive(sonia.id, next.id);
+    assert.equal(split.introducer, 0);
   });
 
   test('sessions : jeton haché, fermeture, expiration, mot de passe refusé', async () => {
@@ -559,6 +607,11 @@ export function scenarios(makeStore: () => Promise<Store>) {
       password: 'un-long-secret',
     });
     assert.equal((await w.platform.run('me', {}, { token })).email, 'lea@exemple.fr');
+    // Utilisée le vingt-cinquième jour, la session tient encore au quarantième.
+    w.wait(25 * 24 * 60);
+    await w.platform.run('me', {}, { token });
+    w.wait(15 * 24 * 60);
+    await w.platform.run('me', {}, { token });
     const rows = await w.store.tx((tx) => tx.find('session', {}));
     assert.ok(rows.every((r) => r.id !== token && !r.id.includes(token)));
     await assert.rejects(

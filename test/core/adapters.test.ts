@@ -39,7 +39,7 @@ test('adresses : lieux et rues dans une même liste, sans doublon, l’entrée d
     found.map((f) => [f.label, f.lat]),
     [
       ['Gare de Lyon, 75012 Paris', 48.8443],
-      ['Rue de Lyon 75012 Paris', 48.8437],
+      ['Rue de Lyon, 75012 Paris', 48.8437],
     ],
   );
   assert.match(asked[0], /^http:\/\/service\/geocodage\/search\?q=gare%20de%20lyon&index=address,poi/);
@@ -56,7 +56,7 @@ test('position : l’adresse la plus proche sert de libellé, le point exact est
     ],
   });
   assert.deepEqual(await makeGeo().reverse({ lat: 48.8432, lon: 2.4365 }), {
-    label: '12 Avenue du Château 94300 Vincennes',
+    label: '12 Avenue du Château, 94300 Vincennes',
     lat: 48.8432,
     lon: 2.4365,
   });

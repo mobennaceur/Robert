@@ -262,7 +262,7 @@ export const driverOps = {
       )
         fail('documents_missing', { message: 'Complétez votre profil professionnel et votre véhicule avant l’envoi.' });
       if (driver.status !== 'verified') await ctx.tx.update('driver', driver.id, { status: 'submitted', statusReason: null });
-      await notifyOperators(ctx, 'submitted', { driver: driver.displayName });
+      await notifyOperators(ctx, 'submitted', { driver: driver.displayName, about: driver.id });
       return { status: 'submitted' };
     },
   }),
@@ -707,6 +707,7 @@ export const driverOps = {
       const out = [];
       for (const c of clients) {
         const a = await ctx.tx.get('account', c.id);
+        if (a?.status === 'deleted') continue;
         const rides = await ctx.tx.find('ride', { clientId: c.id, status: 'completed' }, { order: [['pickupAt', 'desc']] });
         out.push({
           id: c.id,

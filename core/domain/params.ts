@@ -93,6 +93,10 @@ export const PARAMS = {
   },
 } as const;
 
+/** Réglages d'un compte neuf. Rien n'est partagé tant que la personne ne l'a pas demandé. */
+export const PREFERENCES = { music: 'none', talk: 'any', temperature: 21, notes: '' };
+export const CONSENTS = { offers: false, sights: false, at: null as string | null };
+
 export type Energy = keyof typeof PARAMS.co2;
 export type Tariff = {
   base: number;

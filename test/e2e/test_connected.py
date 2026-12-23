@@ -47,6 +47,7 @@ class Connected(Case):
         team.page.reload()
         team.go('compte').tap('Pilotage').at('pilotage').see('Dossiers à vérifier').tap('Karim').at('pilotage/chauffeur/').see('Pièces')
         accept = team.page.get_by_role('button', name=re.compile('^Accepter$')).and_(team.page.locator(':enabled'))
+        accept.first.wait_for()
         while accept.count():
             before = accept.count()
             accept.first.click()

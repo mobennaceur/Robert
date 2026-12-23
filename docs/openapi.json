@@ -349,7 +349,7 @@
         "tags": [
           "Comptes"
         ],
-        "summary": "Supprime le compte. Les courses et factures restent, sans nom, pour la durée légale de conservation.",
+        "summary": "Supprime le compte et les données personnelles. Seules les factures restent, pour la durée légale de conservation.",
         "description": "Accès : Compte connecté.",
         "parameters": [
           {

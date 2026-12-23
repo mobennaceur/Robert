@@ -44,7 +44,9 @@ export function toAddress(feature: any): (Address & { rank: number; key: string 
       key: `${name}|${first(p.postcode)}`,
     };
   }
-  return { label: p.label, lat, lon, rank: p.score ?? 0, key: p.label };
+  // « 12 Avenue du Château 94300 Vincennes » : la virgule sépare la rue de la commune, comme pour un lieu.
+  const label = String(p.label).replace(/ (\d{5} \S.*)$/, ', $1');
+  return { label, lat, lon, rank: p.score ?? 0, key: label };
 }
 
 /** `base` permet de viser une autre installation du même service, ou une imitation pendant les essais. */

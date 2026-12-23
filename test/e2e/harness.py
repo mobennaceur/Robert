@@ -302,8 +302,11 @@ class Phone:
     def shot(self, name, full=False):
         OUT.mkdir(parents=True, exist_ok=True)
         self.page.wait_for_timeout(450)
-        # Sans masquer le curseur : Playwright le ferait en ajoutant un style, que la politique de sécurité du site refuse.
-        self.page.screenshot(path=str(OUT / f'{name}.png'), full_page=full, caret='initial')
+        before = len(self.errors)
+        self.page.screenshot(path=str(OUT / f'{name}.png'), full_page=full)
+        self.page.wait_for_timeout(50)
+        # Pour prendre une photo, Playwright ajoute un style que la politique de sécurité du site refuse dans WebKit. Ce refus-là est le bon comportement.
+        self.errors[before:] = [e for e in self.errors[before:] if 'Refused to apply a stylesheet' not in e]
         return self
 
 

@@ -206,8 +206,13 @@ export async function complete(
   const fee = end.waiveWaiting ? 0 : waitingFee(ride.tariff, waited);
   const fundCredit = await useVoucher(ctx, client.id, 'waiting', fee, ride.id);
   const month = local(ctx.now).month;
-  const introducerActive = !!client.originSince && ctx.now < addMonths(client.originSince, PARAMS.fees.introducerMonths);
   const origin = originOf(client, driver.id);
+  const introducer = origin === 'peer' && client.originDriverId ? await ctx.tx.get('driver', client.originDriverId) : undefined;
+  const introducerActive =
+    !!introducer &&
+    introducer.status !== 'closed' &&
+    !!client.originSince &&
+    ctx.now < addMonths(client.originSince, PARAMS.fees.introducerMonths);
   const shares = split({
     price: ride.price,
     origin,
