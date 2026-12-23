@@ -97,7 +97,8 @@
   height: 58px;
   border-radius: 20px;
   background: var(--surface-haute);
-  font: 700 1.3rem / 1 var(--t-famille-titre);
+  /* L’initiale tient dans une forme fixe : elle ne grandit qu’un peu avec le texte. */
+  font: 700 min(1.3rem, 26px) / 1 var(--t-famille-titre);
   overflow: hidden;
 }
 .portrait::before,
@@ -118,7 +119,7 @@
   width: 40px;
   height: 40px;
   border-radius: 14px;
-  font-size: 0.95rem;
+  font-size: min(0.95rem, 18px);
 }
 .portrait.petit-portrait::before {
   inset: 3px;

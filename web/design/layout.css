@@ -109,7 +109,8 @@
   border-radius: 10px;
   background: var(--ruban-chaud-1);
   color: #1a0f02;
-  font: 700 0.7rem / 19px var(--t-famille-titre);
+  /* La pastille a une taille fixe : son chiffre ne grandit pas avec le texte. */
+  font: 700 11.2px / 19px var(--t-famille-titre);
   text-align: center;
 }
 .essai {
@@ -126,6 +127,9 @@
   color: var(--texte-2);
   font-size: 0.84rem;
   text-decoration: none;
+}
+.essai svg {
+  flex: none;
 }
 .essai b {
   color: var(--texte);
