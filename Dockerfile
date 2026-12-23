@@ -1,12 +1,12 @@
 # Construit l'application, puis le serveur qui la livre et tient les données.
-FROM node:24-slim AS construction
+FROM node:26-slim AS construction
 WORKDIR /src
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
 RUN npm run typecheck && npm test && npm run build && npm prune --omit=dev
 
-FROM node:24-slim
+FROM node:26-slim
 ENV NODE_ENV=production PORT=8080 ROBERT_SITE=/app/dist/web
 WORKDIR /app
 COPY --from=construction /src/package.json ./
