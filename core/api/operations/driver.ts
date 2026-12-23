@@ -3,15 +3,19 @@ import { PARAMS } from '../../domain/params.ts';
 import { price, takeRate } from '../../domain/pricing.ts';
 import { canAdvance, type Status } from '../../domain/ride.ts';
 import { approachMin, defaultWeekly } from '../../domain/schedule.ts';
-import { local, minutesBetween } from '../../domain/time.ts';
+import { DAY, iso, local, minutesBetween, ms } from '../../domain/time.ts';
 import type { Row } from '../../store/schema.ts';
 import { fail } from '../errors.ts';
 import { commissionUsed, complete, confirm, propose, release, withdraw } from '../flow.ts';
 import {
+  ACTIVE,
   audit,
+  BRIEF,
+  brief,
   type Client,
   type Driver,
   fitFor,
+  inTurn,
   must,
   myDriver,
   notify,
@@ -96,6 +100,8 @@ export const driverOps = {
     role: 'driver',
     tag: 'Chauffeur',
     summary: 'Dossier complet du chauffeur : profil, véhicule, pièces, confrères.',
+    // La première ouverture crée le dossier.
+    mode: 'light',
     input: s.obj({}),
     run: async (ctx) => {
       let driver = await ctx.tx.get('driver', ctx.me.id);
@@ -220,13 +226,17 @@ export const driverOps = {
         number: i.number ?? null,
         expiresOn: i.expiresOn ?? null,
         fileName: i.fileName ?? old?.fileName ?? null,
-        content: i.content ?? old?.content ?? null,
         status: 'pending',
         reason: null,
         updatedAt: ctx.now,
       };
-      if (old) await ctx.tx.update('document', old.id, row);
-      else await ctx.tx.insert('document', { id: ctx.id(), driverId: driver.id, kind: i.kind, ...row });
+      const id = old?.id ?? ctx.id();
+      if (old) await ctx.tx.update('document', id, row);
+      else await ctx.tx.insert('document', { id, driverId: driver.id, kind: i.kind, ...row });
+      if (i.content) {
+        await ctx.tx.remove('scan', id);
+        await ctx.tx.insert('scan', { id, content: i.content });
+      }
       await audit(ctx, 'driver.document', driver.id, { kind: i.kind });
       return { saved: true };
     },
@@ -322,6 +332,7 @@ export const driverOps = {
     tag: 'Chauffeur',
     summary:
       'Partage la position pendant l’approche et la course. Seule la dernière position est gardée, puis effacée à l’arrivée.',
+    mode: 'light',
     input: s.obj({ lat: s.num(-90, 90), lon: s.num(-180, 180), heading: s.opt(s.num(0, 360)) }),
     run: async (ctx, i) => {
       const driver = await myDriver(ctx, true);
@@ -341,13 +352,19 @@ export const driverOps = {
     input: s.obj({ date: s.date() }),
     run: async (ctx, i) => {
       const driver = await myDriver(ctx);
-      const all = await ctx.tx.find(
+      const noon = ms(`${i.date}T12:00:00Z`);
+      const near = await ctx.tx.find(
         'ride',
-        { driverId: driver.id, status: { in: ['confirmed', 'approaching', 'arrived', 'onboard', 'completed', 'noshow'] } },
-        { order: [['pickupAt', 'asc']] },
+        {
+          driverId: driver.id,
+          status: { in: ['confirmed', 'approaching', 'arrived', 'onboard', 'completed', 'noshow'] },
+          pickupAt: { gte: iso(noon - DAY), lte: iso(noon + DAY) },
+        },
+        { order: [['pickupAt', 'asc']], only: BRIEF },
       );
-      const rides = all.filter((r) => local(r.pickupAt).date === i.date);
-      const views = await Promise.all(rides.map((r) => rideView(ctx, r, 'driver')));
+      const rides = near.filter((r) => local(r.pickupAt).date === i.date);
+      const views = await inTurn(rides, (r) => rideView(ctx, brief(r), 'driver'));
+      const ahead = await ctx.tx.find('ride', { driverId: driver.id, status: { in: ACTIVE } }, { only: ['pickupAt'] });
       const weekday = local(`${i.date}T12:00:00Z`).weekday;
       const nets = rides.reduce(
         (sum, r) => sum + (r.split?.driverNet ?? r.price - Math.round(r.price * takeRate(r.originKind as any))),
@@ -365,7 +382,8 @@ export const driverOps = {
               : 0,
         })),
         net: nets,
-        days: [...new Set(all.filter((r) => r.status !== 'completed').map((r) => local(r.pickupAt).date))],
+        /** Jours où une course est promise, pour les repères du calendrier. */
+        days: [...new Set(ahead.map((r) => local(r.pickupAt).date))],
       };
     },
   }),
@@ -385,32 +403,30 @@ export const driverOps = {
       );
       const month = local(ctx.now).month;
       const capUsed = await commissionUsed(ctx, driver.id, month);
-      return Promise.all(
-        pending.map(async (p) => {
-          const ride = await must(ctx, 'ride', p.rideId);
-          const client = (await ctx.tx.get('client', ride.clientId)) as Client;
-          const origin = originOf(client, driver.id);
-          const technical = Math.round(ride.price * PARAMS.fees.technical);
-          const commission = Math.min(
-            Math.round(ride.price * takeRate(origin)) - technical,
-            Math.max(0, PARAMS.fees.monthlyCap - capUsed),
-          );
-          const by =
-            p.reason === 'relay' && ride.chosenDriverId ? (await ctx.tx.get('driver', ride.chosenDriverId))?.displayName : null;
-          return {
-            id: p.id,
-            reason: p.reason,
-            approachKm: p.approachKm,
-            expiresAt: p.expiresAt,
-            by: by ?? null,
-            origin,
-            technical,
-            commission,
-            net: ride.price - technical - commission,
-            ride: await rideView(ctx, ride, 'driver'),
-          };
-        }),
-      );
+      return inTurn(pending, async (p) => {
+        const ride = await must(ctx, 'ride', p.rideId);
+        const client = (await ctx.tx.get('client', ride.clientId)) as Client;
+        const origin = originOf(client, driver.id);
+        const technical = Math.round(ride.price * PARAMS.fees.technical);
+        const commission = Math.min(
+          Math.round(ride.price * takeRate(origin)) - technical,
+          Math.max(0, PARAMS.fees.monthlyCap - capUsed),
+        );
+        const by =
+          p.reason === 'relay' && ride.chosenDriverId ? (await ctx.tx.get('driver', ride.chosenDriverId))?.displayName : null;
+        return {
+          id: p.id,
+          reason: p.reason,
+          approachKm: p.approachKm,
+          expiresAt: p.expiresAt,
+          by: by ?? null,
+          origin,
+          technical,
+          commission,
+          net: ride.price - technical - commission,
+          ride: await rideView(ctx, ride, 'driver'),
+        };
+      });
     },
   }),
   'proposals.accept': op({
@@ -674,9 +690,9 @@ export const driverOps = {
       const rides = await ctx.tx.find(
         'ride',
         { driverId: ctx.me.id, status: { in: ['completed', 'cancelled', 'noshow'] } },
-        { order: [['pickupAt', 'desc']], limit: 300 },
+        { order: [['pickupAt', 'desc']], limit: 300, only: BRIEF },
       );
-      return Promise.all(rides.map((r) => rideView(ctx, r, 'driver')));
+      return inTurn(rides, (r) => rideView(ctx, brief(r), 'driver'));
     },
   }),
   'driver.clients': op({

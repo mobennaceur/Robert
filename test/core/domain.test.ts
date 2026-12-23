@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { luhn, missing, phone, plate, validSiren } from '../../core/domain/compliance.ts';
-import { answerBy, order } from '../../core/domain/dispatch.ts';
+import { answerBy, rank } from '../../core/domain/dispatch.ts';
 import { distanceM, inFrance, lineLength, pointAt, simplify } from '../../core/domain/geo.ts';
 import { invoiceNumber, totals } from '../../core/domain/invoice.ts';
 import { pack, unpack } from '../../core/domain/links.ts';
@@ -138,50 +138,28 @@ describe('annulation et étapes', () => {
   });
 });
 
-describe('attribution', () => {
-  const eligible = new Map([
-    ['a', 2],
-    ['b', 9],
-    ['c', 1],
-    ['d', 2.5],
-    ['e', 4],
-  ]);
-  test('chauffeur demandé, confrères dans l’ordre choisi, puis réseau', () => {
-    const got = order(
-      {
-        chosenId: 'b',
-        relayIds: ['e', 'a'],
-        network: [
-          { driverId: 'c', approachKm: 1, lastServedAt: null },
-          { driverId: 'd', approachKm: 2.5, lastServedAt: null },
-        ],
-      },
-      eligible,
-    );
-    assert.deepEqual(
-      got.map((x) => `${x.driverId}:${x.reason}`),
-      ['b:chosen', 'e:relay', 'a:relay', 'c:network', 'd:network'],
-    );
+describe('attribution dans le réseau', () => {
+  const at = (driverId: string, approachKm: number, lastServedAt: string | null = null) => ({
+    driverId,
+    approachKm,
+    lastServedAt,
   });
-  test('un chauffeur non disponible est passé, jamais compté deux fois', () => {
-    const got = order(
-      { chosenId: 'z', relayIds: ['a', 'a'], network: [{ driverId: 'a', approachKm: 2, lastServedAt: null }] },
-      eligible,
-    );
+  test('l’approche la plus courte passe devant, par tranche de 3 km', () => {
     assert.deepEqual(
-      got.map((x) => x.driverId),
-      ['a'],
+      rank([at('loin', 9), at('moyen', 4), at('proche', 1)]).map((x) => x.driverId),
+      ['proche', 'moyen', 'loin'],
     );
   });
   test('à approche comparable, la demande va au chauffeur servi il y a le plus longtemps', () => {
     const network = [
-      { driverId: 'a', approachKm: 2, lastServedAt: '2027-04-06T08:00:00.000Z' },
-      { driverId: 'd', approachKm: 2.5, lastServedAt: '2027-04-01T08:00:00.000Z' },
-      { driverId: 'e', approachKm: 4, lastServedAt: null },
+      at('hier', 2, '2027-04-06T08:00:00.000Z'),
+      at('semaine', 2.5, '2027-04-01T08:00:00.000Z'),
+      at('jamais', 2.9),
+      at('tranche suivante', 4),
     ];
     assert.deepEqual(
-      order({ relayIds: [], network }, eligible).map((x) => x.driverId),
-      ['d', 'a', 'e'],
+      rank(network).map((x) => x.driverId),
+      ['jamais', 'semaine', 'hier', 'tranche suivante'],
     );
   });
   test('le délai de réponse vaut un quart du temps restant, entre 10 et 60 minutes', () => {

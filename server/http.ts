@@ -7,6 +7,7 @@ import { pipeline } from 'node:stream/promises';
 import { AppError, ERRORS } from '../core/api/errors.ts';
 import { OPS, type OpName, type Platform } from '../core/api/index.ts';
 import type { Op } from '../core/api/op.ts';
+import { Contention } from '../core/store/store.ts';
 import type { Config } from './config.ts';
 import type { Hub } from './hub.ts';
 import { Limits } from './limits.ts';
@@ -179,7 +180,7 @@ export function makeServer(deps: {
       return await file(response, method, url.pathname);
     } catch (error) {
       const known = error instanceof AppError;
-      const code = known ? error.code : error instanceof URIError ? 'invalid' : 'internal';
+      const code = known ? error.code : error instanceof URIError ? 'invalid' : error instanceof Contention ? 'busy' : 'internal';
       const status = ERRORS[code][0];
       if (status >= 500) log('error', 'échec', { requestId, route: label, error: known ? (error.cause ?? error) : error });
       if (response.headersSent) return response.end();

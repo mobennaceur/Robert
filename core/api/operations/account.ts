@@ -279,6 +279,8 @@ export const accountOps = {
     role: 'user',
     tag: 'Comptes',
     summary: 'Copie de toutes les données de la personne, au format JSON (droit à la portabilité).',
+    // Chaque export est inscrit au journal.
+    mode: 'light',
     input: s.obj({}),
     run: async (ctx) => {
       const id = ctx.me.id;
@@ -295,7 +297,7 @@ export const accountOps = {
         vouchers: await ctx.tx.find('voucher', { clientId: id }),
         driver: await one('driver'),
         vehicles: await ctx.tx.find('vehicle', { driverId: id }),
-        documents: (await ctx.tx.find('document', { driverId: id })).map(({ content: _c, ...d }) => d),
+        documents: await ctx.tx.find('document', { driverId: id }),
         ledger: await ctx.tx.find('ledger', { driverId: id }),
         invoices: await ctx.tx.find('invoice', { driverId: id }),
         notices: await ctx.tx.find('notice', { accountId: id }),
@@ -327,7 +329,10 @@ export const accountOps = {
         for (const r of await ctx.tx.find(t, { accountId: id } as any)) await ctx.tx.remove(t, r.id);
       for (const t of ['place', 'kilometer', 'voucher'] as const)
         for (const r of await ctx.tx.find(t, { clientId: id } as any)) await ctx.tx.remove(t, r.id);
-      for (const d of await ctx.tx.find('document', { driverId: id })) await ctx.tx.remove('document', d.id);
+      for (const d of await ctx.tx.find('document', { driverId: id })) {
+        await ctx.tx.remove('scan', d.id);
+        await ctx.tx.remove('document', d.id);
+      }
       for (const r of await ctx.tx.find('ride', { clientId: id }))
         await ctx.tx.update('ride', r.id, { passenger: { name: 'Client supprimé', phone: null } });
       if (await ctx.tx.get('driver', id))
@@ -403,6 +408,7 @@ export const accountOps = {
     role: 'user',
     tag: 'Notifications',
     summary: 'Marque les notifications comme lues.',
+    mode: 'light',
     input: s.obj({}),
     run: async (ctx) => {
       for (const n of await ctx.tx.find('notice', { accountId: ctx.me.id, read: false }))

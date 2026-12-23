@@ -5,7 +5,7 @@ import type { Origin } from '../domain/pricing.ts';
 import { canCancel, cancelFee, isLive, type Status } from '../domain/ride.ts';
 import { fits } from '../domain/schedule.ts';
 import { DAY, iso, ms } from '../domain/time.ts';
-import type { Row, TableName } from '../store/schema.ts';
+import { type Row, TABLES, type TableName } from '../store/schema.ts';
 import { fail } from './errors.ts';
 import type { Ctx } from './op.ts';
 
@@ -27,8 +27,8 @@ export async function notify(ctx: Ctx, accountId: string, kind: NoticeKind, data
 }
 
 export async function notifyOperators(ctx: Ctx, kind: NoticeKind, data: Record<string, unknown>, rideId?: string) {
-  const all = await ctx.tx.find('account', { status: 'active' });
-  for (const a of all) if (a.roles.includes('operator')) await notify(ctx, a.id, kind, data, rideId);
+  const team = await ctx.tx.find('account', { status: 'active', roles: { has: 'operator' } }, { only: ['id'] });
+  for (const a of team) await notify(ctx, a.id, kind, data, rideId);
 }
 
 /** Trace durable des actions sensibles. */
@@ -40,14 +40,35 @@ export const originOf = (client: Pick<Client, 'originKind' | 'originDriverId'>, 
 
 export const ACTIVE: Status[] = ['confirmed', 'approaching', 'arrived', 'onboard'];
 
-/** Courses déjà promises par un chauffeur autour d'une date. */
-export async function commitments(ctx: Ctx, driverId: string, around: string) {
-  const rides = await ctx.tx.find('ride', {
-    driverId,
-    status: { in: ACTIVE },
-    pickupAt: { gte: iso(ms(around) - DAY), lte: iso(ms(around) + DAY) },
-  });
-  return rides.map((r) => ({ id: r.id, pickupAt: r.pickupAt, durationS: r.durationS, from: r.from, to: r.to }));
+/** Courses déjà promises autour d'une date, pour un ou plusieurs chauffeurs. */
+export const promised = (ctx: Ctx, driverIds: string[], around: string) =>
+  ctx.tx.find(
+    'ride',
+    {
+      driverId: { in: driverIds },
+      status: { in: ACTIVE },
+      pickupAt: { gte: iso(ms(around) - DAY), lte: iso(ms(around) + DAY) },
+    },
+    { only: ['id', 'driverId', 'pickupAt', 'durationS', 'from', 'to'] },
+  );
+
+export function groupBy<T>(list: T[], key: (item: T) => string | null): Map<string, T[]> {
+  const out = new Map<string, T[]>();
+  for (const item of list) {
+    const k = key(item);
+    if (k === null) continue;
+    const group = out.get(k);
+    if (group) group.push(item);
+    else out.set(k, [item]);
+  }
+  return out;
+}
+
+/** Une lecture à la fois : une transaction n'a qu'une connexion à la base. */
+export async function inTurn<T, R>(list: T[], work: (item: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = [];
+  for (const item of list) out.push(await work(item));
+  return out;
 }
 
 export async function fitFor(
@@ -59,7 +80,7 @@ export async function fitFor(
     weekly: driver.weekly,
     exceptions: driver.exceptions,
     base: driver.base ?? undefined,
-    rides: await commitments(ctx, driver.id, wanted.pickupAt),
+    rides: await promised(ctx, [driver.id], wanted.pickupAt),
     wanted,
   });
 }
@@ -112,7 +133,7 @@ const TALK: Record<string, string> = { quiet: 'trajet calme', any: '' };
 /** Préférences du client, en une phrase. Elles ne sont pas transmises quand il réserve pour quelqu'un d'autre. */
 async function wishes(ctx: Ctx, ride: Ride): Promise<string | null> {
   if (ride.options.forOther) return null;
-  const client = await ctx.tx.get('client', ride.clientId);
+  const client = await person(ctx, 'client', ride.clientId);
   if (client?.kind !== 'person') return null;
   const p = client.preferences;
   const text = [MUSIC[p.music], TALK[p.talk], `${p.temperature} °C`].filter(Boolean).join(', ');
@@ -121,6 +142,20 @@ async function wishes(ctx: Ctx, ride: Ride): Promise<string | null> {
 
 export type Viewer = 'client' | 'driver' | 'operator';
 
+/** Une liste ne montre pas de carte : le tracé, plusieurs kilo-octets par course, reste en base. */
+export const BRIEF = (Object.keys(TABLES.ride) as (keyof Ride)[]).filter((c) => c !== 'line');
+export const brief = (ride: Omit<Ride, 'line'>): Ride => ({ ...ride, line: [] });
+
+/** Personnes relues pour chaque course d'une liste : une seule lecture par opération. */
+const known = new WeakMap<Ctx, Map<string, Promise<unknown>>>();
+function person<T extends 'client' | 'account'>(ctx: Ctx, table: T, id: string): Promise<Row<T> | undefined> {
+  const mine = known.get(ctx) ?? new Map<string, Promise<unknown>>();
+  known.set(ctx, mine);
+  const key = `${table}/${id}`;
+  if (!mine.has(key)) mine.set(key, ctx.tx.get(table, id));
+  return mine.get(key) as Promise<Row<T> | undefined>;
+}
+
 /** Vue d'une course selon la personne qui la consulte. Les coordonnées ne sont partagées qu'au moment utile. */
 export async function rideView(ctx: Ctx, ride: Ride, viewer: Viewer) {
   const status = ride.status as Status;
@@ -128,11 +163,12 @@ export async function rideView(ctx: Ctx, ride: Ride, viewer: Viewer) {
     status === 'requested' ? (await ctx.tx.find('proposal', { rideId: ride.id, answer: 'pending' }, { limit: 1 }))[0] : undefined;
   const live = isLive(status) && ride.driverId ? await ctx.tx.get('driver', ride.driverId) : undefined;
   const asked = pending ? await ctx.tx.get('driver', pending.driverId) : undefined;
+  const declined = status === 'unassigned' && ride.chosenDriverId ? await ctx.tx.get('driver', ride.chosenDriverId) : undefined;
   const recent = ACTIVE.includes(status) || (ride.times.completed && ms(ctx.now) - ms(ride.times.completed) < DAY);
   const card = ride.driverCard as DriverCard | null;
   const showPhones = viewer === 'operator' || recent;
-  const booker = await ctx.tx.get('client', ride.clientId);
-  const person = await ctx.tx.get('account', ride.clientId);
+  const booker = await person(ctx, 'client', ride.clientId);
+  const holder = await person(ctx, 'account', ride.clientId);
   const owed = ['cancelled', 'noshow'].includes(status) ? ride.cancelFee : status === 'taxi' ? 0 : ride.price + ride.waitingFee;
   return {
     id: ride.id,
@@ -157,10 +193,12 @@ export async function rideView(ctx: Ctx, ride: Ride, viewer: Viewer) {
     company: ride.company,
     passenger: { name: ride.passenger.name as string, phone: showPhones ? (ride.passenger.phone as string | null) : null },
     /** Personne ou entreprise qui a réservé. Le justificatif de réservation doit la nommer. */
-    bookedBy: booker?.company ?? (person ? `${person.firstName} ${person.lastName}`.trim() : ''),
+    bookedBy: booker?.company ?? (holder ? `${holder.firstName} ${holder.lastName}`.trim() : ''),
     driver: card ? { ...card, phone: showPhones ? card.phone : null } : null,
     position: live?.position ?? null,
     asked: asked ? { id: asked.id, name: asked.displayName, until: pending!.expiresAt, reason: pending!.reason } : null,
+    /** Chauffeur demandé par le client, quand personne n'a pu prendre la course. */
+    declinedBy: declined?.displayName ?? null,
     relayAsked: ride.relayAsked,
     chosenDriverId: ride.chosenDriverId,
     originKind: ride.originKind as Origin,

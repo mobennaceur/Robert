@@ -1,5 +1,5 @@
 import { INDEXES, type Row, TABLES, type TableName } from './schema.ts';
-import { Duplicate, type FindOptions, type Store, type Tx, type Where } from './store.ts';
+import { Duplicate, type FindOptions, type Mode, type Store, type Tx, type Where } from './store.ts';
 
 export type Change = { table: TableName; id: string; row: Row<any> | null };
 type Tables = Map<TableName, Map<string, Row<any>>>;
@@ -11,6 +11,7 @@ const matches = (row: any, where: any) =>
     if (want === null || typeof want !== 'object') return have === want;
     if ('in' in want) return want.in.includes(have);
     if ('not' in want) return have !== want.not;
+    if ('has' in want) return Array.isArray(have) && have.includes(want.has);
     if (have === null) return false;
     return (
       (want.gte === undefined || have >= want.gte) &&
@@ -44,13 +45,13 @@ export class MemoryStore implements Store {
     return Object.fromEntries([...this.tables].map(([t, rows]) => [t, [...rows.values()]]));
   }
 
-  tx<R>(work: (tx: Tx) => Promise<R>): Promise<R> {
-    const run = this.queue.then(() => this.run(work));
+  tx<R>(work: (tx: Tx) => Promise<R>, mode: Mode = 'strict'): Promise<R> {
+    const run = this.queue.then(() => this.run(work, mode));
     this.queue = run.catch(() => undefined);
     return run;
   }
 
-  private async run<R>(work: (tx: Tx) => Promise<R>): Promise<R> {
+  private async run<R>(work: (tx: Tx) => Promise<R>, mode: Mode): Promise<R> {
     const draft = new Map<string, Change>();
     const key = (t: TableName, id: string) => `${t}/${id}`;
     const read = (t: TableName, id: string) => {
@@ -62,7 +63,12 @@ export class MemoryStore implements Store {
       for (const c of draft.values()) if (c.table === t) c.row ? rows.set(c.id, c.row) : rows.delete(c.id);
       return rows.values();
     };
+    // Même refus que PostgreSQL : une opération déclarée en lecture qui écrit se voit dès les essais.
+    const allow = () => {
+      if (mode === 'read') throw new Error('écriture dans une transaction en lecture seule');
+    };
     const write = (table: TableName, row: Row<any>) => {
+      allow();
       for (const [t, columns] of unique) {
         if (t !== table || columns.some((c) => row[c] === null)) continue;
         for (const other of all(table))
@@ -72,7 +78,7 @@ export class MemoryStore implements Store {
     };
     const tx: Tx = {
       get: async (t, id) => structuredClone(read(t, id) ?? undefined) as any,
-      find: async <T extends TableName>(t: T, where: Where<T> = {}, options: FindOptions<T> = {}) => {
+      find: async <T extends TableName>(t: T, where: Where<T> = {}, options: FindOptions<T, any> = {}) => {
         const rows = [...all(t)].filter((r) => matches(r, where));
         const order = options.order ?? [];
         rows.sort((a, b) => {
@@ -83,7 +89,9 @@ export class MemoryStore implements Store {
           }
           return a.id < b.id ? -1 : 1;
         });
-        return structuredClone(options.limit ? rows.slice(0, options.limit) : rows) as any;
+        const found = options.limit ? rows.slice(0, options.limit) : rows;
+        const { only } = options;
+        return structuredClone(only ? found.map((r) => Object.fromEntries(only.map((c: any) => [c, r[c]]))) : found) as any;
       },
       insert: async (t, row) => {
         if (read(t, row.id)) throw new Duplicate(t);
@@ -95,6 +103,7 @@ export class MemoryStore implements Store {
         if (row) write(t, { ...row, ...structuredClone(given) } as any);
       },
       remove: async (t, id) => {
+        allow();
         draft.set(key(t, id), { table: t, id, row: null });
       },
     };

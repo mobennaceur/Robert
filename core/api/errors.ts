@@ -23,6 +23,7 @@ export const ERRORS = {
   payload_too_large: [413, 'Ce fichier dépasse la taille autorisée.'],
   rate_limited: [429, 'Trop de tentatives. Réessayez dans quelques minutes.'],
   geo_unavailable: [503, 'Le service d’adresses ne répond pas. Réessayez dans un instant.'],
+  busy: [503, 'Trop de demandes arrivent en même temps. Réessayez dans un instant.'],
   internal: [500, 'Une erreur est survenue. Elle a été enregistrée.'],
 } as const satisfies Record<string, [number, string]>;
 export type ErrorCode = keyof typeof ERRORS;

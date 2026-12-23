@@ -1,6 +1,6 @@
 import pg from 'pg';
-import { type Column, type Row, TABLES, type TableName } from '../core/store/schema.ts';
-import { Duplicate, type FindOptions, type Store, type Tx, type Where } from '../core/store/store.ts';
+import { type Column, TABLES, type TableName } from '../core/store/schema.ts';
+import { Contention, Duplicate, type FindOptions, type Mode, type Store, type Tx, type Where } from '../core/store/store.ts';
 
 /** Magasin PostgreSQL. Même interface et mêmes résultats que le magasin en mémoire : test/server/pg.test.ts joue les mêmes parcours sur les deux. */
 
@@ -11,15 +11,12 @@ export const snake = (name: string) => name.replace(/[A-Z]/g, (c) => `_${c.toLow
 const q = (name: string) => `"${snake(name)}"`;
 const kindOf = (table: TableName, column: string) => ((TABLES[table] as Record<string, Column>)[column] ?? '').replace('?', '');
 
+const select = (columns: string[]) => columns.map((c) => `${q(c)} AS "${c}"`).join(', ');
 /** Colonnes de chaque table, dans l'ordre du modèle, avec leur nom d'origine. */
-const LIST = Object.fromEntries(
-  (Object.keys(TABLES) as TableName[]).map((t) => [
-    t,
-    Object.keys(TABLES[t])
-      .map((c) => `${q(c)} AS "${c}"`)
-      .join(', '),
-  ]),
-) as Record<TableName, string>;
+const LIST = Object.fromEntries((Object.keys(TABLES) as TableName[]).map((t) => [t, select(Object.keys(TABLES[t]))])) as Record<
+  TableName,
+  string
+>;
 
 const encode = (table: TableName, column: string, value: unknown) =>
   value !== null && value !== undefined && kindOf(table, column) === 'json' ? JSON.stringify(value) : value;
@@ -30,6 +27,7 @@ function condition(table: TableName, column: string, want: unknown, params: unkn
   if (typeof want !== 'object') return `${q(column)} = ${add(want)}`;
   const w = want as Record<string, unknown>;
   if ('in' in w) return `${q(column)} = ANY(${`$${params.push(w.in)}`})`;
+  if ('has' in w) return `${q(column)} @> $${params.push(JSON.stringify([w.has]))}::jsonb`;
   if ('not' in w) return w.not === null ? `${q(column)} IS NOT NULL` : `${q(column)} IS DISTINCT FROM ${add(w.not)}`;
   const signs = { gte: '>=', gt: '>', lt: '<', lte: '<=' } as const;
   return Object.entries(signs)
@@ -59,17 +57,18 @@ function access(client: pg.PoolClient): Tx {
       ]);
       return r.rows[0];
     },
-    async find<T extends TableName>(table: T, where: Where<T> = {}, options: FindOptions<T> = {}) {
+    async find<T extends TableName>(table: T, where: Where<T> = {}, options: FindOptions<T, any> = {}) {
       const params: unknown[] = [];
       const wanted = Object.entries(where).filter(([, v]) => v !== undefined);
-      check(table, [...wanted.map(([c]) => c), ...(options.order ?? []).map(([c]) => c)]);
+      const only = options.only as string[] | undefined;
+      check(table, [...wanted.map(([c]) => c), ...(options.order ?? []).map(([c]) => c), ...(only ?? [])]);
       const filter = wanted.map(([c, v]) => condition(table, c, v, params)).filter(Boolean);
       const order = [
         ...(options.order ?? []).map(([c, way]) => `${q(c)}${kindOf(table, c) === 'text' ? ' COLLATE "C"' : ''} ${way}`),
         'id COLLATE "C" asc',
       ];
-      const text = `SELECT ${LIST[table]} FROM ${q(table)}${filter.length ? ` WHERE ${filter.join(' AND ')}` : ''} ORDER BY ${order.join(', ')}${options.limit ? ` LIMIT ${Number(options.limit)}` : ''}`;
-      return (await run(table, text, params)).rows as Row<T>[];
+      const text = `SELECT ${only ? select(only) : LIST[table]} FROM ${q(table)}${filter.length ? ` WHERE ${filter.join(' AND ')}` : ''} ORDER BY ${order.join(', ')}${options.limit ? ` LIMIT ${Number(options.limit)}` : ''}`;
+      return (await run(table, text, params)).rows as any;
     },
     async insert(table, row) {
       const columns = Object.keys(row);
@@ -97,7 +96,15 @@ function access(client: pg.PoolClient): Tx {
   };
 }
 
-const RETRIES = 6;
+const BEGIN: Record<Mode, string> = {
+  read: 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY',
+  light: 'BEGIN ISOLATION LEVEL READ COMMITTED',
+  strict: 'BEGIN ISOLATION LEVEL SERIALIZABLE',
+};
+const ATTEMPTS = 10;
+/** Attente au hasard, de plus en plus longue : les transactions en conflit ne se retrouvent pas toutes au même instant. */
+const pause = (attempt: number) => new Promise((r) => setTimeout(r, Math.random() * Math.min(400, 12 * 2 ** attempt)));
+const conflict = (error: unknown) => ['40001', '40P01'].includes((error as { code?: string }).code ?? '');
 
 export class PgStore implements Store {
   readonly pool: pg.Pool;
@@ -106,28 +113,34 @@ export class PgStore implements Store {
   }
 
   /**
-   * Isolation maximale : PostgreSQL refuse deux transactions dont l'ordre changerait le résultat.
-   * La perdante est rejouée. Les règles (agenda, plafond, cagnotte, numéros de facture) restent donc justes sans verrou particulier.
+   * En mode strict, PostgreSQL refuse deux transactions dont l'ordre changerait le résultat, et la perdante est rejouée.
+   * Les règles (agenda, plafond, cagnotte, numéros de facture) restent donc justes sans verrou particulier.
    */
-  async tx<R>(work: (tx: Tx) => Promise<R>): Promise<R> {
+  async tx<R>(work: (tx: Tx) => Promise<R>, mode: Mode = 'strict'): Promise<R> {
     for (let attempt = 1; ; attempt++) {
-      const client = await this.pool.connect();
       try {
-        await client.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
-        const result = await work(access(client));
-        await client.query('COMMIT');
-        return result;
+        return await this.once(work, mode);
       } catch (error) {
-        await client.query('ROLLBACK').catch(() => undefined);
-        const code = (error as { code?: string }).code;
-        if ((code === '40001' || code === '40P01') && attempt < RETRIES) {
-          await new Promise((r) => setTimeout(r, attempt * 8 + Math.random() * 20));
-          continue;
-        }
-        throw error;
-      } finally {
-        client.release();
+        if (!conflict(error)) throw error;
+        if (attempt === ATTEMPTS) throw new Contention('trop de conflits', { cause: error });
       }
+      // La connexion est rendue avant l'attente : elle sert aux autres pendant ce temps.
+      await pause(attempt);
+    }
+  }
+
+  private async once<R>(work: (tx: Tx) => Promise<R>, mode: Mode): Promise<R> {
+    const client = await this.pool.connect();
+    try {
+      await client.query(BEGIN[mode]);
+      const result = await work(access(client));
+      await client.query('COMMIT');
+      return result;
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
     }
   }
 }

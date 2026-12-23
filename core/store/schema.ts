@@ -82,11 +82,12 @@ export const TABLES = {
     number: 'text?',
     expiresOn: 'text?',
     fileName: 'text?',
-    content: 'text?',
     status: 'text',
     reason: 'text?',
     updatedAt: 'ts',
   },
+  /** Photo ou PDF d'une pièce, sous le même identifiant qu'elle. À part : la vérification d'un chauffeur ne lit pas les images. */
+  scan: { id: 'text', content: 'text' },
   quote: {
     id: 'text',
     from: 'json',

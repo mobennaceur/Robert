@@ -3612,6 +3612,7 @@
                         "payload_too_large",
                         "rate_limited",
                         "geo_unavailable",
+                        "busy",
                         "internal"
                       ]
                     },

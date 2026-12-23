@@ -35,7 +35,8 @@ export class Platform {
     const input = operation.input.parse(raw ?? {}, '');
     const who = await this.identify(caller);
     this.authorize(operation, who?.account ?? null, caller);
-    const read: Store['tx'] = (work) => this.store.tx(work);
+    const read: Store['tx'] = (work) => this.store.tx(work, 'read');
+    const mode = operation.mode ?? (operation.method === 'GET' ? 'read' : 'strict');
     const prepared = operation.before
       ? await operation.before({ ports: this.ports, now: this.ports.now(), actor: who?.account ?? null, read }, input)
       : undefined;
@@ -44,7 +45,7 @@ export class Platform {
         const { result, events } = await this.store.tx(async (tx) => {
           const ctx = new Ctx(tx, this.ports, who?.account ?? null, who?.sessionId ?? null);
           return { result: await operation.run(ctx, input, prepared), events: ctx.events };
-        });
+        }, mode);
         // Les écrans ne sont prévenus qu'une fois les écritures validées.
         for (const e of events) this.ports.emit(e);
         return result as Output<N>;
@@ -81,7 +82,7 @@ export class Platform {
       if (!session || session.expiresAt <= this.ports.now()) return null;
       const account = await tx.get('account', session.accountId);
       return account?.status === 'active' ? { account, sessionId } : null;
-    });
+    }, 'read');
   }
 
   private authorize(operation: Op, actor: Row<'account'> | null, caller: Caller) {

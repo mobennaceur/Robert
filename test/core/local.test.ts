@@ -78,6 +78,8 @@ describe('deux téléphones reliés par des liens', () => {
     await assert.rejects(answerLink(phoneB.platform, karim.id, ride.id), refuses('wrong_state'));
     const [p] = await phoneB.call(karim.id, 'driver.proposals');
     await phoneB.call(karim.id, 'proposals.decline', { id: p.id });
+    // Le chauffeur garde la demande sous les yeux pour renvoyer sa réponse.
+    assert.equal((await phoneB.call(karim.id, 'rides.get', { id: ride.id })).status, 'cancelled');
     const answer = await answerLink(phoneB.platform, karim.id, ride.id);
     assert.equal(answer.accepted, false);
     await openAnswer(phoneA.platform, answer.link);

@@ -102,7 +102,7 @@ export async function acceptFile(platform: Platform, driverId: string): Promise<
       const known = old.find((x) => x.kind === d.kind);
       if (known?.status === 'accepted') continue;
       if (known) await ctx.tx.update('document', known.id, row);
-      else await ctx.tx.insert('document', { id: ctx.id(), driverId, kind: d.kind, fileName: null, content: null, ...row });
+      else await ctx.tx.insert('document', { id: ctx.id(), driverId, kind: d.kind, fileName: null, ...row });
     }
     await ctx.tx.update('driver', driver.id, {
       status: 'verified',

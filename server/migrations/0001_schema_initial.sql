@@ -103,10 +103,15 @@ CREATE TABLE "document" (
   "number" text,
   "expires_on" text,
   "file_name" text,
-  "content" text,
   "status" text NOT NULL,
   "reason" text,
   "updated_at" timestamptz NOT NULL
+);
+
+-- Photo ou PDF d'une pièce. À part : la vérification d'un chauffeur ne lit pas les images.
+CREATE TABLE "scan" (
+  "id" text PRIMARY KEY REFERENCES "document" (id) ON DELETE CASCADE,
+  "content" text NOT NULL
 );
 
 -- Prix annoncés, valables 20 minutes.

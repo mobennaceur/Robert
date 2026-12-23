@@ -1,60 +1,92 @@
-import { documentLabel, missing } from '../domain/compliance.ts';
-import { answerBy, type Candidate, order } from '../domain/dispatch.ts';
+import { type DocumentState, documentLabel, missing } from '../domain/compliance.ts';
+import { answerBy, type Candidate, rank } from '../domain/dispatch.ts';
 import { invoiceNumber, totals } from '../domain/invoice.ts';
 import { co2Saved, kmFor, MISSIONS, missions } from '../domain/loyalty.ts';
 import { euros } from '../domain/notices.ts';
 import { PARAMS } from '../domain/params.ts';
 import { split, takeRate, waitingFee } from '../domain/pricing.ts';
 import { cancelFee, waitedMin } from '../domain/ride.ts';
+import { fits } from '../domain/schedule.ts';
 import { addMonths, local, minutesBetween } from '../domain/time.ts';
+import type { Row } from '../store/schema.ts';
 import {
   ACTIVE,
   type Client,
   type Driver,
   driverCard,
-  fitFor,
+  groupBy,
   notify,
   notifyOperators,
   originOf,
+  promised,
   type Ride,
-  vehicleOf,
 } from './lib.ts';
 import type { Ctx } from './op.ts';
 
-/** Vérifie qu'un chauffeur peut prendre une course. Renvoie les kilomètres d'approche, ou null. */
-async function eligibility(ctx: Ctx, driver: Driver | undefined, ride: Ride, network: boolean): Promise<number | null> {
-  if (!driver) return null;
+/** Ce qu'il faut savoir d'un chauffeur pour lui proposer une course. */
+type Facts = { documents: DocumentState[]; vehicle: Row<'vehicle'> | undefined; rides: Awaited<ReturnType<typeof promised>> };
+
+/** Lit ces informations pour plusieurs chauffeurs en trois requêtes, quel que soit leur nombre. */
+async function learn(ctx: Ctx, driverIds: string[], around: string): Promise<(id: string) => Facts> {
+  const among = { driverId: { in: driverIds } };
+  const documents = groupBy(
+    await ctx.tx.find('document', among, { only: ['driverId', 'kind', 'status', 'expiresOn'] }),
+    (d) => d.driverId,
+  );
+  const vehicles = groupBy(await ctx.tx.find('vehicle', among), (v) => v.driverId);
+  const rides = groupBy(await promised(ctx, driverIds, around), (r) => r.driverId);
+  return (id) => ({ documents: documents.get(id) ?? [], vehicle: vehicles.get(id)?.[0], rides: rides.get(id) ?? [] });
+}
+
+/** Kilomètres d'approche si le chauffeur peut prendre la course, sinon null. */
+function approach(driver: Driver, facts: Facts, ride: Ride, network: boolean): number | null {
   if (driver.remote) return 0;
   if (driver.status !== 'verified' || driver.paused || (network && !driver.acceptsNetwork)) return null;
   // Mettre en relation un chauffeur non habilité est un délit : les pièces sont contrôlées à la date de la course.
-  if (missing(await ctx.tx.find('document', { driverId: driver.id }), local(ride.pickupAt).date).length) return null;
-  const vehicle = await vehicleOf(ctx, driver.id);
+  if (missing(facts.documents, local(ride.pickupAt).date).length) return null;
+  const { vehicle } = facts;
   if (!vehicle || vehicle.seats < ride.options.passengers || vehicle.bags < ride.options.bags) return null;
   if (ride.options.electric && vehicle.energy !== 'electric') return null;
-  const fit = await fitFor(ctx, driver, ride);
+  const fit = fits({
+    weekly: driver.weekly,
+    exceptions: driver.exceptions,
+    base: driver.base ?? undefined,
+    rides: facts.rides,
+    wanted: ride,
+  });
   return fit.ok ? fit.approachKm : null;
 }
 
-async function candidates(ctx: Ctx, ride: Ride): Promise<Candidate[]> {
+/**
+ * Premier candidat pas encore sollicité, selon les règles publiées (ADR 0008) : le chauffeur demandé, ses confrères dans
+ * l'ordre qu'il a choisi, puis le réseau. Le réseau n'est lu que si personne d'autre ne convient.
+ */
+async function nextCandidate(ctx: Ctx, ride: Ride, tried: Set<string>): Promise<Candidate | undefined> {
   const chosen = ride.chosenDriverId ? await ctx.tx.get('driver', ride.chosenDriverId) : undefined;
-  const relayIds: string[] = ride.relayAllowed ? (chosen?.relayIds ?? []).slice(0, PARAMS.dispatch.maxRelays) : [];
-  const eligible = new Map<string, number>();
-  const add = async (d: Driver | undefined, network: boolean) => {
-    const km = await eligibility(ctx, d, ride, network);
-    if (d && km !== null) eligible.set(d.id, km);
-    return km;
-  };
-  await add(chosen, false);
-  for (const id of relayIds) await add(await ctx.tx.get('driver', id), false);
-  const network: { driverId: string; approachKm: number; lastServedAt: string | null }[] = [];
-  if (ride.relayAllowed || !chosen) {
-    for (const d of await ctx.tx.find('driver', { status: 'verified', acceptsNetwork: true, paused: false })) {
-      if (eligible.has(d.id)) continue;
-      const km = await add(d, true);
-      if (km !== null) network.push({ driverId: d.id, approachKm: km, lastServedAt: d.lastServedAt });
-    }
+  const relays: string[] = ride.relayAllowed ? (chosen?.relayIds ?? []).slice(0, PARAMS.dispatch.maxRelays) : [];
+  for (const id of new Set([ride.chosenDriverId, ...relays])) {
+    if (!id || tried.has(id)) continue;
+    const driver = id === chosen?.id ? chosen : await ctx.tx.get('driver', id);
+    if (!driver) continue;
+    const km = approach(driver, (await learn(ctx, [id], ride.pickupAt))(id), ride, false);
+    if (km !== null) return { driverId: id, reason: id === chosen?.id ? 'chosen' : 'relay', approachKm: km };
   }
-  return order({ chosenId: chosen?.id, relayIds, network }, eligible);
+  if (chosen && !ride.relayAllowed) return undefined;
+  const drivers = (await ctx.tx.find('driver', { status: 'verified', acceptsNetwork: true, paused: false })).filter(
+    (d) => !tried.has(d.id),
+  );
+  const facts = await learn(
+    ctx,
+    drivers.map((d) => d.id),
+    ride.pickupAt,
+  );
+  const [first] = rank(
+    drivers.flatMap((d) => {
+      const km = approach(d, facts(d.id), ride, true);
+      return km === null ? [] : [{ driverId: d.id, approachKm: km, lastServedAt: d.lastServedAt }];
+    }),
+  );
+  return first && { driverId: first.driverId, reason: 'network', approachKm: first.approachKm };
 }
 
 /** Présente la course au candidat suivant. Sans candidat, elle passe au pilotage, qui garantit une solution. */
@@ -62,7 +94,7 @@ export async function propose(ctx: Ctx, ride: Ride): Promise<void> {
   const past = await ctx.tx.find('proposal', { rideId: ride.id });
   if (past.some((p) => p.answer === 'pending')) return;
   const tried = new Set(past.map((p) => p.driverId));
-  const next = (await candidates(ctx, ride)).find((c) => !tried.has(c.driverId));
+  const next = await nextCandidate(ctx, ride, tried);
   const client = await ctx.tx.get('client', ride.clientId);
   const relayAsked = ride.relayAsked || (!!ride.chosenDriverId && next?.driverId !== ride.chosenDriverId);
   if (!next) {

@@ -1,6 +1,6 @@
 import type { AppEvent, Ports } from '../ports.ts';
 import type { Row } from '../store/schema.ts';
-import type { Store, Tx } from '../store/store.ts';
+import type { Mode, Store, Tx } from '../store/store.ts';
 import { fail } from './errors.ts';
 import type { Infer, Schema } from './schema.ts';
 
@@ -40,6 +40,8 @@ export type Op<I = any, O = any, P = any> = {
   tag: string;
   summary: string;
   input: Schema<I>;
+  /** Isolation de la transaction. Par défaut : `read` pour une lecture, `strict` pour une écriture. */
+  mode?: Mode;
   /** Appels extérieurs (adresses, itinéraires), faits avant d'ouvrir la transaction. */
   before?: (outside: Outside, input: I) => Promise<P>;
   run: (ctx: Ctx, input: I, prepared: P) => Promise<O>;
@@ -51,6 +53,7 @@ export const op = <S extends Schema<any>, O, P = undefined>(o: {
   role: Role;
   tag: string;
   summary: string;
+  mode?: Mode;
   input: S;
   before?: (outside: Outside, input: Infer<S>) => Promise<P>;
   run: (ctx: Ctx, input: Infer<S>, prepared: P) => Promise<O>;

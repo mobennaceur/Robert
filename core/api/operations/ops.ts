@@ -6,7 +6,7 @@ import { local, minutesBetween } from '../../domain/time.ts';
 import type { TableName } from '../../store/schema.ts';
 import { fail } from '../errors.ts';
 import { confirm, propose, release, tick, withdraw } from '../flow.ts';
-import { audit, fitFor, must, notify, rideView } from '../lib.ts';
+import { audit, BRIEF, brief, fitFor, groupBy, inTurn, must, notify, rideView } from '../lib.ts';
 import { type Ctx, op } from '../op.ts';
 import { s } from '../schema.ts';
 import { FLAGS, flags, fundTotals } from './advantages.ts';
@@ -15,22 +15,40 @@ const id = () => s.text({ max: 40 });
 
 /** Mesures de la porte 0. Les comptes fictifs du banc d'essai en sont exclus : un essai ne doit jamais ressembler à un résultat. */
 async function pilotFacts(ctx: Ctx): Promise<PilotFacts & { drivers: number; fictional: number }> {
-  const fictional = new Set((await ctx.tx.find('account', { fictional: true })).map((a) => a.id));
+  const fictional = new Set((await ctx.tx.find('account', { fictional: true }, { only: ['id'] })).map((a) => a.id));
   const drivers = (await ctx.tx.find('driver', { remote: false })).filter((d) => !fictional.has(d.id));
-  const clients = await ctx.tx.find('client', {});
-  const all = await ctx.tx.find('ride', {});
+  const clients = await ctx.tx.find('client', {}, { only: ['id', 'kind', 'companyStatus', 'originDriverId'] });
+  const all = await ctx.tx.find(
+    'ride',
+    {},
+    {
+      only: [
+        'id',
+        'clientId',
+        'driverId',
+        'chosenDriverId',
+        'status',
+        'paid',
+        'relayAsked',
+        'price',
+        'pickupAt',
+        'times',
+        'split',
+        'waitingFee',
+      ],
+    },
+  );
   // Sur le téléphone d'un client, les courses d'un chauffeur distant ne sont que des copies : elles ne comptent pas.
-  const elsewhere = new Set((await ctx.tx.find('driver', { remote: true })).map((d) => d.id));
+  const elsewhere = new Set((await ctx.tx.find('driver', { remote: true }, { only: ['id'] })).map((d) => d.id));
   const real = all.filter(
     (r) => !fictional.has(r.clientId) && !fictional.has(r.driverId ?? '') && !elsewhere.has(r.chosenDriverId ?? ''),
   );
   const done = real.filter((r) => r.status === 'completed');
   const paid = done.filter((r) => r.paid);
   const asked = real.filter((r) => r.relayAsked);
-  const perDriver = drivers.map(
-    (d) =>
-      clients.filter((c) => c.originDriverId === d.id && !fictional.has(c.id) && real.some((r) => r.clientId === c.id)).length,
-  );
+  const riders = new Set(real.map((r) => r.clientId));
+  const active = clients.filter((c) => !fictional.has(c.id) && riders.has(c.id));
+  const perDriver = drivers.map((d) => active.filter((c) => c.originDriverId === d.id).length);
   return {
     drivers: drivers.filter((d) => d.status === 'verified').length,
     fictional: all.length - real.length,
@@ -39,10 +57,7 @@ async function pilotFacts(ctx: Ctx): Promise<PilotFacts & { drivers: number; fic
     averagePrice: paid.length ? Math.round(paid.reduce((t, r) => t + r.price, 0) / paid.length) : 0,
     relayAsked: asked.length,
     relayFound: asked.filter((r) => r.driverId && r.driverId !== r.chosenDriverId).length,
-    companies: clients.filter(
-      (c) =>
-        c.kind === 'company' && c.companyStatus === 'accepted' && !fictional.has(c.id) && real.some((r) => r.clientId === c.id),
-    ).length,
+    companies: active.filter((c) => c.kind === 'company' && c.companyStatus === 'accepted').length,
     hourly: drivers.map((d) => {
       const mine = done.filter((r) => r.driverId === d.id);
       const minutes = mine.reduce((t, r) => t + minutesBetween(r.times.approaching ?? r.pickupAt, r.times.completed), 0);
@@ -73,36 +88,45 @@ export const opsOps = {
     input: s.obj({}),
     run: async (ctx) => {
       const facts = await pilotFacts(ctx);
-      const stuck = await ctx.tx.find('ride', { status: { in: ['unassigned', 'requested'] } }, { order: [['pickupAt', 'asc']] });
+      const stuck = await ctx.tx.find(
+        'ride',
+        { status: { in: ['unassigned', 'requested'] } },
+        { order: [['pickupAt', 'asc']], only: BRIEF },
+      );
       const upcoming = await ctx.tx.find(
         'ride',
         { status: { in: ['confirmed', 'approaching', 'arrived', 'onboard'] } },
-        { order: [['pickupAt', 'asc']], limit: 50 },
+        { order: [['pickupAt', 'asc']], limit: 50, only: BRIEF },
       );
-      const drivers = await ctx.tx.find('driver', {}, { order: [['createdAt', 'desc']] });
-      const files = [];
-      for (const d of drivers.filter((x) => !x.remote)) {
-        const documents = await ctx.tx.find('document', { driverId: d.id });
-        const clients = await ctx.tx.find('client', { originDriverId: d.id });
-        files.push({
-          id: d.id,
-          name: d.displayName,
-          slug: d.slug,
-          status: d.status,
-          reason: d.statusReason,
-          paused: d.paused,
-          clients: clients.length,
-          missing: missing(documents, local(ctx.now).date).length,
-          pending: documents.filter((x) => x.status === 'pending').length,
-          fictional: (await ctx.tx.get('account', d.id))?.fictional ?? false,
-        });
-      }
+      const drivers = await ctx.tx.find('driver', { remote: false }, { order: [['createdAt', 'desc']] });
+      const documents = groupBy(
+        await ctx.tx.find('document', {}, { only: ['driverId', 'kind', 'status', 'expiresOn'] }),
+        (d) => d.driverId,
+      );
+      const brought = groupBy(
+        await ctx.tx.find('client', { originDriverId: { not: null } }, { only: ['originDriverId'] }),
+        (c) => c.originDriverId,
+      );
+      const fictional = new Set((await ctx.tx.find('account', { fictional: true }, { only: ['id'] })).map((a) => a.id));
+      const today = local(ctx.now).date;
+      const files = drivers.map((d) => ({
+        id: d.id,
+        name: d.displayName,
+        slug: d.slug,
+        status: d.status,
+        reason: d.statusReason,
+        paused: d.paused,
+        clients: brought.get(d.id)?.length ?? 0,
+        missing: missing(documents.get(d.id) ?? [], today).length,
+        pending: (documents.get(d.id) ?? []).filter((x) => x.status === 'pending').length,
+        fictional: fictional.has(d.id),
+      }));
       const companies = await ctx.tx.find('client', { kind: 'company' });
       return {
         checks: gateZero(facts),
         pilot: { drivers: facts.drivers, target: PARAMS.pilot.drivers, excluded: facts.fictional },
-        stuck: await Promise.all(stuck.map((r) => rideView(ctx, r, 'operator'))),
-        upcoming: await Promise.all(upcoming.map((r) => rideView(ctx, r, 'operator'))),
+        stuck: await inTurn(stuck, (r) => rideView(ctx, brief(r), 'operator')),
+        upcoming: await inTurn(upcoming, (r) => rideView(ctx, brief(r), 'operator')),
         drivers: files,
         companies: companies.map((c) => ({ id: c.id, name: c.company, siren: c.siren, status: c.companyStatus })),
         partners: await ctx.tx.find('partner', {}, { order: [['name', 'asc']] }),
@@ -118,12 +142,16 @@ export const opsOps = {
     role: 'operator',
     tag: 'Pilotage',
     summary: 'Dossier d’un chauffeur avec le contenu de ses pièces. Chaque consultation est tracée.',
+    mode: 'light',
     input: s.obj({ id: id() }),
     run: async (ctx, i) => {
       const driver = await must(ctx, 'driver', i.id);
       const account = await must(ctx, 'account', i.id);
       await audit(ctx, 'ops.driver.read', i.id);
-      const documents = await ctx.tx.find('document', { driverId: i.id });
+      const documents = await inTurn(await ctx.tx.find('document', { driverId: i.id }), async (d) => ({
+        ...d,
+        content: (await ctx.tx.get('scan', d.id))?.content ?? null,
+      }));
       return {
         driver,
         contact: {
@@ -389,6 +417,8 @@ export const opsOps = {
     role: 'operator',
     tag: 'Pilotage',
     summary: 'Lignes brutes d’une table, pour un tableur ou un comptable.',
+    // Chaque export est inscrit au journal.
+    mode: 'light',
     input: s.obj({ table: s.oneOf(Object.keys(EXPORTS) as (keyof typeof EXPORTS)[]) }),
     run: async (ctx, i) => {
       await audit(ctx, 'ops.export', i.table);

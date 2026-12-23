@@ -5,7 +5,19 @@ import { DAY, iso, MIN, minutesBetween, ms, traffic } from '../../domain/time.ts
 import type { Row } from '../../store/schema.ts';
 import { fail } from '../errors.ts';
 import { cancelByClient, propose } from '../flow.ts';
-import { type Client, must, myClient, notifyOperators, originOf, type Ride, rideNumber, rideView } from '../lib.ts';
+import {
+  BRIEF,
+  brief,
+  type Client,
+  inTurn,
+  must,
+  myClient,
+  notifyOperators,
+  originOf,
+  type Ride,
+  rideNumber,
+  rideView,
+} from '../lib.ts';
 import { type Ctx, op } from '../op.ts';
 import { s } from '../schema.ts';
 import { phoneField } from './account.ts';
@@ -177,6 +189,8 @@ const mine = async (ctx: Ctx, id: string, lock = false) => {
   const ride = await must(ctx, 'ride', id, lock);
   if (ride.clientId === ctx.me.id) return { ride, viewer: 'client' as const };
   if (ride.driverId === ctx.me.id) return { ride, viewer: 'driver' as const };
+  // Une demande reçue par lien reste sur le téléphone du chauffeur : il y prend la réponse à renvoyer, même après un refus.
+  if (ride.remote && ride.chosenDriverId === ctx.me.id) return { ride, viewer: 'driver' as const };
   const asked = await ctx.tx.find('proposal', { rideId: id, driverId: ctx.me.id, answer: 'pending' }, { limit: 1 });
   if (asked[0]) return { ride, viewer: 'driver' as const };
   if (ctx.me.roles.includes('operator')) return { ride, viewer: 'operator' as const };
@@ -213,6 +227,7 @@ export const bookingOps = {
     role: 'public',
     tag: 'Réservation',
     summary: 'Prix ferme d’un trajet, valable 20 minutes.',
+    mode: 'light',
     input: quoteInput(),
     before: prepareQuote,
     run: makeQuote,
@@ -223,6 +238,8 @@ export const bookingOps = {
     role: 'client',
     tag: 'Réservation',
     summary: 'Réserve au prix annoncé. La demande part au chauffeur choisi, puis à ses confrères.',
+    // Le client et le prix sont verrouillés ; l'agenda du chauffeur n'est engagé qu'à son acceptation, elle en mode strict.
+    mode: 'light',
     input: s.obj({
       quoteId: s.text({ max: 40 }),
       options: options(),
@@ -258,8 +275,12 @@ export const bookingOps = {
     summary: 'Trajets du client, à venir puis passés.',
     input: s.obj({}),
     run: async (ctx) => {
-      const rides = await ctx.tx.find('ride', { clientId: ctx.me.id }, { order: [['pickupAt', 'desc']], limit: 200 });
-      return Promise.all(rides.map((r) => rideView(ctx, r, 'client')));
+      const rides = await ctx.tx.find(
+        'ride',
+        { clientId: ctx.me.id },
+        { order: [['pickupAt', 'desc']], limit: 200, only: BRIEF },
+      );
+      return inTurn(rides, (r) => rideView(ctx, brief(r), 'client'));
     },
   }),
   'rides.get': op({
