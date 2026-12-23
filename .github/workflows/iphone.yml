@@ -1,0 +1,82 @@
+name: iPhone
+# Construit l'application iPhone, l'essaie sur un iPhone simulé et range les captures dans la branche « screens ».
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "server/**", "docs/**"]
+  workflow_dispatch:
+    inputs:
+      testflight: { description: "Envoyer sur TestFlight", type: boolean, default: false }
+      machine: { description: "Autre machine, par exemple macos-26", type: string, default: "" }
+permissions: { contents: read }
+defaults: { run: { shell: bash } }
+concurrency:
+  group: iphone-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  construire:
+    runs-on: ${{ inputs.machine || 'macos-15-intel' }}
+    timeout-minutes: 60
+    permissions: { contents: write } # seulement pour la branche des captures
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run ios
+      - name: Choisir la version stable de Xcode la plus récente
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_[0-9]*.app | grep -vi beta | sort -V | tail -1)" && xcodebuild -version
+      - name: Construire pour le simulateur
+        run: mkdir -p build && xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim CODE_SIGNING_ALLOWED=NO build | tee build/simulateur.log | tail -30
+      - name: Essayer sur un iPhone simulé
+        run: node test/ios/run.mjs build/sim/Build/Products/Debug-iphonesimulator/App.app build
+      - name: Ranger les captures dans la branche screens
+        if: always()
+        run: |
+          cd build/captures 2>/dev/null || exit 0
+          for f in *.png; do [ -e "$f" ] && sips -Z 1000 "$f" > /dev/null; done
+          git init -q -b screens && git add . && git -c user.name=construction -c user.email=construction@users.noreply.github.com commit -q -m "Captures de l'iPhone simulé, ${{ github.sha }}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" screens
+      - name: Construire pour iPhone, sans signature
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/tel CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION=${{ github.run_number }} build | tee build/telephone.log | tail -30
+          mkdir -p build/Payload && cp -R build/tel/Build/Products/Release-iphoneos/App.app build/Payload/ && cd build && zip -qry Robert-non-signe.ipa Payload
+      - name: Montrer les erreurs du compilateur
+        if: failure()
+        run: |
+          grep -hE "error: |BUILD FAILED" build/*.log | sort -u | head -20 | sed 's/^/::error title=xcodebuild::/' || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: robert-iphone
+          path: |
+            build/Robert-non-signe.ipa
+            build/captures
+
+  testflight:
+    if: github.event_name == 'workflow_dispatch' && inputs.testflight
+    needs: construire
+    runs-on: macos-latest
+    timeout-minutes: 40
+    # Demande le programme Apple Developer et quatre secrets : APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8. Voir docs/DEPLOYMENT.md.
+    env:
+      KEY: ${{ secrets.ASC_KEY_ID }}
+      ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+      TEAM: ${{ secrets.APPLE_TEAM_ID }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci && npm run ios
+      - run: sudo xcode-select -s "$(ls -d /Applications/Xcode_[0-9]*.app | grep -vi beta | sort -V | tail -1)" && xcodebuild -version
+      - name: Archiver et envoyer
+        env:
+          CLE: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          umask 077; printf '%s' "$CLE" > "$RUNNER_TEMP/cle.p8"
+          AUTH="-allowProvisioningUpdates -authenticationKeyPath $RUNNER_TEMP/cle.p8 -authenticationKeyID $KEY -authenticationKeyIssuerID $ISSUER"
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -archivePath build/Robert.xcarchive DEVELOPMENT_TEAM=$TEAM CODE_SIGN_STYLE=Automatic CURRENT_PROJECT_VERSION=${{ github.run_number }} $AUTH archive | tail -30
+          /usr/libexec/PlistBuddy -c 'Add :method string app-store-connect' -c 'Add :destination string upload' -c "Add :teamID string $TEAM" build/export.plist
+          xcodebuild -exportArchive -archivePath build/Robert.xcarchive -exportOptionsPlist build/export.plist -exportPath build/out $AUTH | tail -20
+      - if: always()
+        run: rm -f "$RUNNER_TEMP/cle.p8"

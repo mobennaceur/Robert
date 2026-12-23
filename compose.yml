@@ -1,0 +1,70 @@
+# Sur un petit serveur Linux avec Docker et un nom de domaine qui pointe vers lui :
+#   cp .env.example .env      puis remplir les valeurs
+#   docker compose up -d --build
+# Le guide complet est dans docs/DEPLOYMENT.md. Chaque service ne reçoit que les réglages dont il a besoin.
+services:
+  base:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: robert
+      POSTGRES_DB: robert
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?indiquez POSTGRES_PASSWORD dans .env}
+    volumes: ["base:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "robert"]
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+
+  robert:
+    build: .
+    environment:
+      DATABASE_URL: postgres://robert:${POSTGRES_PASSWORD}@base:5432/robert
+      ROBERT_URL: https://${ROBERT_DOMAIN:?indiquez ROBERT_DOMAIN dans .env}
+      ROBERT_ORIGINS: ${ROBERT_ORIGINS:-}
+      ROBERT_GEO_URL: ${ROBERT_GEO_URL:-}
+      ROBERT_PUSH_PUBLIC_KEY: ${ROBERT_PUSH_PUBLIC_KEY:-}
+      ROBERT_PUSH_PRIVATE_KEY: ${ROBERT_PUSH_PRIVATE_KEY:-}
+      ROBERT_PUSH_CONTACT: ${ROBERT_PUSH_CONTACT:-}
+      ROBERT_LOG: ${ROBERT_LOG:-info}
+      # Derrière Caddy, l'adresse du visiteur vient de l'en-tête posé par lui.
+      ROBERT_TRUST_PROXY: "1"
+    depends_on:
+      base: { condition: service_healthy }
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+  https:
+    image: caddy:2
+    ports: ["80:80", "443:443"]
+    environment:
+      ROBERT_DOMAIN: ${ROBERT_DOMAIN}
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "caddy:/data"]
+    depends_on: [robert]
+    restart: unless-stopped
+
+  # Une copie complète par jour, gardée quatorze jours dans ./sauvegardes. Recopiez ce dossier hors du serveur.
+  sauvegarde:
+    image: postgres:17-alpine
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+    volumes: ["./sauvegardes:/sauvegardes"]
+    depends_on:
+      base: { condition: service_healthy }
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        while true; do
+          f=/sauvegardes/robert-$$(date +%Y%m%d-%H%M).dump
+          pg_dump -h base -U robert -Fc robert > "$$f.en-cours" && mv "$$f.en-cours" "$$f" && echo "sauvegarde $$f"
+          find /sauvegardes -name '*.dump' -mtime +14 -delete
+          sleep 86400
+        done
+    restart: unless-stopped
+
+volumes:
+  base: {}
+  caddy: {}

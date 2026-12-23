@@ -1,0 +1,8 @@
+App/build
+App/App/public
+App/App/capacitor.config.json
+App/App/config.xml
+App/CapApp-SPM/.build
+App/CapApp-SPM/Package.resolved
+DerivedData
+xcuserdata

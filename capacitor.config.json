@@ -1,0 +1,8 @@
+{
+  "appId": "io.github.mobennaceur.robert",
+  "appName": "ROBERT",
+  "webDir": "dist/ios",
+  "backgroundColor": "#0D1022",
+  "ios": { "contentInset": "never", "scrollEnabled": true, "backgroundColor": "#0D1022", "preferredContentMode": "mobile" },
+  "server": { "iosScheme": "capacitor" }
+}

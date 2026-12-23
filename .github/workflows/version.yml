@@ -1,0 +1,27 @@
+name: Version
+# Une étiquette v1.2.3 publie une version : contrôles complets, notes tirées du CHANGELOG, application prête à déposer.
+on:
+  push:
+    tags: ["v*"]
+permissions: { contents: write }
+defaults: { run: { shell: bash } }
+jobs:
+  publier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - name: L'étiquette correspond à la version du paquet
+        run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+      - run: npm run typecheck && npm run lint && npm test && npm run build
+      - name: Préparer les fichiers
+        run: |
+          (cd dist/web && zip -qr "../../robert-web-$GITHUB_REF_NAME.zip" .)
+          npm sbom --omit=dev --sbom-format cyclonedx > "robert-composants-$GITHUB_REF_NAME.json"
+          node tools/notes.mjs "${GITHUB_REF_NAME#v}" > notes.md
+      - name: Créer la version
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release create "$GITHUB_REF_NAME" --title "ROBERT ${GITHUB_REF_NAME#v}" --notes-file notes.md robert-web-*.zip robert-composants-*.json docs/openapi.json

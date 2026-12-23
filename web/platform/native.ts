@@ -1,3 +1,4 @@
+import { signal } from '@preact/signals';
 import type { Point } from '../../core/domain/geo.ts';
 
 /** Capacités du téléphone, avec un repli quand l'une d'elles manque. */
@@ -6,6 +7,19 @@ export const installed = () =>
   matchMedia('(display-mode: standalone)').matches ||
   (navigator as any).standalone === true ||
   document.documentElement.dataset.app === 'ios';
+/** Un navigateur de bureau ou Android peut proposer lui-même l'installation. */
+let offer: any = null;
+export const installable = signal(false);
+addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  offer = e;
+  installable.value = true;
+});
+export async function install() {
+  await offer?.prompt();
+  offer = null;
+  installable.value = false;
+}
 export const isApple = () =>
   /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
@@ -106,8 +120,23 @@ export const guides = (p: Point & { label: string }) => {
   ] as const;
 };
 
-export function saveFile(name: string, type: string, content: string | Blob) {
-  const url = URL.createObjectURL(content instanceof Blob ? content : new Blob([content], { type }));
+/**
+ * Remet un fichier à la personne. Sur iPhone la feuille de partage l'enregistre, l'imprime ou l'envoie : le téléchargement
+ * classique n'aboutit pas dans l'application installée.
+ */
+export async function saveFile(name: string, type: string, content: string | Blob) {
+  const blob = content instanceof Blob ? content : new Blob([content], { type });
+  if (isApple() && navigator.canShare) {
+    const files = [new File([blob], name, { type })];
+    if (navigator.canShare({ files })) {
+      try {
+        return await navigator.share({ files });
+      } catch (error) {
+        if ((error as Error).name === 'AbortError') return;
+      }
+    }
+  }
+  const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
   a.download = name;

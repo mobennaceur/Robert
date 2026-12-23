@@ -1,0 +1,103 @@
+name: Contrôles
+# Qualité du code, règles métier, serveur, parcours dans deux navigateurs et image de déploiement.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions: { contents: read }
+defaults: { run: { shell: bash } }
+concurrency:
+  group: controles-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  code:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - name: Bibliothèques vulnérables
+        run: npm audit --audit-level=high
+      - run: npm run typecheck
+      - run: npm run lint
+      - name: Fichiers produits par le code à jour
+        run: node tools/tokens.mjs --check && node tools/routes.mjs --check && node tools/docs.ts --check
+      - name: Règles métier et parcours
+        run: npm test
+      - name: Construction et budget de poids
+        run: npm run build
+
+  serveur:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      base:
+        image: postgres:17-alpine
+        env: { POSTGRES_USER: robert, POSTGRES_PASSWORD: essai }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U robert" --health-interval 3s --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgres://robert:essai@127.0.0.1:5432/postgres
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run test:server
+
+  navigateurs:
+    needs: code
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: { navigateur: [chromium, webkit] }
+    services:
+      base:
+        image: postgres:17-alpine
+        env: { POSTGRES_USER: robert, POSTGRES_PASSWORD: essai }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U robert" --health-interval 3s --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgres://robert:essai@127.0.0.1:5432/postgres
+      ROBERT_BROWSER: ${{ matrix.navigateur }}
+      ROBERT_OUT: ${{ github.workspace }}/captures
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.13", cache: pip, cache-dependency-path: test/e2e/requirements.txt }
+      - run: npm ci
+      - run: npm run build
+      - run: pip install -r test/e2e/requirements.txt && python -m playwright install --with-deps ${{ matrix.navigateur }}
+      - run: python -W ignore -m unittest discover -v -s test/e2e
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: "captures-${{ matrix.navigateur }}", path: captures, if-no-files-found: ignore }
+
+  image:
+    needs: code
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Déploiement complet, comme sur un serveur
+        run: |
+          printf 'ROBERT_DOMAIN=localhost\nPOSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 24)" > .env
+          docker compose up -d --build --wait --wait-timeout 180 base robert https
+          docker compose exec -T robert node -e "fetch('http://127.0.0.1:8080/v1/health').then((r) => r.json()).then(console.log)"
+          curl -fsSk https://localhost/v1/health
+          curl -fsSk https://localhost/ | grep -q 'name="robert-api" content="self"'
+      - name: Sauvegarde puis restauration
+        run: |
+          docker compose up -d sauvegarde
+          for i in $(seq 30); do ls sauvegardes/*.dump 2>/dev/null && break; sleep 1; done
+          docker compose exec -T base createdb -U robert essai
+          docker compose exec -T base pg_restore -U robert -d essai < "$(ls sauvegardes/*.dump | head -1)"
+          docker compose exec -T base psql -U robert -d essai -tAc "select count(*) from migration" | grep -qx 1
+      - if: failure()
+        run: docker compose logs --tail 80

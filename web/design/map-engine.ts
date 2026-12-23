@@ -120,6 +120,7 @@ export function startMap(container: HTMLElement, first: MapState, onFail: () => 
       marker = new Marker({ element: dot('voiture') }).setLngLat(to).addTo(map);
       return;
     }
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return void marker.setLngLat(to);
     // La voiture glisse d'une position à la suivante au lieu de sauter.
     const from = marker.getLngLat();
     const began = performance.now();

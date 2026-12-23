@@ -1,0 +1,22 @@
+name: Anomalie
+description: Quelque chose ne marche pas comme prévu
+labels: [anomalie]
+body:
+  - type: markdown
+    attributes:
+      value: Ce dépôt est public. N'indiquez ni nom, ni numéro de téléphone, ni adresse d'une vraie personne.
+  - type: textarea
+    id: constat
+    attributes: { label: Ce qui se passe, description: "Le message affiché, l'écran, ce que vous attendiez." }
+    validations: { required: true }
+  - type: textarea
+    id: etapes
+    attributes: { label: Comment le reproduire, placeholder: "1. Ouvrir Réserver\n2. ..." }
+    validations: { required: true }
+  - type: dropdown
+    id: espace
+    attributes: { label: Espace, options: [Client, Chauffeur, Pilotage, Page d'un chauffeur, Serveur] }
+    validations: { required: true }
+  - type: input
+    id: appareil
+    attributes: { label: Téléphone et version, placeholder: "iPhone 15, iOS 26.1, application installée, ROBERT 0.2.0" }

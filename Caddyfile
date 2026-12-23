@@ -1,0 +1,9 @@
+# Caddy obtient et renouvelle seul le certificat https. La position et les notifications d'un iPhone l'exigent.
+{$ROBERT_DOMAIN} {
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy robert:8080 {
+		# Les signaux en direct partent dès qu'ils sont écrits.
+		flush_interval -1
+	}
+}

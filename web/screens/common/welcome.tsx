@@ -3,6 +3,7 @@ import { Monogram, Wordmark } from '../../design/brand.tsx';
 import { Icon } from '../../design/icons.tsx';
 import { Button, Link, run, toast } from '../../design/ui.tsx';
 import { enter, known, mode } from '../../platform/session.ts';
+import { InstallRow } from './install.tsx';
 import { Restore } from './restore.tsx';
 import { Portrait } from './screen.tsx';
 
@@ -35,6 +36,7 @@ export function Welcome() {
       </div>
       <h1 class="t1">Votre chauffeur, et ceux en qui il a confiance.</h1>
       <div class="portes">
+        <InstallRow text="À faire avant de créer un compte" />
         {people.length > 0 ? (
           <>
             {people.map((p) => (

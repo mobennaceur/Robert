@@ -1,0 +1,186 @@
+/*
+ * L'application s'essaie elle-même dans le moteur WebKit d'un iPhone simulé. test/ios/run.mjs place ce fichier dans une copie d'essai,
+ * jamais dans l'application livrée. Les captures et les résultats partent vers un petit serveur du Mac, qui répond quand la photo est prise.
+ */
+(() => {
+  const HOST = 'http://localhost:9099';
+  const results = [];
+  const trouble = [];
+  addEventListener('securitypolicyviolation', (e) => trouble.push(`politique de sécurité : ${e.violatedDirective} ${e.blockedURI}`));
+  addEventListener('error', (e) => trouble.push(`erreur : ${e.message}`));
+  addEventListener('unhandledrejection', (e) => trouble.push(`promesse : ${e.reason?.message ?? e.reason}`));
+
+  const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  const seen = (e) => !!e && e.getClientRects().length > 0;
+  const until = async (what, find, ms = 15_000) => {
+    const end = Date.now() + ms;
+    for (;;) {
+      const v = find();
+      if (v) return v;
+      if (Date.now() > end) throw new Error(`attendu en vain : ${what}. Écran : ${document.querySelector('main')?.innerText.slice(0, 200).replace(/\s+/g, ' ')}`);
+      await wait(80);
+    }
+  };
+  const scope = () => [...document.querySelectorAll('dialog[open]')].at(-1) ?? document;
+  const target = (name) => [...scope().querySelectorAll('button, a, [role=button]')].filter(seen).find((b) => !b.disabled && `${b.getAttribute('aria-label') ?? ''} ${b.innerText}`.replace(/\s+/g, ' ').toLowerCase().includes(name.toLowerCase()));
+  const tap = async (name, ms) => {
+    const b = await until(`le bouton « ${name} »`, () => target(name), ms);
+    b.scrollIntoView({ block: 'center' });
+    b.click();
+    await wait(350);
+  };
+  const see = (text, ms) => until(`« ${text} »`, () => document.body.innerText.replace(/[\s\u00a0\u202f]+/g, ' ').toLowerCase().includes(text.toLowerCase()), ms);
+  const go = async (hash) => {
+    location.hash = `#/${hash}`;
+    await wait(500);
+  };
+  const shot = async (name) => {
+    await wait(500);
+    await fetch(`${HOST}/capture?nom=${encodeURIComponent(name)}`, { method: 'POST' });
+  };
+  const step = async (what, work) => {
+    const began = performance.now();
+    trouble.length = 0;
+    try {
+      const value = (await work()) ?? null;
+      results.push({ what, ok: !trouble.length, value: trouble.length ? trouble.join(' ; ') : value, ms: Math.round(performance.now() - began) });
+    } catch (error) {
+      results.push({ what, ok: false, value: [error.message, ...trouble].join(' ; '), ms: Math.round(performance.now() - began) });
+      await shot(`echec-${results.length}`).catch(() => undefined);
+    }
+  };
+  const role = async (name) => {
+    await go('essai');
+    const line = await until(name, () => [...document.querySelectorAll('button.ligne')].find((b) => b.innerText.includes(name)));
+    line.click();
+    await wait(600);
+  };
+
+  async function first() {
+    await step('l’application s’ouvre avec ses polices', async () => {
+      await see('Je voyage', 30_000);
+      await document.fonts.ready;
+      const fonts = [...new Set([...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replace(/"/g, '')))];
+      if (fonts.length < 2) throw new Error(`polices chargées : ${fonts}`);
+      const probe = document.createElement('div');
+      probe.style.cssText = 'position:fixed;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)';
+      document.body.append(probe);
+      const { paddingTop, paddingBottom } = getComputedStyle(probe);
+      probe.remove();
+      await shot('01-accueil');
+      return { fonts, marges: [paddingTop, paddingBottom], ecran: [innerWidth, innerHeight], agent: navigator.userAgent.replace(/.*\((iPhone[^)]*)\).*/, '$1') };
+    });
+    await step('le parcours fictif se prépare dans le téléphone', async () => {
+      await tap('Essai avec données fictives');
+      await until('les trajets', () => location.hash === '#/trajets', 90_000);
+      await see('À venir');
+      await wait(5_500);
+      await shot('02-trajets');
+    });
+    await step('le prix vient du vrai service d’itinéraires', async () => {
+      await go('reserver');
+      (await until('un trajet habituel', () => document.querySelector('.habitude'))).click();
+      await see('Prix ferme', 25_000);
+      const estimated = document.body.innerText.includes('distance estimée');
+      await shot('03-reserver');
+      return { prix: document.querySelector('.prix').innerText, source: estimated ? 'distance estimée, le service n’a pas répondu' : 'Géoplateforme de l’IGN' };
+    });
+    await step('la recherche d’adresse interroge le vrai service', async () => {
+      await tap('Départ');
+      const field = await until('le champ', () => document.querySelector('dialog[open] input[type=search]'));
+      field.value = 'gare de lyon paris';
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      const found = await until('des résultats', () => [...document.querySelectorAll('dialog[open] button.ligne')].map((b) => b.innerText.replace(/\s+/g, ' ')).filter((t) => /lyon/i.test(t)).length && [...document.querySelectorAll('dialog[open] button.ligne')].map((b) => b.innerText.replace(/\s+/g, ' ')), 25_000);
+      await shot('04-adresse');
+      await tap('Fermer');
+      return found.slice(0, 3);
+    });
+    await step('la demande part, le chauffeur accepte', async () => {
+      await tap('Demander à');
+      await until('le trajet', () => location.hash.startsWith('#/trajet/'));
+      window.__course = location.hash.split('/').pop();
+      await shot('05-demande');
+      await role('Karim');
+      await shot('06-agenda');
+      await go('demandes');
+      await see('Votre client');
+      await shot('07-demandes');
+      const card = [...document.querySelectorAll('.demande')].find((c) => c.innerText.includes('Vincennes'));
+      [...card.querySelectorAll('button')].find((b) => b.innerText === 'Accepter').click();
+      await until('la demande disparaît', () => ![...document.querySelectorAll('.demande')].some((c) => c.innerText.includes('Vincennes')));
+    });
+    await step('la vraie carte s’affiche et la voiture approche', async () => {
+      await go('essai');
+      const block = await until('la course', () => [...document.querySelectorAll('.bloc')].find((b) => b.innerText.includes('Claire') && b.innerText.includes('Défense')));
+      [...block.querySelectorAll('button')].find((b) => b.innerText.includes('Aller 20 min')).click();
+      await wait(600);
+      const again = [...document.querySelectorAll('.bloc')].find((b) => b.innerText.includes('Claire') && b.innerText.includes('Défense'));
+      [...again.querySelectorAll('button')].find((b) => b.innerText.includes('Le chauffeur part')).click();
+      await wait(1_200);
+      await role('Claire');
+      await go(`trajet/${window.__course}`);
+      const began = performance.now();
+      const map = await until('la carte', () => document.querySelector('.fond-de-carte[data-pret=oui]') ?? (document.querySelector('.fond-de-carte')?.hidden ? 'schema' : null), 60_000);
+      const ms = Math.round(performance.now() - began);
+      await wait(4_000);
+      await shot('08-approche');
+      return { carte: map === 'schema' ? 'schéma sans fond : la carte n’a pas pu se charger' : 'OpenFreeMap', ms };
+    });
+    await step('la course va jusqu’à la facture', async () => {
+      await role('Karim');
+      await go(`course/${window.__course}`);
+      await tap('Je suis arrivé');
+      await tap('Le client est à bord');
+      await shot('09-a-bord');
+      await tap('Terminer la course');
+      await shot('10-fin');
+      [...document.querySelectorAll('dialog[open] button')].find((b) => b.innerText === 'Terminer la course').click();
+      await see('Course terminée');
+      await tap('Facture');
+      await see('TVA');
+      await shot('11-facture');
+      await go('revenus');
+      await wait(700);
+      await shot('12-revenus');
+      await go('ma-page');
+      await shot('13-ma-page');
+    });
+    await step('les fichiers passent par la feuille de partage', async () => {
+      const kinds = [['trajet.ics', 'text/calendar'], ['factures.csv', 'text/csv'], ['donnees.json', 'application/json'], ['code.svg', 'image/svg+xml']];
+      const out = Object.fromEntries(kinds.map(([n, type]) => [n, !!navigator.canShare?.({ files: [new File(['x'], n, { type })] })]));
+      if (Object.values(out).some((v) => !v)) throw new Error(JSON.stringify(out));
+      return out;
+    });
+    await step('le thème jour et les réglages', async () => {
+      await go('compte');
+      [...document.querySelectorAll('[role=radio]')].find((r) => r.innerText === 'Jour').click();
+      await wait(400);
+      await go('agenda');
+      await shot('14-agenda-jour');
+    });
+  }
+
+  async function second() {
+    await step('après une fermeture, rien n’est perdu', async () => {
+      await until('un écran', () => document.querySelector('main') && location.hash.length > 3, 30_000);
+      const at = location.hash;
+      await go('essai');
+      await see('Banc d’essai');
+      const roles = [...document.querySelectorAll('button.ligne .fort')].map((x) => x.innerText).filter((x) => /Claire|Karim|Sonia/.test(x));
+      if (roles.length < 3) throw new Error(`comptes retrouvés : ${roles}`);
+      await role('Karim');
+      await go('factures');
+      await see('Factures');
+      await shot('20-reouverture');
+      return { ecran: at, roles, ouverture: Math.round(performance.getEntriesByType('navigation')[0]?.domContentLoadedEventEnd ?? 0) };
+    });
+  }
+
+  (async () => {
+    const again = localStorage.getItem('robert.essai-ios') === '1';
+    localStorage.setItem('robert.essai-ios', '1');
+    await wait(800);
+    await (again ? second() : first());
+    await fetch(`${HOST}/fin`, { method: 'POST', body: JSON.stringify(results) });
+  })();
+})();

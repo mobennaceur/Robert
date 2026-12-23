@@ -1,0 +1,18 @@
+name: Besoin
+description: Un manque constaté sur le terrain
+labels: [besoin]
+body:
+  - type: textarea
+    id: situation
+    attributes: { label: Situation, description: "Qui, à quel moment, pour faire quoi. Un cas réel vaut mieux qu'une idée de fonction." }
+    validations: { required: true }
+  - type: textarea
+    id: valeur
+    attributes: { label: Valeur attendue, description: "Ce que la personne gagne : temps, argent, sécurité. Comment on le vérifiera." }
+    validations: { required: true }
+  - type: checkboxes
+    id: chauffeurs
+    attributes:
+      label: Intérêt des chauffeurs
+      options:
+        - label: Ce besoin ne coûte rien au chauffeur, ou son coût est décrit ci-dessus.

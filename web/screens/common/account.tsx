@@ -22,6 +22,7 @@ import {
 } from '../../platform/session.ts';
 import { go } from '../../router.ts';
 import { SavePlace } from './address.tsx';
+import { InstallRow } from './install.tsx';
 import { Restore } from './restore.tsx';
 import { Screen } from './screen.tsx';
 
@@ -99,6 +100,7 @@ export function Account() {
           />
           {driver && <span class="aide">Le mode jour reste lisible en plein soleil, téléphone sur son support.</span>}
         </div>
+        <InstallRow />
         {!noticesAllowed() && 'Notification' in window && (
           <Row
             icon="bell"
