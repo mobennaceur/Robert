@@ -29,7 +29,7 @@ Mesurés sur les machines de GitHub, sauf mention contraire.
 | iPhone 17 Pro simulé, iOS 26.2 | 14 étapes, toutes réussies : services réels, une course de la demande à la facture, partage de fichiers, réouverture, texte agrandi, puis le site ouvert dans Safari. Captures dans la branche `screens` |
 | Déploiement | Image construite, HTTPS, sauvegarde, puis restauration dans une base vide |
 | Services publics | IGN, OpenFreeMap et Wikipédia répondent sous la forme attendue |
-| Vraie carte | Affichée dans Chromium 153 et dans WebKit 26.6, le moteur de Safari, sous Linux |
+| Vraie carte | Affichée avec le trajet dans Chromium 153 et dans WebKit 26.6, le moteur de Safari, sous Linux |
 | Bibliothèques et analyse du code | Aucune vulnérabilité connue, aucune alerte CodeQL |
 
 **Charge.** Vingt appels simultanés sur une base de 200 chauffeurs, 3 000 clients et 20 000 courses, avec deux cœurs de processeur. La moitié des profils se lit en moins de 36 millisecondes, 95 % en moins de 77. Une réservation avec son chauffeur prend 105 millisecondes, 132 au pire dans 95 % des cas ; une recherche dans tout le réseau, 220 et 269. Les autres mesures sont dans [ARCHITECTURE.md](ARCHITECTURE.md).
@@ -51,6 +51,7 @@ Ces défauts existaient dans le code et ne se voyaient pas à la lecture. Chacun
 | Une recherche d'adresse en échec ne laissait aucune explication à l'écran | iPhone simulé |
 | Dans Safari 26, les feuilles qui s'ouvrent en bas de l'écran ne montraient que leur titre | iPhone simulé, dans Safari |
 | Au retour d'un guidage, la carte pouvait rester vide : le téléphone avait repris sa mémoire graphique | iPhone simulé |
+| Dans WebKit, le trajet disparaissait à l'arrivée du fond de carte : le moteur garde à l'écran l'avant-dernière image | Vraie carte sous WebKit, capture regardée ; un essai mesure maintenant le tracé sur la capture |
 | Le soir, la course fictive de l'essai occupait le chauffeur à l'heure du trajet proposé au client | Parcours complet joué à 19 heures ; il l'est maintenant pour chaque heure du jour |
 | Un signal perdu pendant une veille n'était jamais rattrapé | Relecture, puis essai de coupure du serveur |
 

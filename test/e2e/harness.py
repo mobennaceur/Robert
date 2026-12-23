@@ -6,6 +6,7 @@ Variables d'environnement :
   ROBERT_OUT          dossier des captures
   TEST_DATABASE_URL   serveur PostgreSQL des essais en mode connecté ; absente, ces essais sont ignorés
 """
+import base64
 import collections
 import functools
 import http.server
@@ -318,6 +319,33 @@ class Phone:
         # Pour prendre une photo, Playwright ajoute un style que la politique de sécurité du site refuse dans WebKit. Ce refus-là est le bon comportement.
         self.errors[before:] = [e for e in self.errors[before:] if 'Refused to apply a stylesheet' not in e]
         return self
+
+
+# Part de l'image occupée par les couleurs chaudes du trajet. Lue sur la capture : c'est ce que la personne voit, pas ce qui est calculé.
+WARM = """async (png) => {
+  const image = new Image();
+  image.src = `data:image/png;base64,${png}`;
+  await image.decode();
+  const canvas = document.createElement('canvas');
+  [canvas.width, canvas.height] = [image.width, image.height];
+  const c = canvas.getContext('2d');
+  c.drawImage(image, 0, 0);
+  const { data } = c.getImageData(0, 0, image.width, image.height);
+  let warm = 0;
+  for (let i = 0; i < data.length; i += 4) if (data[i] > 225 && data[i + 1] < 185 && data[i] - data[i + 1] > 60) warm++;
+  return (100 * warm) / (data.length / 4);
+}"""
+
+
+def route_seen(page):
+    """Pourcentage de la carte couvert par le trajet, une fois le fond de carte affiché."""
+    page.wait_for_timeout(1_500)
+    png = base64.b64encode(page.locator('.carte').first.screenshot()).decode()
+    reader = page.context.browser.new_page()
+    try:
+        return reader.evaluate(WARM, png)
+    finally:
+        reader.close()
 
 
 # Une feuille ne coupe son contenu que si elle occupe déjà toute la hauteur permise.

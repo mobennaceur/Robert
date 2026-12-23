@@ -141,6 +141,18 @@ export function startMap(container: HTMLElement, first: MapState, onFail: () => 
     frame = requestAnimationFrame(step);
   };
 
+  // WebKit, le moteur de Safari, garde à l'écran l'avant-dernière image : au repos, il manquerait le trajet. Une image de plus suffit.
+  let drawn = 0;
+  let extra = -1;
+  map.on('render', () => {
+    drawn++;
+  });
+  map.on('idle', () => {
+    if (drawn === extra) return;
+    extra = drawn + 1;
+    map.triggerRepaint();
+  });
+
   let failed = false;
   map.on('error', (e) => {
     // Une tuile ou une couche manquante laisse un trou. Sans la description du fond de carte, le schéma du trajet reste affiché.
