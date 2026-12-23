@@ -100,6 +100,20 @@ export const s = {
           : bad(path, `${path} : liste non valable.`),
     };
   },
+  /** Liste de longueur fixe dont chaque case a son propre type. */
+  tuple<const T extends readonly Schema<any>[]>(items: T): Schema<{ -readonly [K in keyof T]: Infer<T[K]> }> {
+    return {
+      json: { type: 'array', prefixItems: items.map((i) => i.json), minItems: items.length, maxItems: items.length },
+      parse: (v, path) =>
+        Array.isArray(v) && v.length === items.length
+          ? (items.map((schema, i) => schema.parse(v[i], `${path}.${i}`)) as any)
+          : bad(path, `${path} : liste non valable.`),
+    };
+  },
+  /** Accepte null en plus du type donné. */
+  orNull<T>(inner: Schema<T>): Schema<T | null> {
+    return { json: { anyOf: [inner.json, { type: 'null' }] }, parse: (v, path) => (v === null ? null : inner.parse(v, path)) };
+  },
   map<T>(item: Schema<T>, max = 400): Schema<Record<string, T>> {
     return {
       json: { type: 'object', additionalProperties: item.json },

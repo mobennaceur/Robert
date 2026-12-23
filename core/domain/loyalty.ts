@@ -16,6 +16,10 @@ export function level(kmOverYear: number): { id: Level; next: { id: Level; missi
   return { id: levels[i].id, next: next ? { id: next.id, missing: next.from - kmOverYear } : null };
 }
 
+/** Prix d'un bon en kilomètres, selon le niveau atteint sur 12 mois. */
+export const voucherKm = (kind: VoucherKind, kmOverYear: number) =>
+  Math.round(PARAMS.loyalty.vouchers[kind].km * (level(kmOverYear).id === 'cyan' ? 1 - PARAMS.loyalty.cyanDiscount : 1));
+
 export type KmEntry = { id: string; km: number; expiresAt: string; at: string };
 
 /** Solde utilisable : les dépenses consomment d'abord les kilomètres qui expirent le plus tôt. */

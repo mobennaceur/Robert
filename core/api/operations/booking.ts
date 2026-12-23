@@ -1,7 +1,7 @@
 import { type Address, distanceM, inFrance, pointAt } from '../../domain/geo.ts';
 import { PARAMS } from '../../domain/params.ts';
 import { price, takeRate } from '../../domain/pricing.ts';
-import { DAY, iso, MIN, minutesBetween, ms } from '../../domain/time.ts';
+import { DAY, iso, MIN, minutesBetween, ms, traffic } from '../../domain/time.ts';
 import type { Row } from '../../store/schema.ts';
 import { fail } from '../errors.ts';
 import { cancelByClient, propose } from '../flow.ts';
@@ -122,7 +122,9 @@ export async function prepareQuote(
   if (!inFrance(i.from) || !inFrance(i.to)) fail('outside');
   if (distanceM(i.from, i.to) < 150) fail('same_place');
   if (i.pickupAt <= now) fail('too_soon', { field: 'pickupAt' });
-  return ports.geo.route(i.from, i.to);
+  const route = await ports.geo.route(i.from, i.to);
+  const level = traffic(i.pickupAt);
+  return level === 'free' ? route : { ...route, durationS: Math.round(route.durationS * PARAMS.traffic[level]) };
 }
 
 export async function makeQuote(
@@ -161,7 +163,13 @@ export async function makeQuote(
     expiresAt: iso(ms(ctx.now) + QUOTE_MIN * MIN),
   };
   await ctx.tx.insert('quote', quote);
-  return quote;
+  // Le client voit ce que son chauffeur touche : la transparence fait partie du service.
+  return {
+    ...quote,
+    origin,
+    driverNet: detail.total - Math.round(detail.total * takeRate(origin)),
+    driver: driver?.displayName ?? null,
+  };
 }
 
 const mine = async (ctx: Ctx, id: string, lock = false) => {
@@ -229,7 +237,7 @@ export const bookingOps = {
       const quote = await ctx.tx.get('quote', i.quoteId);
       if (!quote) fail('quote_expired');
       checkDate(ctx.now, quote!.pickupAt, (await yearKm(ctx, client.id)) >= PARAMS.loyalty.levels[1].from);
-      const own = `${ctx.me.firstName} ${ctx.me.lastName}`;
+      const own = client.company ?? `${ctx.me.firstName} ${ctx.me.lastName}`;
       const ride = await book(ctx, client, {
         quoteId: i.quoteId,
         options: i.options,

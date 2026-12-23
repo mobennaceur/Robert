@@ -1,0 +1,84 @@
+/* Fichier produit par tools/tokens.mjs à partir de design/tokens.json. Ne pas modifier à la main. */
+:root {
+  --m: 9px;
+  --ruban-chaud-1: #FFB02E;
+  --ruban-chaud-2: #FE8A3C;
+  --ruban-chaud-3: #FD4A8C;
+  --ruban-chaud-4: #FC08C6;
+  --ruban-froid-1: #5B3FD6;
+  --ruban-froid-2: #2F7BE6;
+  --ruban-froid-3: #13AAF3;
+  --ruban-action-client: #FE9C24;
+  --ruban-sur-client: #1A0F02;
+  --ruban-action-chauffeur: #13AAF3;
+  --ruban-sur-chauffeur: #02131E;
+  --e-1: 4px;
+  --e-2: 8px;
+  --e-3: 12px;
+  --e-4: 16px;
+  --e-5: 22px;
+  --e-6: 32px;
+  --e-7: 44px;
+  --e-marge: 22px;
+  --r-champ: 14px;
+  --r-bouton: 16px;
+  --r-bloc: 22px;
+  --r-feuille: 30px;
+  --r-ruban: 44px;
+  --t-famille-titre: 'Red Hat Display', system-ui, sans-serif;
+  --t-famille-texte: Figtree, system-ui, sans-serif;
+  --t-repere: 0.6875rem;
+  --t-petit: 0.875rem;
+  --t-corps: 1rem;
+  --t-fort: 1.125rem;
+  --t-titre-3: 1.3125rem;
+  --t-titre-2: 1.625rem;
+  --t-titre-1: 1.9375rem;
+  --t-prix: 2.875rem;
+  --v-bref: 140ms;
+  --v-normal: 260ms;
+  --v-trace: 620ms;
+  --v-courbe: cubic-bezier(0.22, 0.8, 0.24, 1);
+  --cible: 44px;
+}
+:root,
+[data-theme='nuit'] {
+  color-scheme: dark;
+  --fond: #0D1022;
+  --fond-carte: #0A0D1E;
+  --surface: #161A35;
+  --surface-haute: #1F2446;
+  --surface-vive: #2B315C;
+  --ruban-eteint: #232850;
+  --texte: #FFFFFF;
+  --texte-2: #B9BCD0;
+  --texte-3: #979CC0;
+  --orange: #FE9C24;
+  --corail: #FE7358;
+  --magenta: #FF3FD0;
+  --cyan: #2DB4F6;
+  --indigo: #614FCE;
+  --violet: #9B2BD8;
+  --danger: #FF8A80;
+  --voile: rgba(5, 6, 15, 0.72);
+}
+[data-theme='jour'] {
+  color-scheme: light;
+  --fond: #F4F4FA;
+  --fond-carte: #E8E9F3;
+  --surface: #FFFFFF;
+  --surface-haute: #E9EAF5;
+  --surface-vive: #D9DBEC;
+  --ruban-eteint: #D3D6EA;
+  --texte: #0D1022;
+  --texte-2: #444867;
+  --texte-3: #5F6385;
+  --orange: #A65200;
+  --corail: #C23A1E;
+  --magenta: #B80090;
+  --cyan: #00699F;
+  --indigo: #4B3BB5;
+  --violet: #7A1FB0;
+  --danger: #B3261E;
+  --voile: rgba(13, 16, 34, 0.45);
+}

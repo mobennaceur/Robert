@@ -1,0 +1,170 @@
+import { AttributionControl, LngLatBounds, Map as MapView, Marker, setWorkerUrl } from 'maplibre-gl';
+import type { Line, Point } from '../../core/domain/geo.ts';
+import { mapStyle } from './map-style.ts';
+
+setWorkerUrl(new URL('map-worker.js', document.baseURI).href);
+const sheet = document.createElement('link');
+sheet.rel = 'stylesheet';
+sheet.href = new URL('map.css', document.baseURI).href;
+document.head.append(sheet);
+
+export type MapState = { line: Line; approach: Line | null; car: Point | null; theme: 'nuit' | 'jour' };
+export type MapHandle = { update(state: MapState): void; destroy(): void };
+
+const feature = (line: Line) => ({
+  type: 'Feature' as const,
+  properties: {},
+  geometry: { type: 'LineString' as const, coordinates: line },
+});
+const ramp = (colors: string[]): any => [
+  'interpolate',
+  ['linear'],
+  ['line-progress'],
+  ...colors.flatMap((c, i) => [i / (colors.length - 1), c]),
+];
+const WARM = ['#FFB02E', '#FE8A3C', '#FD4A8C', '#FC08C6'];
+const COOL = ['#13AAF3', '#2F7BE6', '#5B3FD6'];
+
+function dot(kind: 'depart' | 'arrivee' | 'voiture') {
+  const el = document.createElement('div');
+  el.className = `borne ${kind}`;
+  if (kind === 'voiture')
+    el.innerHTML =
+      '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 18V13L6 6H18L21 13V18M3 13H21M3 18H21M7 18V20.5M17 18V20.5"/></svg>';
+  return el;
+}
+
+/** Carte du trajet : ruban froid du chauffeur jusqu'au départ, ruban chaud du client jusqu'à l'arrivée. */
+export function startMap(container: HTMLElement, first: MapState, onFail: () => void): MapHandle {
+  let state = first;
+  let loaded = false;
+  let marker: Marker | null = null;
+  let frame = 0;
+  const map = new MapView({
+    container,
+    style: mapStyle(state.theme),
+    center: state.line[0] ?? [2.35, 48.86],
+    zoom: 11,
+    attributionControl: false,
+    dragRotate: false,
+    pitchWithRotate: false,
+    fadeDuration: 0,
+    cooperativeGestures: false,
+  });
+  map.addControl(new AttributionControl({ compact: true }), 'bottom-left');
+  map.touchZoomRotate.disableRotation();
+
+  const bounds = () => {
+    const b = new LngLatBounds();
+    for (const p of [...state.line, ...(state.approach ?? [])]) b.extend(p);
+    if (state.car) b.extend([state.car.lon, state.car.lat]);
+    return b;
+  };
+  const frameAll = (animate: boolean) => {
+    if (state.line.length < 2) return;
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    map.fitBounds(bounds(), {
+      padding: { top: 46, bottom: 46, left: 40, right: 40 },
+      maxZoom: 15.5,
+      duration: animate && !still ? 700 : 0,
+    });
+  };
+
+  const paint = () => {
+    for (const [id, line, colors] of [
+      ['approche', state.approach, COOL],
+      ['trajet', state.line, WARM],
+    ] as const) {
+      const data = feature(
+        line && line.length > 1
+          ? line
+          : [
+              [0, 0],
+              [0, 0],
+            ],
+      );
+      const source = map.getSource(id) as any;
+      if (source) source.setData(data);
+      else {
+        map.addSource(id, { type: 'geojson', data, lineMetrics: true });
+        const common = {
+          type: 'line' as const,
+          source: id,
+          layout: { 'line-cap': 'butt' as const, 'line-join': 'round' as const },
+        };
+        map.addLayer({
+          ...common,
+          id: `${id}-bord`,
+          paint: {
+            'line-color': state.theme === 'jour' ? '#FFFFFF' : '#0A0D1E',
+            'line-width': 13,
+            'line-opacity': 0.8,
+          },
+        });
+        map.addLayer({ ...common, id, paint: { 'line-width': 7, 'line-gradient': ramp([...colors]) } });
+      }
+      const show = line && line.length > 1 ? 'visible' : 'none';
+      map.setLayoutProperty(id, 'visibility', show);
+      map.setLayoutProperty(`${id}-bord`, 'visibility', show);
+    }
+  };
+
+  const moveCar = () => {
+    if (!state.car) {
+      marker?.remove();
+      marker = null;
+      return;
+    }
+    const to: [number, number] = [state.car.lon, state.car.lat];
+    if (!marker) {
+      marker = new Marker({ element: dot('voiture') }).setLngLat(to).addTo(map);
+      return;
+    }
+    // La voiture glisse d'une position à la suivante au lieu de sauter.
+    const from = marker.getLngLat();
+    const began = performance.now();
+    cancelAnimationFrame(frame);
+    const step = (now: number) => {
+      const k = Math.min(1, (now - began) / 900);
+      marker?.setLngLat([from.lng + (to[0] - from.lng) * k, from.lat + (to[1] - from.lat) * k]);
+      if (k < 1) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+  };
+
+  let failures = 0;
+  map.on('error', () => {
+    // Sans réseau, le schéma du trajet reste affiché à la place de la carte.
+    if (!loaded && ++failures === 1) onFail();
+  });
+  map.once('load', () => {
+    loaded = true;
+    paint();
+    if (state.line.length > 1) {
+      new Marker({ element: dot('depart') }).setLngLat(state.line[0]).addTo(map);
+      new Marker({ element: dot('arrivee') }).setLngLat(state.line[state.line.length - 1]).addTo(map);
+    }
+    moveCar();
+    frameAll(false);
+    container.dataset.pret = 'oui';
+  });
+
+  return {
+    update(next) {
+      const themed = next.theme !== state.theme;
+      const reframe = next.line !== state.line || !!next.approach !== !!state.approach;
+      state = next;
+      if (!loaded) return;
+      if (themed) {
+        map.setStyle(mapStyle(state.theme));
+        map.once('styledata', paint);
+      } else paint();
+      moveCar();
+      if (reframe) frameAll(true);
+    },
+    destroy() {
+      cancelAnimationFrame(frame);
+      map.remove();
+    },
+  };
+}

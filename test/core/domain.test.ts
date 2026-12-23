@@ -5,7 +5,7 @@ import { answerBy, order } from '../../core/domain/dispatch.ts';
 import { distanceM, inFrance, lineLength, pointAt, simplify } from '../../core/domain/geo.ts';
 import { invoiceNumber, totals } from '../../core/domain/invoice.ts';
 import { pack, unpack } from '../../core/domain/links.ts';
-import { balance, co2Saved, fundCovers, kmFor, level, missions } from '../../core/domain/loyalty.ts';
+import { balance, co2Saved, fundCovers, kmFor, level, missions, voucherKm } from '../../core/domain/loyalty.ts';
 import { PARAMS } from '../../core/domain/params.ts';
 import { gateZero } from '../../core/domain/pilot.ts';
 import { price, sectorFloor, split, takeRate, waitingFee } from '../../core/domain/pricing.ts';
@@ -248,6 +248,7 @@ describe('fidélité', () => {
   test('niveaux et missions', () => {
     assert.deepEqual(level(99), { id: 'orange', next: { id: 'magenta', missing: 1 } });
     assert.deepEqual(level(300), { id: 'cyan', next: null });
+    assert.deepEqual([voucherKm('waiting', 299), voucherKm('waiting', 300), voucherKm('cancellation', 300)], [200, 150, 450]);
     const rides = [
       { pickupAt: fromLocal('2027-04-06', 11 * 60), bookedAt: fromLocal('2027-04-01', 600), energy: 'electric' },
       { pickupAt: fromLocal('2027-04-07', 18 * 60), bookedAt: fromLocal('2027-04-07', 600), energy: 'electric' },

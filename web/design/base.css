@@ -1,0 +1,208 @@
+@font-face {
+  font-family: "Red Hat Display";
+  src: url("fonts/red-hat-display.woff2") format("woff2");
+  font-weight: 300 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: Figtree;
+  src: url("fonts/figtree.woff2") format("woff2");
+  font-weight: 300 900;
+  font-display: swap;
+}
+
+/* L'espace du client est chaud, celui du chauffeur est froid : le même ruban, vu des deux côtés. */
+:root {
+  --action: var(--ruban-action-client);
+  --sur-action: var(--ruban-sur-client);
+  --accent: var(--orange);
+  --haut: env(safe-area-inset-top, 0px);
+  --bas: env(safe-area-inset-bottom, 0px);
+}
+[data-espace="chauffeur"] {
+  --action: var(--ruban-action-chauffeur);
+  --sur-action: var(--ruban-sur-chauffeur);
+  --accent: var(--cyan);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html {
+  -webkit-text-size-adjust: 100%;
+  background: var(--fond);
+  height: 100%;
+}
+body {
+  margin: 0;
+  min-height: 100%;
+  background: var(--fond);
+  color: var(--texte);
+  font: 450 var(--t-corps) / 1.45 var(--t-famille-texte);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd,
+figure {
+  margin: 0;
+  padding: 0;
+}
+ul,
+ol {
+  list-style: none;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+button {
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  text-align: inherit;
+  touch-action: manipulation;
+}
+a {
+  color: inherit;
+}
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+[hidden] {
+  display: none !important;
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Texte */
+.t1,
+.t2,
+.t3,
+.fort {
+  font-family: var(--t-famille-titre);
+  text-wrap: balance;
+}
+.t1 {
+  font-weight: 640;
+  font-size: var(--t-titre-1);
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+}
+.t2 {
+  font-weight: 640;
+  font-size: var(--t-titre-2);
+  line-height: 1.12;
+  letter-spacing: -0.015em;
+}
+.t3 {
+  font-weight: 640;
+  font-size: var(--t-titre-3);
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+.fort {
+  font-weight: 600;
+  font-size: var(--t-fort);
+  line-height: 1.25;
+}
+.repere {
+  font: 700 var(--t-repere) / 1.2 var(--t-famille-titre);
+  letter-spacing: 0.17em;
+  text-transform: uppercase;
+  color: var(--texte-3);
+}
+.petit {
+  font-size: var(--t-petit);
+}
+.doux {
+  color: var(--texte-2);
+}
+.faible {
+  color: var(--texte-3);
+}
+.chiffres {
+  font-family: var(--t-famille-titre);
+  font-variant-numeric: tabular-nums;
+}
+.orange {
+  color: var(--orange);
+}
+.magenta {
+  color: var(--magenta);
+}
+.cyan {
+  color: var(--cyan);
+}
+.danger {
+  color: var(--danger);
+}
+
+/* Mise en page */
+.pile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-3);
+}
+.pile-2 {
+  gap: var(--e-2);
+}
+.pile-4 {
+  gap: var(--e-4);
+}
+.pile-5 {
+  gap: var(--e-5);
+}
+.pile-6 {
+  gap: var(--e-6);
+}
+.rang {
+  display: flex;
+  align-items: center;
+  gap: var(--e-3);
+}
+.plein {
+  flex: 1;
+  min-width: 0;
+}
+.entre {
+  justify-content: space-between;
+}
+.haut {
+  align-items: flex-start;
+}
+.coupe {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

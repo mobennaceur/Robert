@@ -1,0 +1,59 @@
+.carte {
+  position: relative;
+  overflow: hidden;
+  border-radius: 36px;
+  background: var(--fond-carte);
+  isolation: isolate;
+}
+.carte.pleine {
+  margin: 0 calc(-1 * var(--e-marge));
+  border-radius: 0;
+}
+.schema,
+.fond-de-carte {
+  position: absolute !important;
+  inset: 0;
+}
+.fond-de-carte {
+  opacity: 0;
+  transition: opacity 300ms;
+}
+.fond-de-carte[data-pret] {
+  opacity: 1;
+  background: var(--fond-carte);
+}
+.borne {
+  width: 20px;
+  height: 20px;
+  border-radius: 10px;
+  background: #fff;
+  border: 5px solid #0d1022;
+  box-sizing: content-box;
+}
+.borne.arrivee {
+  background: #0d1022;
+  border-color: #fff;
+}
+.borne.voiture {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 4px solid #0a0d1e;
+  border-radius: 17px;
+  background: #13aaf3;
+  color: #02131e;
+}
+.maplibregl-ctrl-attrib {
+  font: 500 10.5px / 1.4 var(--t-famille-texte) !important;
+}
+.maplibregl-ctrl-attrib.maplibregl-compact {
+  background: var(--surface) !important;
+  color: var(--texte-2);
+}
+.maplibregl-ctrl-attrib a {
+  color: var(--texte-2) !important;
+}
+[data-theme="nuit"] .maplibregl-ctrl-attrib-button {
+  filter: invert(1);
+}

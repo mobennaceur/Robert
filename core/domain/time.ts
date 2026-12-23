@@ -76,3 +76,12 @@ export const isNight = (at: string) => {
   const { hour } = local(at);
   return hour >= 22 || hour < 6;
 };
+
+/** Heures de pointe, heures chargées ou circulation fluide, d'après le jour et l'heure de Paris. */
+export function traffic(at: string): 'rush' | 'busy' | 'free' {
+  const { weekday, minuteOfDay: m } = local(at);
+  const between = (a: number, b: number) => m >= a * 60 && m < b * 60;
+  if (weekday < 5)
+    return between(7, 10) || between(16.5, 19.5) ? 'rush' : between(10, 16.5) || between(19.5, 21) ? 'busy' : 'free';
+  return between(11, 20) ? 'busy' : 'free';
+}

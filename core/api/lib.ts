@@ -1,5 +1,6 @@
 import type { NoticeKind } from '../domain/notices.ts';
 import { noticeText } from '../domain/notices.ts';
+import type { Energy } from '../domain/params.ts';
 import type { Origin } from '../domain/pricing.ts';
 import { canCancel, cancelFee, isLive, type Status } from '../domain/ride.ts';
 import { fits } from '../domain/schedule.ts';
@@ -74,7 +75,7 @@ export type DriverCard = {
   car: string;
   color: string;
   plate: string;
-  energy: string;
+  energy: Energy;
   seats: number;
   registryNumber: string;
   legalName: string;
@@ -93,12 +94,25 @@ export async function driverCard(ctx: Ctx, driver: Driver): Promise<DriverCard> 
     car: v ? `${v.make} ${v.model}` : '',
     color: v?.color ?? '',
     plate: v?.plate ?? '',
-    energy: v?.energy ?? 'thermal',
+    energy: (v?.energy ?? 'thermal') as Energy,
     seats: v?.seats ?? 4,
     registryNumber: driver.registryNumber,
     legalName: driver.legalName,
     payLink: driver.payLink,
   };
+}
+
+const MUSIC: Record<string, string> = { none: 'pas de musique', soft: 'musique douce', any: 'musique au choix' };
+const TALK: Record<string, string> = { quiet: 'trajet calme', any: '' };
+
+/** Préférences du client, en une phrase. Elles ne sont pas transmises quand il réserve pour quelqu'un d'autre. */
+async function wishes(ctx: Ctx, ride: Ride): Promise<string | null> {
+  if (ride.options.forOther) return null;
+  const client = await ctx.tx.get('client', ride.clientId);
+  if (client?.kind !== 'person') return null;
+  const p = client.preferences;
+  const text = [MUSIC[p.music], TALK[p.talk], `${p.temperature} °C`].filter(Boolean).join(', ');
+  return `Préférences : ${text}.${p.notes ? ` ${p.notes}` : ''}`;
 }
 
 export type Viewer = 'client' | 'driver' | 'operator';
@@ -133,11 +147,12 @@ export async function rideView(ctx: Ctx, ride: Ride, viewer: Viewer) {
     detail: ride.detail,
     tariff: ride.tariff,
     options: ride.options as { passengers: number; bags: number; electric: boolean; note?: string; forOther?: boolean },
+    wishes: viewer === 'driver' ? await wishes(ctx, ride) : null,
     company: ride.company,
     passenger: { name: ride.passenger.name as string, phone: showPhones ? (ride.passenger.phone as string | null) : null },
     driver: card ? { ...card, phone: showPhones ? card.phone : null } : null,
     position: live?.position ?? null,
-    asked: asked ? { name: asked.displayName, until: pending!.expiresAt, reason: pending!.reason } : null,
+    asked: asked ? { id: asked.id, name: asked.displayName, until: pending!.expiresAt, reason: pending!.reason } : null,
     relayAsked: ride.relayAsked,
     chosenDriverId: ride.chosenDriverId,
     originKind: ride.originKind as Origin,

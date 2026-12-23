@@ -6,13 +6,12 @@ import {
   acceptFile,
   advanceAsPeer,
   answerAsPeers,
-  type Clock,
   demo,
   fictionalDriver,
   nextSlot,
-  operator,
   simulatePosition,
 } from '../../core/local/bench.ts';
+import { type Clock, operator } from '../../core/local/device.ts';
 import { answerLink, cardLink, finishRemote, openAnswer, openCard, openRequest, requestLink } from '../../core/local/links.ts';
 import { MemoryStore } from '../../core/store/memory.ts';
 import { World } from './world.ts';
@@ -92,9 +91,38 @@ describe('deux téléphones reliés par des liens', () => {
     await assert.rejects(openRequest(phoneB.platform, sonia.id, link), refuses('forbidden'));
     await assert.rejects(openRequest(phoneB.platform, karim.id, link.slice(0, -9)), refuses('link_unreadable'));
     const { pack } = await import('../../core/domain/links.ts');
-    const forged = await pack('answer', { v: 1, id: ride.id, token: 'devine', accepted: true, card: null, reason: null });
+    const forged = await pack('answer', {
+      v: 1,
+      id: ride.id,
+      token: 'devinedevinedevine',
+      accepted: true,
+      card: null,
+      reason: null,
+    });
     await assert.rejects(openAnswer(phoneA.platform, forged), refuses('not_found'));
     assert.equal((await phoneA.call(claire, 'rides.get', { id: ride.id })).status, 'requested');
+  });
+
+  test('le contenu d’un lien est contrôlé comme une requête extérieure', async () => {
+    const { phoneA, phoneB, karim, claire, card, ride } = await pair();
+    const { pack, unpack } = await import('../../core/domain/links.ts');
+    const good = (await unpack(card))?.content as any[];
+    for (const change of [
+      (c: any[]) => (c[7] = 'javascript:alert(1)'),
+      (c: any[]) => (c[6][0] = -500),
+      (c: any[]) => (c[2] = '../../autre'),
+      (c: any[]) => c.push('en trop'),
+    ]) {
+      const bad = structuredClone(good);
+      change(bad);
+      await assert.rejects(openCard(phoneA.platform, await pack('card', bad)), refuses('link_unreadable'));
+    }
+    const request = (await unpack((await requestLink(phoneA.platform, claire, ride.id)).link))?.content;
+    for (const patch of [{ price: -1 }, { price: 1.5 }, { status: 'completed' }, { pickupAt: 'demain' }])
+      await assert.rejects(
+        openRequest(phoneB.platform, karim.id, await pack('request', { ...request, ride: { ...request.ride, ...patch } })),
+        refuses('link_unreadable'),
+      );
   });
 });
 

@@ -6,25 +6,13 @@ import { type Address, pointAt, roughRoute } from '../domain/geo.ts';
 import { PARAMS } from '../domain/params.ts';
 import { isLive, type Status } from '../domain/ride.ts';
 import { addDays, addMin, fromLocal, local, ms } from '../domain/time.ts';
+import { type Clock, operator } from './device.ts';
 
 /**
  * Banc d'essai : personnes, commerces et trajets fictifs pour essayer l'application seul, sur un téléphone.
  * Tout passe par les mêmes opérations qu'en service réel. Chaque compte créé ici porte la marque « fictif »,
  * et les mesures du test terrain l'excluent.
  */
-export type Clock = { now(): string; set(at: string | null): void };
-export const makeClock = (): Clock & { offsetMin: number } => {
-  let fixed: string | null = null;
-  const clock = {
-    offsetMin: 0,
-    now: () => fixed ?? new Date(Date.now() + clock.offsetMin * 60_000).toISOString(),
-    set: (at: string | null) => {
-      fixed = at;
-    },
-  };
-  return clock;
-};
-
 const P: Record<string, Address> = {
   lyon: { label: 'Gare de Lyon, 75012 Paris', lat: 48.84482, lon: 2.37357 },
   defense: { label: 'Parvis de La Défense, 92800 Puteaux', lat: 48.89165, lon: 2.23895 },
@@ -49,26 +37,6 @@ const CARS = [
 ] as const;
 
 const phoneFor = (n: number) => `+3363998${String(n).padStart(4, '0')}`;
-
-/** Compte du pilotage. En mode autonome, le téléphone est sa propre plateforme : ce compte existe toujours. */
-export async function operator(platform: Platform): Promise<string> {
-  return platform.work(null, async (ctx) => {
-    if (!(await ctx.tx.get('account', 'operator')))
-      await ctx.tx.insert('account', {
-        id: 'operator',
-        email: null,
-        phone: null,
-        firstName: 'Pilotage',
-        lastName: '',
-        passwordHash: null,
-        roles: ['operator'],
-        status: 'active',
-        fictional: false,
-        createdAt: ctx.now,
-      });
-    return 'operator';
-  });
-}
 
 const mark = (platform: Platform, id: string) => platform.work(null, (ctx) => ctx.tx.update('account', id, { fictional: true }));
 
@@ -187,11 +155,11 @@ export async function fictionalCompany(platform: Platform): Promise<string> {
   return accountId;
 }
 
-/** Fait répondre les chauffeurs fictifs qui ont une demande en attente. */
-export async function answerAsPeers(platform: Platform, accept: boolean): Promise<number> {
+/** Fait répondre les chauffeurs fictifs qui ont une demande en attente, pour une course ou pour toutes. */
+export async function answerAsPeers(platform: Platform, accept: boolean, rideId?: string): Promise<number> {
   const pending = await platform.work(null, async (ctx) => {
     const out: { id: string; driverId: string }[] = [];
-    for (const p of await ctx.tx.find('proposal', { answer: 'pending', expiresAt: { gt: ctx.now } }))
+    for (const p of await ctx.tx.find('proposal', { answer: 'pending', expiresAt: { gt: ctx.now }, rideId }))
       if ((await ctx.tx.get('account', p.driverId))?.fictional) out.push({ id: p.id, driverId: p.driverId });
     return out;
   });

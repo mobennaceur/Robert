@@ -138,6 +138,15 @@ export const opsOps = {
       };
     },
   }),
+  'ops.ride': op({
+    method: 'GET',
+    path: '/v1/ops/rides/{id}',
+    role: 'operator',
+    tag: 'Pilotage',
+    summary: 'Détail d’une course, avec les coordonnées des deux parties.',
+    input: s.obj({ id: id() }),
+    run: async (ctx, i) => rideView(ctx, await must(ctx, 'ride', i.id), 'operator'),
+  }),
   'ops.document': op({
     method: 'POST',
     path: '/v1/ops/documents/{id}',

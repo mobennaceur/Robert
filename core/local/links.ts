@@ -1,10 +1,12 @@
 import { fail } from '../api/errors.ts';
 import { complete, confirm } from '../api/flow.ts';
 import type { Platform } from '../api/index.ts';
-import { type DriverCard, driverCard, must, myDriver, notify, type Ride, vehicleOf } from '../api/lib.ts';
+import { driverCard, must, myDriver, notify, type Ride, vehicleOf } from '../api/lib.ts';
+import { address, options } from '../api/operations/booking.ts';
 import { clientByPhone } from '../api/operations/driver.ts';
+import { type Infer, type Schema, s } from '../api/schema.ts';
 import { roughRoute } from '../domain/geo.ts';
-import { pack, unpack } from '../domain/links.ts';
+import { type LinkKind, pack, unpack } from '../domain/links.ts';
 import type { Tariff } from '../domain/params.ts';
 import { price, takeRate } from '../domain/pricing.ts';
 
@@ -13,42 +15,79 @@ import { price, takeRate } from '../domain/pricing.ts';
  * Le chauffeur partage sa carte, le client renvoie une demande, le chauffeur renvoie sa réponse.
  * Chaque demande porte un secret que la réponse doit rendre : une réponse forgée est refusée.
  */
-type CardLink = {
-  v: 1;
-  id: string;
-  slug: string;
-  name: string;
-  legal: string;
-  registry: string;
-  phone: string | null;
-  car: { make: string; model: string; color: string; energy: string; seats: number; bags: number };
-  tariff: Tariff;
-  bio: string;
-  base: { label: string; lat: number; lon: number } | null;
-  pay: string | null;
-};
-type RequestLink = {
-  v: 1;
-  to: string;
-  ride: Pick<
-    Ride,
-    | 'id'
-    | 'token'
-    | 'number'
-    | 'from'
-    | 'to'
-    | 'pickupAt'
-    | 'distanceM'
-    | 'durationS'
-    | 'estimated'
-    | 'options'
-    | 'price'
-    | 'payMethod'
-    | 'createdAt'
-  >;
-  who: { firstName: string; lastName: string; phone: string };
-};
-type AnswerLink = { v: 1; id: string; token: string; accepted: boolean; card: DriverCard | null; reason: string | null };
+const ENERGIES = ['electric', 'hybrid', 'plugin', 'thermal'] as const;
+const id = () => s.text({ min: 10, max: 40, pattern: /^\w+$/ });
+const secure = () => s.text({ max: 300, pattern: /^https:\/\/\S+$/ });
+const cents = (max = 200_000) => s.int(0, max);
+const short = (max = 60) => s.text({ min: 0, max });
+
+/**
+ * Carte réduite au nécessaire et sans noms de champs : le code à scanner doit rester lisible par tous les téléphones.
+ * Le contenu d'un lien vient de l'extérieur : il est contrôlé comme une requête reçue par le serveur.
+ */
+const CARD = s.tuple([
+  s.int(1, 1),
+  id(),
+  s.text({ max: 60, pattern: /^[a-z0-9-]+$/ }),
+  s.text({ max: 60 }),
+  s.orNull(short(20)),
+  s.tuple([short(40), short(40), short(30), s.int(0, 3), s.int(1, 8), s.int(0, 10)]),
+  s.tuple([cents(5_000), cents(1_000), cents(300), cents(20_000), s.int(0, 100), cents(300), s.int(0, 60)]),
+  s.orNull(secure()),
+]);
+const REQUEST = s.obj({
+  v: s.int(1, 1),
+  to: id(),
+  ride: s.obj({
+    id: id(),
+    token: id(),
+    number: short(20),
+    from: address(),
+    to: address(),
+    pickupAt: s.when(),
+    distanceM: s.int(0, 2_000_000),
+    durationS: s.int(0, 172_800),
+    estimated: s.bool(),
+    options: options(),
+    price: cents(),
+    payMethod: s.oneOf(['onboard', 'link']),
+    createdAt: s.when(),
+  }),
+  who: s.obj({ firstName: short(), lastName: short(), phone: short(20) }),
+});
+const ANSWER = s.obj({
+  v: s.int(1, 1),
+  id: id(),
+  token: id(),
+  accepted: s.bool(),
+  reason: s.orNull(short(200)),
+  card: s.orNull(
+    s.obj({
+      id: id(),
+      slug: short(),
+      name: short(),
+      phone: s.orNull(short(20)),
+      car: short(90),
+      color: short(30),
+      plate: short(15),
+      energy: s.oneOf(ENERGIES),
+      seats: s.int(1, 8),
+      registryNumber: short(),
+      legalName: short(120),
+      payLink: s.orNull(secure()),
+    }),
+  ),
+});
+
+async function read<T>(text: string, kind: LinkKind, schema: Schema<T>): Promise<T> {
+  const link = await unpack(text);
+  if (link?.kind !== kind) return fail('link_unreadable');
+  try {
+    return schema.parse(link.content, '');
+  } catch {
+    return fail('link_unreadable');
+  }
+}
 
 export async function cardLink(platform: Platform, driverId: string): Promise<string> {
   return platform.work(driverId, async (ctx) => {
@@ -57,53 +96,42 @@ export async function cardLink(platform: Platform, driverId: string): Promise<st
       (await vehicleOf(ctx, d.id)) ??
       fail('documents_missing', { message: 'Renseignez votre véhicule avant de partager votre page.' });
     const account = await must(ctx, 'account', d.id);
-    const card: CardLink = {
-      v: 1,
-      id: d.id,
-      slug: d.slug,
-      name: d.displayName,
-      legal: d.legalName,
-      registry: d.registryNumber,
-      phone: account.phone,
-      car: { make: v.make, model: v.model, color: v.color, energy: v.energy, seats: v.seats, bags: v.bags },
-      tariff: d.tariff,
-      bio: d.bio,
-      base: d.base,
-      pay: d.payLink,
-    };
+    const t = d.tariff as Tariff;
+    const card: Infer<typeof CARD> = [
+      1,
+      d.id,
+      d.slug,
+      d.displayName,
+      account.phone,
+      [v.make, v.model, v.color, ENERGIES.indexOf(v.energy as (typeof ENERGIES)[number]), v.seats, v.bags],
+      [t.base, t.perKm, t.perMin, t.minimum, Math.round(t.nightRate * 100), t.waitingPerMin, t.freeWaitingMin],
+      d.payLink || null,
+    ];
     return pack('card', card);
   });
 }
 
 /** Enregistre la carte d'un chauffeur reçue par lien, et la met à jour si elle existe déjà. */
 export async function openCard(platform: Platform, text: string): Promise<{ driverId: string; slug: string; mine: boolean }> {
-  const link = await unpack(text);
-  if (link?.kind !== 'card') return fail('link_unreadable');
-  const c = link.content as CardLink;
+  const [, id, slug, name, phone, car, prices, pay] = await read(text, 'card', CARD);
   return platform.work(null, async (ctx) => {
-    const known = await ctx.tx.get('driver', c.id);
+    const known = await ctx.tx.get('driver', id);
     if (known && !known.remote) return { driverId: known.id, slug: known.slug, mine: true };
-    const [first, ...rest] = c.name.split(' ');
-    const account = { firstName: first, lastName: rest.join(' '), phone: c.phone };
-    const driver = {
-      slug: c.slug,
-      displayName: c.name,
-      legalName: c.legal,
-      registryNumber: c.registry,
-      base: c.base,
-      bio: c.bio,
-      payLink: c.pay,
-      tariff: c.tariff,
-    };
-    const vehicle = { ...c.car, plate: '' };
+    const [first, ...rest] = name.split(' ');
+    const account = { firstName: first, lastName: rest.join(' '), phone };
+    const [base, perKm, perMin, minimum, night, waitingPerMin, freeWaitingMin] = prices;
+    const tariff: Tariff = { base, perKm, perMin, minimum, nightRate: night / 100, waitingPerMin, freeWaitingMin };
+    const driver = { slug, displayName: name, payLink: pay, tariff };
+    const [make, model, color, energy, seats, bags] = car;
+    const vehicle = { make, model, color, energy: ENERGIES[energy], seats, bags, plate: '' };
     if (known) {
-      await ctx.tx.update('account', c.id, account);
-      await ctx.tx.update('driver', c.id, driver);
-      const v = await vehicleOf(ctx, c.id);
+      await ctx.tx.update('account', id, account);
+      await ctx.tx.update('driver', id, driver);
+      const v = await vehicleOf(ctx, id);
       if (v) await ctx.tx.update('vehicle', v.id, vehicle);
     } else {
       await ctx.tx.insert('account', {
-        id: c.id,
+        id,
         email: null,
         passwordHash: null,
         roles: [],
@@ -113,8 +141,12 @@ export async function openCard(platform: Platform, text: string): Promise<{ driv
         ...account,
       });
       await ctx.tx.insert('driver', {
-        id: c.id,
+        id,
+        legalName: '',
         legalForm: 'company',
+        registryNumber: '',
+        base: null,
+        bio: '',
         siren: '',
         vatRegime: 'normal',
         vtcCard: '',
@@ -134,9 +166,9 @@ export async function openCard(platform: Platform, text: string): Promise<{ driv
         createdAt: ctx.now,
         ...driver,
       });
-      await ctx.tx.insert('vehicle', { id: ctx.id(), driverId: c.id, ...vehicle });
+      await ctx.tx.insert('vehicle', { id: ctx.id(), driverId: id, ...vehicle });
     }
-    return { driverId: c.id, slug: c.slug, mine: false };
+    return { driverId: id, slug, mine: false };
   });
 }
 
@@ -150,7 +182,7 @@ export async function requestLink(
     const r = await must(ctx, 'ride', rideId);
     if (r.clientId !== clientId || !r.remote || !r.chosenDriverId) return fail('not_found');
     const [firstName, ...rest] = r.passenger.name.split(' ');
-    const content: RequestLink = {
+    const content: Infer<typeof REQUEST> = {
       v: 1,
       to: r.chosenDriverId,
       ride: {
@@ -165,7 +197,7 @@ export async function requestLink(
         estimated: r.estimated,
         options: r.options,
         price: r.price,
-        payMethod: r.payMethod,
+        payMethod: r.payMethod as 'onboard' | 'link',
         createdAt: r.createdAt,
       },
       who: { firstName, lastName: rest.join(' '), phone: r.passenger.phone ?? '' },
@@ -181,9 +213,7 @@ export async function requestLink(
 
 /** Ouvre une demande sur le téléphone du chauffeur : elle rejoint ses demandes en attente. */
 export async function openRequest(platform: Platform, driverId: string, text: string): Promise<{ rideId: string }> {
-  const link = await unpack(text);
-  if (link?.kind !== 'request') return fail('link_unreadable');
-  const { to, ride: r, who } = link.content as RequestLink;
+  const { to, ride: r, who } = await read(text, 'request', REQUEST);
   if (to !== driverId) return fail('forbidden', { message: 'Cette demande s’adresse à un autre chauffeur.' });
   const route = await platform.ports.geo.route(r.from, r.to).catch(() => roughRoute(r.from, r.to));
   return platform.work(driverId, async (ctx) => {
@@ -254,7 +284,7 @@ export async function answerLink(
     const accepted = r.driverId === driverId;
     const declined = (await ctx.tx.find('proposal', { rideId: r.id, driverId, answer: 'declined' }, { limit: 1 })).length > 0;
     if (r.chosenDriverId !== driverId || !r.remote || (!accepted && !declined)) return fail('wrong_state');
-    const content: AnswerLink = {
+    const content: Infer<typeof ANSWER> = {
       v: 1,
       id: r.id,
       token: r.token,
@@ -268,9 +298,7 @@ export async function answerLink(
 
 /** Ouvre la réponse du chauffeur sur le téléphone du client. */
 export async function openAnswer(platform: Platform, text: string): Promise<{ rideId: string; accepted: boolean }> {
-  const link = await unpack(text);
-  if (link?.kind !== 'answer') return fail('link_unreadable');
-  const a = link.content as AnswerLink;
+  const a = await read(text, 'answer', ANSWER);
   return platform.work(null, async (ctx) => {
     const ride = await ctx.tx.get('ride', a.id, { lock: true });
     if (!ride || ride.token !== a.token || !ride.chosenDriverId)

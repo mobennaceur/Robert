@@ -1,0 +1,79 @@
+import { AppError } from '../api/errors.ts';
+import { type Address, inFrance, type Line, type Point, type Route, simplify } from '../domain/geo.ts';
+import type { Geo } from '../ports.ts';
+
+/**
+ * Adresses et itinéraires de la Géoplateforme de l'IGN : service public, gratuit, sans clé.
+ * Pour changer de fournisseur, il suffit d'écrire un autre objet conforme à l'interface Geo.
+ */
+const BASE = 'https://data.geopf.fr';
+const TIMEOUT_MS = 8_000;
+
+async function read(path: string): Promise<any> {
+  try {
+    const answer = await fetch(`${BASE}${path}`, {
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+      headers: { accept: 'application/json' },
+    });
+    if (!answer.ok) throw new Error(`statut ${answer.status}`);
+    return await answer.json();
+  } catch (error) {
+    throw Object.assign(new AppError('geo_unavailable'), { cause: error });
+  }
+}
+
+const first = (v: unknown) => (Array.isArray(v) ? v[0] : v) as string | undefined;
+const last = (v: unknown) => (Array.isArray(v) ? v[v.length - 1] : v) as string | undefined;
+
+/** Un lieu connu et une adresse n'ont pas la même forme : les deux deviennent un libellé court et un point. */
+export function toAddress(feature: any): (Address & { rank: number; key: string }) | null {
+  const [lon, lat] = feature?.geometry?.coordinates ?? [];
+  const p = feature?.properties;
+  if (typeof lat !== 'number' || typeof lon !== 'number' || !p) return null;
+  if (p._type === 'poi' || p.toponym) {
+    const name = p.toponym ?? first(p.name);
+    const kinds: string[] = [p.category ?? []].flat();
+    const place = [first(p.postcode), last(p.city)].filter(Boolean).join(' ');
+    // À nom égal, l'entrée d'une gare vaut mieux que son parking ou sa station de métro.
+    const minor = kinds.some((k) => /métro|parking|poste|arrêt/i.test(k));
+    return {
+      label: place ? `${name}, ${place}` : name,
+      lat,
+      lon,
+      rank: (p.score ?? 0) - (minor ? 0.15 : 0),
+      key: `${name}|${first(p.postcode)}`,
+    };
+  }
+  return { label: p.label, lat, lon, rank: p.score ?? 0, key: p.label };
+}
+
+export const geoplateforme: Geo = {
+  async search(text, near) {
+    const bias = near ? `&lat=${near.lat.toFixed(4)}&lon=${near.lon.toFixed(4)}` : '';
+    const found = await read(`/geocodage/search?q=${encodeURIComponent(text)}&index=address,poi&limit=10${bias}`);
+    const out = new Map<string, ReturnType<typeof toAddress> & object>();
+    for (const f of found.features ?? []) {
+      const a = toAddress(f);
+      if (a && inFrance(a) && (out.get(a.key)?.rank ?? -1) < a.rank) out.set(a.key, a);
+    }
+    return [...out.values()]
+      .sort((a, b) => b.rank - a.rank)
+      .slice(0, 6)
+      .map(({ label, lat, lon }) => ({ label, lat, lon }));
+  },
+  async reverse(point: Point) {
+    const found = await read(`/geocodage/reverse?lon=${point.lon.toFixed(5)}&lat=${point.lat.toFixed(5)}&index=address&limit=1`);
+    const a = toAddress(found.features?.[0]);
+    // Le point exact est gardé : l'adresse la plus proche ne sert que de libellé.
+    return a ? { label: a.label, ...point } : null;
+  },
+  async route(from: Point, to: Point): Promise<Route> {
+    const at = (p: Point) => `${p.lon.toFixed(5)},${p.lat.toFixed(5)}`;
+    const r = await read(
+      `/navigation/itineraire?resource=bdtopo-osrm&start=${at(from)}&end=${at(to)}&profile=car&optimization=fastest&geometryFormat=geojson&getSteps=false&distanceUnit=meter&timeUnit=second&crs=EPSG:4326`,
+    );
+    const line = r.geometry?.coordinates as Line | undefined;
+    if (!line || line.length < 2 || !(r.distance > 0)) throw new AppError('geo_unavailable');
+    return { distanceM: Math.round(r.distance), durationS: Math.round(r.duration), line: simplify(line), estimated: false };
+  },
+};

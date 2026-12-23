@@ -1,0 +1,31 @@
+import { render } from 'preact';
+import { App } from './app.tsx';
+import './design/theme.ts';
+import './design/units.ts';
+import { version as data, start } from './platform/session.ts';
+
+declare const __KIND__: string;
+
+const root = document.getElementById('app') as HTMLElement;
+
+start()
+  .then(() => {
+    render(<App />, root);
+    document.getElementById('depart')?.remove();
+  })
+  .catch((error) => {
+    console.error(error);
+    const note = document.getElementById('depart');
+    if (note) note.innerHTML = '<p role="alert">ROBERT ne peut pas s’ouvrir. Fermez la page, puis rouvrez-la.</p>';
+  });
+
+// L'application installée s'ouvre sans réseau. Le shell iPhone a déjà ses fichiers sur place.
+if (__KIND__ === 'web' && 'serviceWorker' in navigator && location.protocol === 'https:') {
+  navigator.serviceWorker.register('sw.js').catch(() => undefined);
+  navigator.serviceWorker.addEventListener('message', (e) => {
+    if (typeof e.data?.hash === 'string') location.hash = e.data.hash;
+  });
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') data.value++;
+});

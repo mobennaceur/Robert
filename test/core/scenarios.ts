@@ -198,7 +198,7 @@ export function scenarios(makeStore: () => Promise<Store>) {
         clientId: claire,
         rideId: null,
         kind: 'ride',
-        km: 600,
+        km: 450,
         at: w.at,
         expiresAt: '2028-04-06T10:00:00.000Z',
       }),

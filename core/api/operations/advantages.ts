@@ -1,5 +1,5 @@
 import { distanceM } from '../../domain/geo.ts';
-import { balance, fundCovers, level, missions } from '../../domain/loyalty.ts';
+import { balance, fundCovers, level, missions, voucherKm } from '../../domain/loyalty.ts';
 import { PARAMS } from '../../domain/params.ts';
 import { addMonths, local } from '../../domain/time.ts';
 import type { Row } from '../../store/schema.ts';
@@ -77,12 +77,13 @@ export const advantageOps = {
         ),
         services: (Object.keys(PARAMS.loyalty.vouchers) as (keyof typeof PARAMS.loyalty.vouchers)[]).map((kind) => {
           const v = PARAMS.loyalty.vouchers[kind];
+          const cost = voucherKm(kind, overYear);
           return {
             kind,
-            km: v.km,
+            km: cost,
             cap: v.cap,
             months: v.months,
-            reachable: km >= v.km,
+            reachable: km >= cost,
             covered: fundCovers(fund.total, fund.promised, v.cap),
           };
         }),
@@ -117,7 +118,8 @@ export const advantageOps = {
       const client = await myClient(ctx, true);
       const rule = PARAMS.loyalty.vouchers[i.kind];
       const entries = await ctx.tx.find('kilometer', { clientId: client.id });
-      if (balance(entries, ctx.now) < rule.km) fail('not_enough_km');
+      const cost = voucherKm(i.kind, await yearKm(ctx, client.id));
+      if (balance(entries, ctx.now) < cost) fail('not_enough_km');
       const fund = await fundTotals(ctx);
       if (!fundCovers(fund.total, fund.promised, rule.cap)) fail('fund_empty');
       const id = ctx.id();
@@ -138,7 +140,7 @@ export const advantageOps = {
         clientId: client.id,
         rideId: null,
         kind: 'voucher',
-        km: -rule.km,
+        km: -cost,
         at: ctx.now,
         expiresAt,
       });

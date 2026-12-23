@@ -32,6 +32,11 @@ export const PARAMS = {
     waitingPerMin: 60,
     freeWaitingMin: 10,
   },
+  /**
+   * Le service d'itinéraires donne une durée sans circulation. Ces coefficients la corrigent aux heures chargées ;
+   * le test terrain mesure les durées réelles et doit les ajuster.
+   */
+  traffic: { rush: 1.35, busy: 1.15 },
   booking: {
     /** Délai minimal entre la réservation et le départ. */
     minNoticeMin: 120,
@@ -58,11 +63,13 @@ export const PARAMS = {
     fundShare: 0.1,
     validityMonths: 12,
     electricBonus: 0.2,
+    /** Magenta ouvre la réservation 60 jours à l'avance. Cyan réduit le prix des bons en kilomètres. */
     levels: [
       { id: 'orange', from: 0 },
       { id: 'magenta', from: 100 },
       { id: 'cyan', from: 300 },
     ],
+    cyanDiscount: 0.25,
     vouchers: {
       waiting: { km: 200, cap: 500, months: 6 },
       cancellation: { km: 600, cap: 1_500, months: 6 },
