@@ -10,7 +10,7 @@
 | Navigateurs | Deux téléphones qui échangent, mode connecté, coupures de réseau, tous les écrans | `test/e2e/` avec Chromium et WebKit, le moteur de Safari |
 | iPhone simulé | Application installée, services réels, une course de la demande à la facture, réouverture | `test/ios/`, sur une machine Apple de GitHub |
 | Déploiement | Image construite, HTTPS, sauvegarde puis restauration | `.github/workflows/controles.yml` |
-| Sécurité | CodeQL et bibliothèques vulnérables | `.github/workflows/securite.yml` |
+| Sécurité | CodeQL, qui échoue à la première alerte, et bibliothèques vulnérables | `.github/workflows/securite.yml` et `controles.yml` |
 | Services publics | IGN, OpenFreeMap et Wikipédia répondent sous la forme attendue | `test/live/`, chaque semaine |
 
 ## Résultats du 23 décembre 2026
@@ -20,7 +20,7 @@ Mesurés sur les machines de GitHub, sauf mention contraire.
 | Niveau | Résultat |
 |---|---|
 | Règles métier et parcours en mémoire | 87 essais, tous réussis |
-| Serveur et parcours sur PostgreSQL 16 | 57 essais, tous réussis |
+| Serveur et parcours sur PostgreSQL 17 | 57 essais, tous réussis, comme sur PostgreSQL 16 |
 | Chromium | 17 parcours, tous réussis |
 | WebKit | 16 parcours réussis, 1 ignoré : la coupure du réseau ne se simule qu'avec Chromium |
 | Accessibilité | 36 écrans dans les deux thèmes, aucune anomalie aux règles automatiques WCAG 2.2 niveau AA |

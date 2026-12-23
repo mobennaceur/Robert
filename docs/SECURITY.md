@@ -33,7 +33,7 @@ Le propriétaire du dépôt active ce formulaire une fois, dans Settings, puis �
 
 **Serveur.** Le conteneur tourne sans droits d'administration, sur un système de fichiers en lecture seule. La base n'est pas exposée au réseau. Caddy obtient et renouvelle le certificat HTTPS.
 
-**Dépendances.** Six bibliothèques à l'exécution. Elles sont vérifiées à chaque modification (`npm audit`), mises à jour chaque semaine par Dependabot, et leur liste complète accompagne chaque version publiée. CodeQL analyse le code à chaque envoi.
+**Dépendances.** Six bibliothèques à l'exécution. Elles sont vérifiées à chaque modification (`npm audit`), mises à jour chaque semaine par Dependabot, et leur liste complète accompagne chaque version publiée. CodeQL analyse le code à chaque envoi, et une seule alerte fait échouer le contrôle.
 
 ## Secrets
 
