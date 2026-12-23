@@ -79,9 +79,7 @@ class Connected(Case):
 
         d.go('demandes').see('Votre client').tap('Accepter')
         c.see('Karim vient vous chercher').see('AB-123-CD')
-        d.go('agenda')
-        d.page.locator('a[href^="#/course/"]').first.click()
-        d.at('course/').tap('Je pars chercher le client')
+        d.go('agenda').first_ride().tap('Je pars chercher le client')
         c.see(re.compile('Karim (arrive dans|est en route)'))
         d.tap('Je suis arrivé')
         c.see('Karim vous attend')

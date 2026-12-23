@@ -267,6 +267,16 @@ class Phone:
         self.button(name, exact).nth(nth).click()
         return self
 
+    def first_ride(self):
+        """Ouvre la première course de l'agenda, aujourd'hui ou demain : le soir, la course fictive passe au lendemain."""
+        ride = self.page.locator('a[href^="#/course/"]')
+        self.page.locator('.jour').first.wait_for()
+        self.page.wait_for_timeout(500)
+        if not ride.count():
+            self.page.locator('.jour[aria-current] + .jour').click()
+        ride.first.click()
+        return self.at('course/')
+
     def sheet(self, title):
         """Attend l'ouverture d'une feuille et la renvoie."""
         s = self.page.get_by_role('dialog', name=title)
