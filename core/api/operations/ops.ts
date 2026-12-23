@@ -19,7 +19,11 @@ async function pilotFacts(ctx: Ctx): Promise<PilotFacts & { drivers: number; fic
   const drivers = (await ctx.tx.find('driver', { remote: false })).filter((d) => !fictional.has(d.id));
   const clients = await ctx.tx.find('client', {});
   const all = await ctx.tx.find('ride', {});
-  const real = all.filter((r) => !fictional.has(r.clientId) && !fictional.has(r.driverId ?? '') && !r.remote);
+  // Sur le téléphone d'un client, les courses d'un chauffeur distant ne sont que des copies : elles ne comptent pas.
+  const elsewhere = new Set((await ctx.tx.find('driver', { remote: true })).map((d) => d.id));
+  const real = all.filter(
+    (r) => !fictional.has(r.clientId) && !fictional.has(r.driverId ?? '') && !elsewhere.has(r.chosenDriverId ?? ''),
+  );
   const done = real.filter((r) => r.status === 'completed');
   const paid = done.filter((r) => r.paid);
   const asked = real.filter((r) => r.relayAsked);

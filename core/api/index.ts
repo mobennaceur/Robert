@@ -57,6 +57,17 @@ export class Platform {
     }
   }
 
+  /** Travail interne au téléphone (liens, banc d'essai), avec les mêmes garanties qu'une opération du contrat. */
+  async work<R>(accountId: string | null, work: (ctx: Ctx) => Promise<R>): Promise<R> {
+    const who = accountId ? await this.identify({ accountId }) : null;
+    const { result, events } = await this.store.tx(async (tx) => {
+      const ctx = new Ctx(tx, this.ports, who?.account ?? null, null);
+      return { result: await work(ctx), events: ctx.events };
+    });
+    for (const e of events) this.ports.emit(e);
+    return result;
+  }
+
   private async identify(caller: Caller): Promise<{ account: Row<'account'>; sessionId: string | null } | null> {
     const { token, accountId } = caller;
     if (!token && !accountId) return null;

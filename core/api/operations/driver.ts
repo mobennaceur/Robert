@@ -446,7 +446,16 @@ export const driverOps = {
       if (p.answer !== 'pending') fail('wrong_state');
       await ctx.tx.update('proposal', p.id, { answer: 'declined', answeredAt: ctx.now });
       const ride = await must(ctx, 'ride', p.rideId, true);
-      if (ride.status === 'requested' && !ride.remote) await propose(ctx, ride);
+      if (ride.status === 'requested') {
+        // Une demande reçue par lien n'a pas de réseau derrière elle : le client recevra la réponse par message.
+        if (ride.remote)
+          await ctx.tx.update('ride', ride.id, {
+            status: 'cancelled',
+            reason: 'Refusée par le chauffeur',
+            times: { ...ride.times, cancelled: ctx.now },
+          });
+        else await propose(ctx, ride);
+      }
       return { declined: true, rideId: ride.id };
     },
   }),
