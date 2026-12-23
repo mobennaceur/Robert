@@ -96,7 +96,7 @@ La règle générale tient en une phrase : une donnée non autorisée ne quitte 
 | Réglage | Ce que voit un client | Usage |
 |---|---|---|
 | `directions` | Les directions ouvertes et le nombre de voitures | Le plus prudent |
-| `reseau` | En plus, toutes les voitures en ville, sans nom ni disponibilité, avec 20 secondes de retard et à 100 mètres près | Réglage par défaut en France |
+| `reseau` | En plus, toutes les voitures en ville, sans nom ni disponibilité, avec 20 secondes de retard, soit une centaine de mètres | Réglage par défaut en France |
 | `exact` | Position et disponibilité | Taxis, ou pays qui l'autorisent |
 
 Une voiture qui transporte quelqu'un disparaît de la carte publique à moins de 300 mètres du départ et de l'arrivée. Personne ne peut en déduire une adresse.
