@@ -43,7 +43,7 @@ export async function openApp(config: Config, log: Log, outside: { geo?: Geo; si
     geo: orRough(outside.geo ?? makeGeo(config.geoUrl), (error) =>
       log('warn', 'itinéraire indisponible, distance estimée', { error }),
     ),
-    sights: outside.sights ?? makeWikipedia(`${NAME}/${VERSION} (https://github.com/mobennaceur/Robert)`),
+    sights: outside.sights ?? makeWikipedia(`${NAME} (https://github.com/mobennaceur/Robert)`),
     emit,
     log,
   });

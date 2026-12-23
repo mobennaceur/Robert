@@ -26,9 +26,10 @@ Mesurés sur les machines de GitHub, sauf mention contraire.
 | WebKit | 16 parcours réussis, 1 ignoré : la coupure du réseau ne se simule qu'avec Chromium |
 | Accessibilité | 36 écrans dans les deux thèmes, aucune anomalie aux règles automatiques WCAG 2.2 niveau AA |
 | Texte agrandi deux fois, écran de 320 points | Aucun débordement |
-| iPhone simulé | Résultats détaillés dans l'onglet Actions, « iPhone », et captures dans la branche `screens` |
+| iPhone 17 Pro simulé, iOS 26.2 | 14 étapes, toutes réussies : services réels, une course de la demande à la facture, partage de fichiers, réouverture, texte agrandi, puis le site ouvert dans Safari. Captures dans la branche `screens` |
 | Déploiement | Image construite, HTTPS, sauvegarde, puis restauration dans une base vide |
 | Services publics | IGN, OpenFreeMap et Wikipédia répondent sous la forme attendue |
+| Vraie carte | Affichée dans Chromium 153 et dans WebKit 26.6, le moteur de Safari, sous Linux |
 | Bibliothèques et analyse du code | Aucune vulnérabilité connue, aucune alerte CodeQL |
 
 **Charge.** Vingt appels simultanés sur une base de 200 chauffeurs, 3 000 clients et 20 000 courses, avec deux cœurs de processeur. La moitié des profils se lit en moins de 36 millisecondes, 95 % en moins de 77. Une réservation avec son chauffeur prend 105 millisecondes, 132 au pire dans 95 % des cas ; une recherche dans tout le réseau, 220 et 269. Les autres mesures sont dans [ARCHITECTURE.md](ARCHITECTURE.md).
@@ -56,7 +57,7 @@ Ces défauts existaient dans le code et ne se voyaient pas à la lecture. Chacun
 ## Ce qui n'est pas vérifié
 
 - **Aucun iPhone réel.** L'essai se fait sur un simulateur d'Apple, avec le même moteur Safari. La réception des notifications, la qualité du GPS dans une voiture et l'autonomie restent à constater sur un vrai téléphone.
-- **Le fond de carte sur un iPhone.** Les machines Apple de GitHub n'ont qu'une puce graphique virtuelle, et l'iPhone simulé y perd le dessin accéléré dès la première image, même pour un fond uni. Si la carte manque sur un vrai téléphone, le tracé du trajet reste affiché. C'est le premier point à regarder.
+- **Le fond de carte sur un iPhone.** Il s'affiche dans WebKit sous Linux. Les machines Apple de GitHub, elles, n'ont qu'une puce graphique virtuelle : Safari y perd le dessin accéléré même pour un simple triangle. Si la carte manque sur un vrai téléphone, le tracé du trajet reste affiché. C'est le premier point à regarder.
 - **Aucun utilisateur réel.** Personne d'extérieur n'a encore réservé ni conduit avec cette application.
 - **L'envoi vers TestFlight**, faute de compte Apple Developer.
 - **La lecture avec VoiceOver** par une personne qui l'utilise tous les jours.
@@ -77,6 +78,7 @@ python -m unittest discover -v -s test/e2e # captures dans test/e2e/out
 ROBERT_BROWSER=webkit python -m unittest discover -v -s test/e2e
 
 node --test "test/live/*.test.ts"          # appelle les vrais services publics
+python test/live/carte.py build/carte      # ouvre un trajet sur la vraie carte
 node test/server/charge.ts                 # mesure de charge, une minute
 ```
 

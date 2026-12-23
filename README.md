@@ -4,6 +4,17 @@ Réseau de chauffeurs VTC qui possèdent leur clientèle. Un client réserve son
 
 Une seule application, trois espaces : client, chauffeur, pilotage. ROBERT est un nom de travail ; il est écrit à un seul endroit, `core/name.ts`.
 
+<p>
+<img src="docs/images/accueil.webp" width="156" alt="Accueil : je voyage, je conduis, ou essai avec des données fictives">
+<img src="docs/images/reserver.webp" width="156" alt="Réservation : départ, arrivée, heure et chauffeur sur un ruban, prix ferme de 58,50 euros">
+<img src="docs/images/suivi.webp" width="156" alt="Suivi : le chauffeur arrive dans 22 minutes">
+<img src="docs/images/demandes.webp" width="156" alt="Demandes reçues par le chauffeur, avec son revenu net">
+<img src="docs/images/revenus.webp" width="156" alt="Revenus du mois, nets de prélèvement">
+<img src="docs/images/agenda-jour.webp" width="156" alt="Agenda du chauffeur, en thème jour">
+</p>
+
+*Captures d'un iPhone 17 Pro simulé, avec les données fictives de l'essai. Le fond de carte n'y apparaît pas : les machines d'essai n'ont pas de carte graphique.*
+
 ## Ouvrir l'application
 
 1. Dans Safari, sur iPhone : **https://mobennaceur.github.io/Robert/**
