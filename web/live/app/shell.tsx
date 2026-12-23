@@ -1,12 +1,31 @@
 import { effect } from '@preact/signals';
 import { useEffect } from 'preact/hooks';
 import { Monogram, NAME } from '../../design/brand.tsx';
-import { client, driver, link, meeting, profile, role, say, session, show, theme, toast, view, world } from '../state/app.ts';
+import {
+  client,
+  driver,
+  kind,
+  link,
+  meeting,
+  pending,
+  profile,
+  role,
+  room,
+  say,
+  session,
+  show,
+  stranger,
+  theme,
+  toast,
+  view,
+} from '../state/app.ts';
 import { Face } from '../ui/dock.tsx';
 import { initial } from '../ui/words.ts';
 import { ClientDock, clientBack } from './client.tsx';
 import { DaySheet, DriverDock, ReturnSheet } from './driver.tsx';
+import { Gate } from './gate.tsx';
 import { ProfileSheet } from './profile.tsx';
+import { Join, RoomSheet } from './room.tsx';
 import { Meeting } from './signal.tsx';
 import { Stage } from './stage.tsx';
 import { TripsSheet } from './trips.tsx';
@@ -41,6 +60,9 @@ function Panel() {
   if (v?.name === 'trips') return <TripsSheet />;
   if (v?.name === 'return') return <ReturnSheet />;
   if (v?.name === 'day') return <DaySheet />;
+  if (v?.name === 'room') return <RoomSheet />;
+  if (pending.value) return <Join to={pending.value} />;
+  if (stranger.value || link.value === 'closed') return <Gate />;
   return role.value === 'client' ? <ClientDock /> : <DriverDock />;
 }
 
@@ -60,9 +82,14 @@ function Top() {
           <Monogram size={40} title={NAME} />
         </span>
       )}
-      {world.value === 'simulation' && (
+      {kind.value === 'simulation' && (
         <button type="button" class="monde" onClick={() => show({ name: 'world' })}>
           Simulation
+        </button>
+      )}
+      {kind.value === 'room' && (
+        <button type="button" class="monde essai" onClick={() => show({ name: 'room' })}>
+          {!room.value ? 'Essai à plusieurs' : room.value.guests.value ? `Essai à ${room.value.guests.value + 1}` : 'Salon ouvert'}
         </button>
       )}
       <button type="button" class="moi" onClick={() => show({ name: 'me' })} aria-label="Mon espace">
@@ -73,7 +100,7 @@ function Top() {
 }
 
 const Offline = () =>
-  link.value === 'lost' ? (
+  link.value === 'lost' && !pending.value ? (
     <p class="coupure" role="status">
       Connexion perdue. {session.value?.me.value?.ride ? 'Votre course continue ; ' : ''}reprise automatique…
     </p>

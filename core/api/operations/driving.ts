@@ -18,6 +18,7 @@ import {
   must,
   myDriver,
   notify,
+  onMap,
   originOf,
   type Ride,
   rideNumber,
@@ -45,6 +46,7 @@ async function requireVerified(ctx: Ctx, driver: Driver, pickupAt: string) {
 const myRide = async (ctx: Ctx, rideId: string) => {
   const ride = await must(ctx, 'ride', rideId, true);
   if (ride.driverId !== ctx.me.id) fail('not_found');
+  onMap(ride);
   return ride;
 };
 

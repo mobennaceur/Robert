@@ -1,10 +1,28 @@
-import { signal } from '@preact/signals';
+import { effect, signal } from '@preact/signals';
 import { useEffect } from 'preact/hooks';
+import type { Address } from '../../../core/domain/geo.ts';
 import { PLACES } from '../../../core/live/places.ts';
 import type { ClientView, Proposal, RideView } from '../../../core/live/protocol.ts';
 import { LIVE } from '../../../core/live/state.ts';
 import { share } from '../../platform/native.ts';
-import { chosen, client, draft, here, link, meeting, mine, say, searchRide, send, session, show, world } from '../state/app.ts';
+import { pocket } from '../../platform/storage.ts';
+import {
+  chosen,
+  client,
+  draft,
+  here,
+  kind,
+  link,
+  meeting,
+  mine,
+  say,
+  searchRide,
+  send,
+  session,
+  show,
+  world,
+} from '../state/app.ts';
+import { gps } from '../state/gps.ts';
 import { recents, split } from '../state/where.ts';
 import { Act, Dock, Face } from '../ui/dock.tsx';
 import { Figures } from '../ui/figures.tsx';
@@ -15,6 +33,13 @@ import { Story } from './story.tsx';
 import { FIRST } from './where.tsx';
 
 const short = (label: string) => split(label)[0];
+
+/** Part de la position connue. Sans elle, la personne indique d'abord son départ. */
+function leaveFor(to: Address) {
+  if (here.value) return void searchRide(here.value, to);
+  draft.value = { from: null, to };
+  show({ name: 'where', field: 'from' });
+}
 
 /** Accueil : une phrase sur la ville, une question. */
 function Home() {
@@ -29,7 +54,9 @@ function Home() {
   return (
     <>
       <p class="phrase" aria-live="polite">
-        {link.value !== 'live' ? (
+        {gps.value === 'refused' && !here.value ? (
+          <>Votre téléphone refuse la localisation. Vous pouvez indiquer votre départ vous-même.</>
+        ) : link.value !== 'live' ? (
           <>La ville arrive…</>
         ) : ways ? (
           <>
@@ -46,7 +73,7 @@ function Home() {
         </button>
         <div class="lieux">
           {places.map((p) => (
-            <button key={p.name} type="button" class="lieu" onClick={() => here.value && searchRide(here.value, p.at)}>
+            <button key={p.name} type="button" class="lieu" onClick={() => leaveFor(p.at)}>
               {p.name}
             </button>
           ))}
@@ -160,7 +187,7 @@ function Waiting({ r }: { r: NonNullable<ClientView['request']> }) {
 
 /** Texte envoyé à un proche. La simulation s'annonce comme telle. */
 const shareText = (r: RideView, end: number) =>
-  `${world.value === 'simulation' ? '[Simulation] ' : ''}Je suis en route vers ${short(r.to.label)} avec ${r.other.name}, ${r.other.car ? `${car(r.other.car)}, ${r.other.car.plate}` : ''}. Arrivée prévue à ${clock(end)}.`;
+  `${kind.value === 'simulation' ? '[Simulation] ' : kind.value === 'room' ? '[Essai] ' : ''}Je suis en route vers ${short(r.to.label)} avec ${r.other.name}, ${r.other.car ? `${car(r.other.car)}, ${r.other.car.plate}` : ''}. Arrivée prévue à ${clock(end)}.`;
 export const tellSomeone = async (r: RideView) => {
   const end = (session.value?.now() ?? Date.now()) + r.minutes * 60_000 + (r.state === 'onboard' ? 0 : r.route.seconds * 1000);
   if (await share({ text: shareText(r, end) })) say('Texte copié. Collez-le dans un message.');
@@ -303,7 +330,8 @@ function Door({ r }: { r: RideView }) {
 }
 
 /** Dernier bilan déjà refermé par la personne. */
-export const closed = signal<string | null>(null);
+export const closed = signal<string | null>(pocket.get('bilan'));
+effect(() => pocket.set('bilan', closed.value));
 function Done({ end }: { end: NonNullable<ClientView['last']> }) {
   return (
     <Dock tone="chaud" lit={1} label="Course terminée">

@@ -122,6 +122,8 @@ export type WorldOptions = {
   /** Durée rapide entre deux points, pour comparer des dizaines de chauffeurs. */
   minutes?: (a: Point, b: Point) => number;
   random?: () => number;
+  /** Identifiant d'une course ou d'une demande. Sur un serveur, celui de la base. */
+  id?: () => string;
   places?: Place[];
 };
 

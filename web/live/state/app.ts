@@ -3,10 +3,15 @@ import type { Address } from '../../../core/domain/geo.ts';
 import type { LngLat } from '../../../core/live/grid.ts';
 import type { Network } from '../../../core/live/network.ts';
 import type { CarCard, ClientView, Display, DriverView, Order, Profile, Role } from '../../../core/live/protocol.ts';
+import type { Invitation } from '../../../core/live/room.ts';
 import { pocket } from '../../platform/storage.ts';
 import { CitySim, streets } from './city-sim.ts';
+import { follow, gps, keepAwake, locate } from './gps.ts';
+import { guestPipe, RoomHost } from './room.ts';
 import { makeKey, Session } from './session.ts';
+import { socketPipe } from './socket.ts';
 import { isDay } from './sun.ts';
+import { nameOf } from './where.ts';
 
 /** État de l'application : qui tient le téléphone, dans quel monde, et ce que montre le panneau. */
 
@@ -92,6 +97,14 @@ export const network = signal<Network | null>(null);
 export const session = signal<Session | null>(null);
 export const city = signal<CitySim | null>(null);
 export const world = computed<'simulation' | 'real'>(() => (city.value ? 'simulation' : 'real'));
+/** Salon tenu par ce téléphone, ou rejoint par invitation. */
+export const room = signal<RoomHost | null>(null);
+export const invited = signal<Invitation | null>(null);
+/** Invitation ouverte par un lien, avant que la personne ait accepté d'entrer. */
+export const pending = signal<Invitation | null>(null);
+export const kind = computed<'simulation' | 'room' | 'server'>(() =>
+  city.value ? 'simulation' : room.value || invited.value ? 'room' : 'server',
+);
 /** Où se trouve la personne. Dans la simulation, un point choisi dans Paris ; ailleurs, la position du téléphone. */
 export const here = signal<Address | null>(null);
 
@@ -117,15 +130,41 @@ export const PERSONA: Record<Role, Profile> = {
 export const profile = computed<Profile>(() => {
   if (world.value === 'simulation') return PERSONA[role.value];
   const m = mine.value;
-  const common = { name: m.name, phone: m.phone || undefined };
+  // Sur un serveur, le nom vient du compte. Ailleurs, l'écran d'entrée l'a déjà demandé.
+  const common = { name: m.name.trim() || 'Invité', phone: m.phone || undefined };
   return role.value === 'client'
     ? { ...common, role: 'client', doorCheck: m.doorCheck }
-    : { ...common, role: 'driver', car: m.car, home: m.home ?? undefined, note: m.note || undefined };
+    : {
+        ...common,
+        role: 'driver',
+        car: {
+          ...m.car,
+          model: m.car.model || 'Voiture',
+          color: m.car.color || 'de couleur à préciser',
+          plate: m.car.plate || 'sans plaque',
+        },
+        home: m.home ?? undefined,
+        note: m.note || undefined,
+      };
 });
 
+/** Serveur et session, partagés avec « Mon activité ». Une page livrée par un serveur se connecte à lui. */
+const declared = document.querySelector('meta[name=robert-api]')?.getAttribute('content');
+export const server = pocket.get('server') ?? (declared === 'self' ? location.origin : declared) ?? null;
+/** Le serveur est connu, mais personne n'est connecté sur ce téléphone. */
+export const stranger = signal(false);
+
+let leave: (() => void)[] = [];
 function reset() {
+  for (const stop of leave) stop();
+  leave = [];
   session.value?.close();
   session.value = null;
+  stranger.value = false;
+  invited.value = null;
+  pending.value = null;
+  room.value = null;
+  here.value = null;
   view.value = null;
   draft.value = { from: null, to: null };
   chosen.value = null;
@@ -138,16 +177,117 @@ export async function enterSimulation(change: Partial<Settings> = {}, fresh = fa
   reset();
   const net = await streets();
   network.value = net;
-  if (fresh) {
-    city.value?.close();
-    city.value = null;
-  }
+  if (fresh) closeCity();
   city.value ??= new CitySim(net, settings.value.display, settings.value.pace);
   const c = city.value;
   here.value = START[role.value];
   const s = new Session(c.pipe, makeKey(), PERSONA[role.value], [here.value.lon, here.value.lat]);
   s.rate = () => c.speed.value;
   session.value = s;
+}
+/** Quitte la simulation : plus rien d'elle ne reste à l'écran ni en mémoire. */
+function closeCity() {
+  city.value?.close();
+  city.value = null;
+}
+
+/** Suit une session réelle avec le GPS du téléphone, écran allumé tant que le chauffeur est en service. */
+export function attach(s: Session) {
+  session.value = s;
+  leave.push(
+    follow(s, ([lon, lat]) => {
+      const old = here.peek();
+      if (!old || Math.abs(old.lon - lon) > 4e-5 || Math.abs(old.lat - lat) > 3e-5)
+        here.value = { label: old?.label ?? 'Ma position', lon, lat };
+    }),
+  );
+  let awake: (() => void) | null = null;
+  leave.push(
+    effect(() => {
+      const d = s.me.value;
+      const on = d?.role === 'driver' && d.state !== 'off' && d.state !== 'pause';
+      if (on && !awake) awake = keepAwake();
+      if (!on && awake) {
+        awake();
+        awake = null;
+      }
+    }),
+    () => awake?.(),
+  );
+}
+
+/** Où se trouve la personne, avec le nom de sa rue quand le service d'adresses répond. */
+export async function findMe(): Promise<LngLat | null> {
+  const p = await locate();
+  if (!p) return null;
+  const spot = { lon: p[0], lat: p[1] };
+  here.value = { label: 'Ma position', ...spot };
+  nameOf(spot).then((a) => {
+    if (here.value?.label === 'Ma position') here.value = { ...here.value, label: a.label };
+  });
+  return p;
+}
+
+/** Ouvre le monde réel d'un serveur, avec le compte connecté sur ce téléphone. */
+export async function enterServer(change: Partial<Settings> = {}) {
+  set(change);
+  reset();
+  closeCity();
+  const token = pocket.get('token');
+  if (!server || !token) {
+    stranger.value = true;
+    return;
+  }
+  await backup();
+  const at = role.value === 'client' ? await findMe() : null;
+  attach(new Session(socketPipe(server), token, profile.value, at));
+}
+
+/** Le réseau de rues embarqué sert de carte de secours. Son absence n'empêche rien. */
+const backup = async () => {
+  network.value ??= await streets().catch(() => null);
+};
+
+/** Ouvre un salon : ce téléphone fait tourner le monde pour tous ceux qui ont le lien. */
+export async function openRoom(): Promise<boolean> {
+  reset();
+  closeCity();
+  await backup();
+  const r = await RoomHost.open(settings.value.display);
+  if (!r) return false;
+  room.value = r;
+  leave.push(keepAwake(), () => r.close());
+  attach(new Session(r.pipe, makeKey(), profile.value, await findMe()));
+  return true;
+}
+/** Rejoint un salon. La même personne est retrouvée si la page est rouverte. */
+export async function joinRoom(i: Invitation) {
+  reset();
+  closeCity();
+  await backup();
+  invited.value = i;
+  const name = `salon.${i.room}`;
+  const key = pocket.get(name) ?? makeKey();
+  pocket.set(name, key);
+  attach(new Session(guestPipe(i), key, profile.value, await findMe()));
+}
+export const joined = (i: Invitation) => !!pocket.get(`salon.${i.room}`);
+
+/** Met un chauffeur en ligne. Hors simulation, sa position doit d'abord être trouvée. */
+export async function goOnline(order: Order = { kind: 'online' }): Promise<boolean> {
+  if (world.value === 'real') {
+    const p = await findMe();
+    if (!p) {
+      say(
+        gps.value === 'refused'
+          ? 'La localisation est refusée. Autorisez-la dans les réglages de votre téléphone.'
+          : 'Votre position est introuvable pour l’instant.',
+      );
+      return false;
+    }
+    session.value?.position(p);
+  }
+  return send(order);
 }
 export function setPace(pace: number) {
   set({ pace });

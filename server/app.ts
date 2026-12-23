@@ -8,6 +8,7 @@ import { type AppEvent, type Geo, randomId, type Sights } from '../core/ports.ts
 import type { Config } from './config.ts';
 import { makeServer } from './http.ts';
 import { Hub } from './hub.ts';
+import { openLive } from './live.ts';
 import type { Log } from './log.ts';
 import { migrate } from './migrate.ts';
 import { hash, verify } from './passwords.ts';
@@ -58,6 +59,7 @@ export async function openApp(config: Config, log: Log, outside: { geo?: Geo; si
   const server = makeServer({ platform, hub, config, log, version: VERSION, healthy });
   server.requestTimeout = 30_000;
   server.headersTimeout = 10_000;
+  const live = await openLive({ server, platform, config, log });
 
   let busy = false;
   const tick = async () => {
@@ -90,10 +92,12 @@ export async function openApp(config: Config, log: Log, outside: { geo?: Geo; si
     pool,
     server,
     hub,
+    live,
     tick,
     async close() {
       for (const t of timers) clearInterval(t);
       hub.close();
+      live.close();
       await new Promise((ok) => {
         server.close(ok);
         server.closeIdleConnections();

@@ -1,3 +1,5 @@
+import type { Display } from '../core/live/protocol.ts';
+
 /** Configuration lue dans l'environnement. Une valeur absente ou incohérente arrête le serveur au démarrage, avec un message clair. */
 export type Config = {
   port: number;
@@ -10,6 +12,8 @@ export type Config = {
   site: string | null;
   /** Autre installation du service d'adresses et d'itinéraires. Absente : la Géoplateforme de l'IGN. */
   geoUrl: string | undefined;
+  /** Ce qu'un client voit des voitures avant de réserver. Voir docs/COMPLIANCE.md avant de changer cette valeur. */
+  display: Display;
   push: { publicKey: string; privateKey: string; contact: string } | null;
   logLevel: 'info' | 'warn' | 'error';
 };
@@ -32,6 +36,8 @@ export function readConfig(env: Record<string, string | undefined> = process.env
     problems.push('ROBERT_PUSH_PUBLIC_KEY, ROBERT_PUSH_PRIVATE_KEY et ROBERT_PUSH_CONTACT vont ensemble');
   const logLevel = (env.ROBERT_LOG ?? 'info') as Config['logLevel'];
   if (!['info', 'warn', 'error'].includes(logLevel)) problems.push('ROBERT_LOG vaut info, warn ou error');
+  const display = (env.ROBERT_DISPLAY ?? 'network') as Display;
+  if (!['directions', 'network', 'exact'].includes(display)) problems.push('ROBERT_DISPLAY vaut directions, network ou exact');
   if (problems.length) throw new Error(`Configuration incomplète :\n- ${problems.join('\n- ')}`);
   return {
     port,
@@ -46,6 +52,7 @@ export function readConfig(env: Record<string, string | undefined> = process.env
     ],
     trustProxy: env.ROBERT_TRUST_PROXY === '1',
     site: env.ROBERT_SITE?.trim() || null,
+    display,
     geoUrl: env.ROBERT_GEO_URL?.trim().replace(/\/+$/, '') || undefined,
     push: keys.every(Boolean)
       ? { publicKey: keys[0] as string, privateKey: keys[1] as string, contact: keys[2] as string }

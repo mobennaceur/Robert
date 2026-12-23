@@ -2,7 +2,7 @@ import type { NoticeKind } from '../domain/notices.ts';
 import { noticeText } from '../domain/notices.ts';
 import type { Energy } from '../domain/params.ts';
 import type { Origin } from '../domain/pricing.ts';
-import { canCancel, cancelFee, isLive, type Status } from '../domain/ride.ts';
+import { canCancel, cancelFee, isLive, isOpen, type Status } from '../domain/ride.ts';
 import { fits } from '../domain/schedule.ts';
 import { DAY, iso, ms } from '../domain/time.ts';
 import { type Row, TABLES, type TableName } from '../store/schema.ts';
@@ -37,6 +37,12 @@ export const audit = (ctx: Ctx, action: string, target: string | null, data: Rec
 
 export const originOf = (client: Pick<Client, 'originKind' | 'originDriverId'>, driverId: string | null): Origin =>
   client.originKind !== 'driver' ? 'robert' : client.originDriverId === driverId ? 'own' : 'peer';
+
+/** Une course prise sur la carte se conduit et s'annule depuis la carte, tant qu'elle n'est pas close : deux commandes se contrediraient. */
+export const onMap = (ride: Pick<Ride, 'options' | 'status'>) => {
+  if ((ride.options as { live?: unknown }).live && isOpen(ride.status as Status))
+    fail('wrong_state', { message: 'Cette course est en cours sur la carte. Continuez depuis la carte.' });
+};
 
 export const ACTIVE: Status[] = ['confirmed', 'approaching', 'arrived', 'onboard'];
 

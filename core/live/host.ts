@@ -32,7 +32,19 @@ export type HostOptions = {
   log?: (level: 'info' | 'warn' | 'error', message: string, data?: Record<string, unknown>) => void;
 };
 export type Wire = { receive(m: ToServer): Promise<void>; close(): void };
-type Link = { peer: Peer; id: string | null; role: Role; tiles: string[]; told: Map<string, string>; lines: Set<string> };
+type Link = {
+  peer: Peer;
+  id: string | null;
+  role: Role;
+  tiles: string[];
+  /** Dernier texte envoyé, pour chaque tuile et pour la vue personnelle : rien ne repart sans avoir changé. */
+  told: Map<string, string>;
+  me: string;
+  lines: Set<string>;
+  sent: number;
+};
+/** Silence au-delà duquel un signe de vie est envoyé : le téléphone sait ainsi que le lien tient. */
+const QUIET_MS = 15_000;
 type Page = { text: string; tile: CityTile; lines: Map<string, Line> };
 
 /** Relie des téléphones à un monde, quel que soit le transport : appel direct, WebSocket ou salon chiffré. */
@@ -58,7 +70,7 @@ export class Host {
   }
 
   connect(peer: Peer): Wire {
-    const link: Link = { peer, id: null, role: 'client', tiles: [], told: new Map(), lines: new Set() };
+    const link: Link = { peer, id: null, role: 'client', tiles: [], told: new Map(), me: '', lines: new Set(), sent: 0 };
     this.links.add(link);
     return { receive: (m) => this.receive(link, m), close: () => this.drop(link) };
   }
@@ -74,6 +86,7 @@ export class Host {
     const { id } = link;
     if (!id) return link.peer.send({ t: 'bye', reason: 'Présentez-vous d’abord.' });
     const now = this.now();
+    if (m.t === 'ping') return this.world.alive(id, now);
     if (m.t === 'position') {
       if (!this.world.position(id, { lon: m.at[0], lat: m.at[1] }, now, m.heading ?? null))
         this.options.log?.('warn', 'position ignorée', { person: id });
@@ -101,6 +114,8 @@ export class Host {
     this.world.join(who.id, who.profile, now);
     if (m.at) this.world.position(who.id, { lon: m.at[0], lat: m.at[1] }, now);
     link.id = who.id;
+    link.me = '';
+    link.lines.clear();
     // Une course en cours garde le rôle de la personne, même si le téléphone en demande un autre.
     link.role = this.world.people.get(who.id)?.role ?? who.profile.role;
     const set = this.people.get(who.id) ?? new Set();
@@ -158,7 +173,16 @@ export class Host {
     const me = this.world.me(id, now);
     if (!me) return;
     const { value, lines } = this.book.pack(me);
-    for (const l of links) l.peer.send({ t: 'me', me: value, now, ...this.fresh(l, lines) });
+    const text = JSON.stringify(value);
+    for (const l of links) {
+      if (l.me === text) continue;
+      l.me = text;
+      l.sent = now;
+      const fresh = this.fresh(l, lines);
+      if (l.peer.text)
+        l.peer.text(`{"t":"me","now":${now},"me":${text}${fresh.lines ? `,"lines":${JSON.stringify(fresh.lines)}` : ''}}`);
+      else l.peer.send({ t: 'me', me: value, now, ...fresh });
+    }
   }
   /** Tracés que ce téléphone n'a pas encore reçus. */
   private fresh(link: Link, lines: Map<string, Line>): { lines?: Record<string, Line> } {
@@ -195,7 +219,14 @@ export class Host {
       pages.push(page);
       for (const [id, line] of page.lines) lines.set(id, line);
     }
-    if (!pages.length) return;
+    if (!pages.length) {
+      if (now - link.sent > QUIET_MS) {
+        link.sent = now;
+        link.peer.send({ t: 'city', tiles: [], now });
+      }
+      return;
+    }
+    link.sent = now;
     const fresh = this.fresh(link, lines);
     if (link.peer.text)
       link.peer.text(

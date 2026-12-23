@@ -108,6 +108,7 @@ export function readMessage(raw: string): ToServer | null {
     const version = number(v.v, 1, 1000);
     return session && who && at !== null && version ? { t: 'hello', v: version, session, profile: who, at } : null;
   }
+  if (v.t === 'ping') return { t: 'ping' };
   if (v.t === 'position') {
     const at = readPoint(v.at);
     return at && { t: 'position', at, heading: number(v.heading, 0, 360) };

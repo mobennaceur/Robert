@@ -7,7 +7,11 @@ import { type Client, type Driver, isLive, LIVE, remaining, type State } from '.
 
 /** Prix, propositions et gain réel : les règles d'échange entre un client et des chauffeurs. */
 const TAKE = takeRate('robert');
-export const netOf = (price: number) => Math.round(price * (1 - TAKE));
+/** Net du chauffeur. Le prélèvement est plus faible sur sa propre clientèle et sur celle d'un confrère. */
+export function netOf(price: number, client: Client | null, driverId: string): number {
+  const by = client?.profile.origin?.byDriver;
+  return Math.round(price * (1 - (by ? takeRate(by === driverId ? 'own' : 'peer') : TAKE)));
+}
 const toHalf = (cents: number) => Math.ceil(cents / 50) * 50;
 
 export const fare = (route: RouteInfo, now: number) =>
@@ -109,14 +113,15 @@ export function requestsFor(s: State, d: Driver): DriverRequest[] {
     if (!mine && approach > LIVE.maxWaitMin) continue;
     const rideMin = r.route.seconds / 60;
     const tail = home ? s.minutes(r.to, home) : 8;
-    const net = netOf(r.price);
+    const who = s.people.get(r.clientId);
+    const net = netOf(r.price, who?.role === 'client' ? who : null, d.id);
     // Vingt kilomètres à l'heure en ville : le coût d'usage suit les minutes ajoutées.
     const cost = ((approach + rideMin + tail - alone) / 60) * 20 * LIVE.costPerKm;
     list.push({
       id: r.id,
       mine,
       kind: r.proposal?.kind ?? 'direct',
-      name: s.people.get(r.clientId)?.profile.name ?? 'Client',
+      name: who?.profile.name ?? 'Client',
       cell: cellOf(r.from),
       to: { ...r.to },
       line: r.shown,

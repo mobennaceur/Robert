@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import type { DriverRequest, DriverView, RideView } from '../../../core/live/protocol.ts';
 import { LIVE } from '../../../core/live/state.ts';
 import { guides } from '../../platform/native.ts';
-import { driver, meeting, mine, profile, send, show, world } from '../state/app.ts';
+import { driver, goOnline, kind, meeting, mine, profile, send, show } from '../state/app.ts';
 import { split } from '../state/where.ts';
 import { Act, Dock } from '../ui/dock.tsx';
 import { Figures } from '../ui/figures.tsx';
@@ -26,7 +26,7 @@ function Off({ d }: { d: DriverView | null }) {
         <h1>{d?.state === 'pause' ? 'Vous êtes en pause' : 'Vous êtes hors ligne'}</h1>
         <p class="doux">Votre position n’est ni envoyée ni gardée.</p>
       </div>
-      <Act tone="froid" onClick={() => send({ kind: 'online' })}>
+      <Act tone="froid" onClick={() => goOnline()}>
         Me mettre en ligne
       </Act>
       <div class="actions">
@@ -392,7 +392,9 @@ export function ReturnSheet() {
       <Act
         tone="froid"
         onClick={async () => {
-          if (await send({ kind: 'openReturn', to: h, discount: discount / 100, maxDetourMin: detour })) show(null);
+          const order = { kind: 'openReturn', to: h, discount: discount / 100, maxDetourMin: detour } as const;
+          // Ouvrir son retour met aussi en ligne : la position doit être connue avant.
+          if (await (d?.state === 'off' || !d ? goOnline(order) : send(order))) show(null);
         }}
       >
         {d?.direction ? 'Mettre à jour' : 'Ouvrir mon retour'}
@@ -441,7 +443,7 @@ export function DaySheet() {
       ) : (
         <p class="doux">Aucune course terminée aujourd’hui.</p>
       )}
-      {world.value === 'real' && (
+      {kind.value === 'server' && (
         <a class="calme" href="activite.html">
           Agenda, factures et clientèle
         </a>

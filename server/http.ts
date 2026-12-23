@@ -7,6 +7,7 @@ import { pipeline } from 'node:stream/promises';
 import { AppError, ERRORS } from '../core/api/errors.ts';
 import { OPS, type OpName, type Platform } from '../core/api/index.ts';
 import type { Op } from '../core/api/op.ts';
+import { RELAYS } from '../core/live/room.ts';
 import { Contention } from '../core/store/store.ts';
 import type { Config } from './config.ts';
 import type { Hub } from './hub.ts';
@@ -49,8 +50,22 @@ const HEADERS = {
   'cross-origin-opener-policy': 'same-origin',
 };
 /** Servie par son propre serveur, l'application n'a plus besoin de joindre une autre adresse que la sienne et les services publics. */
-const CSP =
-  "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob: https://upload.wikimedia.org https://tiles.openfreemap.org; connect-src 'self' https://data.geopf.fr https://tiles.openfreemap.org; font-src 'self'; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+const csp = (site: string) =>
+  [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self'",
+    "img-src 'self' data: blob: https://upload.wikimedia.org https://tiles.openfreemap.org",
+    // Cartes, adresses, récit de route, monde réel de ce serveur et relais des salons d'essai.
+    `connect-src 'self' ${site.replace(/^http/, 'ws')} https://data.geopf.fr https://photon.komoot.io https://tiles.openfreemap.org https://fr.wikipedia.org ${RELAYS.map((r) => new URL(r).origin).join(' ')}`,
+    "font-src 'self'",
+    "worker-src 'self' blob:",
+    "manifest-src 'self'",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join('; ');
 
 async function body(request: IncomingMessage, max: number): Promise<unknown> {
   const parts: Buffer[] = [];
@@ -221,7 +236,7 @@ export function makeServer(deps: {
       'content-type': TYPES[extname(wanted)] ?? 'application/octet-stream',
       // Seuls les fichiers dont le nom change avec le contenu sont gardés longtemps : une page récente n'appelle jamais un script ancien.
       'cache-control': typeof lasting === 'string' ? lasting : lasting ? 'public, max-age=86400' : 'no-cache',
-      ...(page ? { 'content-security-policy': CSP } : {}),
+      ...(page ? { 'content-security-policy': csp(new URL(config.publicUrl).origin) } : {}),
     });
     if (method === 'HEAD') return response.end();
     // La page livrée par ce serveur s'ouvre directement en mode connecté.

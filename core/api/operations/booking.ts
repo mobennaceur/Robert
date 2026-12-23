@@ -13,6 +13,7 @@ import {
   must,
   myClient,
   notifyOperators,
+  onMap,
   originOf,
   type Ride,
   rideNumber,
@@ -346,6 +347,7 @@ export const bookingOps = {
     run: async (ctx, i) => {
       const { ride, viewer } = await mine(ctx, i.id, true);
       if (viewer !== 'client') fail('forbidden');
+      onMap(ride);
       if (!['requested', 'confirmed', 'approaching', 'arrived', 'unassigned'].includes(ride.status)) fail('wrong_state');
       await cancelByClient(ctx, ride, i.reason ?? null);
       return rideView(ctx, await must(ctx, 'ride', i.id), 'client');

@@ -255,6 +255,8 @@ export class World implements State {
 
   private driverOrder(d: Driver, o: Order, now: number): Reply {
     const ride = d.rideId ? this.rides.get(d.rideId) : null;
+    const { blocked } = d.profile;
+    if (blocked && (o.kind === 'online' || o.kind === 'openReturn' || o.kind === 'take')) return no(blocked);
     switch (o.kind) {
       case 'online':
         if (ride) return no('Une course est en cours.');
@@ -405,7 +407,13 @@ export class World implements State {
       hint,
       requests,
       ride: ride && this.rideView(ride, 'driver', now),
-      day: { ...d.day },
+      // Arrondi : une seconde de plus en ligne ne mérite pas un message.
+      day: {
+        ...d.day,
+        onlineS: Math.floor(d.day.onlineS / 60) * 60,
+        emptyM: Math.round(d.day.emptyM / 50) * 50,
+        paidM: Math.round(d.day.paidM / 50) * 50,
+      },
       last: d.last,
       notice: d.notice,
     };
@@ -449,7 +457,7 @@ export class World implements State {
         car: viewer === 'client' ? d.profile.car : null,
       },
       doorUntil: ride.doorUntil,
-      net: viewer === 'driver' ? netOf(ride.price) : null,
+      net: viewer === 'driver' ? netOf(ride.price, c?.role === 'client' ? c : null, ride.driverId) : null,
     };
   }
 
@@ -570,6 +578,7 @@ export class World implements State {
     this.step(ride, state, now);
     const c = this.people.get(ride.clientId) as Client | undefined;
     const d = this.people.get(ride.driverId) as Driver | undefined;
+    const net = netOf(ride.price, c ?? null, ride.driverId);
     const end = (name: string): RideEnd => ({
       id: ride.id,
       state,
@@ -581,13 +590,13 @@ export class World implements State {
       meters: Math.round(ride.route.meters),
       price: ride.price,
       clientPays: Math.max(0, ride.price - (ride.sponsor?.amount ?? 0)),
-      net: netOf(ride.price),
+      net,
       sponsor: ride.sponsor,
     });
     if (d) {
       d.last = end(c?.profile.name ?? '');
       if (state === 'done') {
-        d.day.net += netOf(ride.price);
+        d.day.net += net;
         d.day.rides++;
         if (ride.kind === 'return') d.day.returns++;
         this.met.add(`${ride.clientId}|${ride.driverId}`);
@@ -701,6 +710,7 @@ export class World implements State {
     this.changed.add(id);
   }
   private id(prefix: string) {
+    if (this.options.id) return this.options.id();
     const mark = this.options.realm === 'simulation' ? 's-' : '';
     return `${mark}${prefix}${(++this.counter).toString(36)}${Math.floor(this.random() * 2 ** 40).toString(36)}`;
   }

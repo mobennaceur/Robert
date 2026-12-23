@@ -1,5 +1,5 @@
 import type { Display, Role } from '../../../core/live/protocol.ts';
-import { city, enterSimulation, session, setDisplay, setPace, settings, show } from '../state/app.ts';
+import { city, enterServer, enterSimulation, server, session, setDisplay, setPace, settings, show } from '../state/app.ts';
 import { Dock } from '../ui/dock.tsx';
 import { Choice, Head } from '../ui/parts.tsx';
 
@@ -68,6 +68,14 @@ export function WorldSheet() {
         <button type="button" class="calme" onClick={() => enterSimulation({}, true)}>
           Recommencer
         </button>
+        <button type="button" class="calme" onClick={() => show({ name: 'room' })}>
+          Essayer avec de vrais téléphones
+        </button>
+        {server && (
+          <button type="button" class="calme" onClick={() => enterServer()}>
+            Quitter la simulation
+          </button>
+        )}
       </div>
     </Dock>
   );

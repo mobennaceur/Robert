@@ -8,7 +8,14 @@ export type Realm = 'real' | 'simulation';
 
 export type CarCard = { model: string; color: string; plate: string; electric: boolean; seats: number };
 export type Profile =
-  | { role: 'client'; name: string; phone?: string; doorCheck?: boolean }
+  | {
+      role: 'client';
+      name: string;
+      phone?: string;
+      doorCheck?: boolean;
+      /** Chauffeur qui a amené ce client. Il change le prélèvement, donc le gain annoncé. Fixé par le serveur. */
+      origin?: { byDriver: string | null };
+    }
   | {
       role: 'driver';
       name: string;
@@ -18,6 +25,8 @@ export type Profile =
       home?: Address;
       /** Un taxi, titulaire d'une autorisation de stationnement, peut montrer sa position et sa disponibilité. */
       taxi?: boolean;
+      /** Raison qui interdit de prendre la route, donnée par le serveur. */
+      blocked?: string;
     };
 
 export type RouteInfo = { line: Line; meters: number; seconds: number; estimated?: boolean };
@@ -176,6 +185,8 @@ export type ToServer =
   | { t: 'hello'; v: number; session: string; profile: Profile; at?: LngLat }
   | { t: 'position'; at: LngLat; heading?: number | null }
   | { t: 'frame'; tiles: string[] }
+  /** Signe de vie, quand le transport n'en donne pas lui-même. */
+  | { t: 'ping' }
   | { t: 'order'; n: string; order: Order };
 export type ToPhone =
   | { t: 'welcome'; id: string; realm: Realm; now: number; display: Display }

@@ -19,9 +19,8 @@ Refonte du produit et de l'expérience : la page d'accueil devient une carte viv
 
 - L'agenda, les réservations à l'avance, les factures et la clientèle vivent maintenant sur la page « Mon activité ». Les liens déjà partagés y mènent.
 
-### Pas encore fait
-
-- Le serveur temps réel n'est pas branché : aujourd'hui, seule la simulation utilise la nouvelle carte.
+- Serveur temps réel par WebSocket : chaque étape d'une course est enregistrée avant d'être annoncée, une course survit au redémarrage du serveur, et sa facture est produite à l'arrivée.
+- Salon d'essai : plusieurs vrais téléphones sur la même carte, sans serveur. Les messages sont chiffrés de bout en bout.
 
 ## [0.2.0] - 2026-12-23
 

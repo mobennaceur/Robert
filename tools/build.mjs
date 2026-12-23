@@ -17,7 +17,7 @@ const CSP = [
   "script-src 'self'",
   "style-src 'self'",
   "img-src 'self' data: blob: https://upload.wikimedia.org https://tiles.openfreemap.org",
-  "connect-src 'self' https: http://localhost:* http://127.0.0.1:*",
+  "connect-src 'self' https: wss: http://localhost:* http://127.0.0.1:* ws://localhost:* ws://127.0.0.1:*",
   "font-src 'self'",
   "worker-src 'self' blob:",
   "manifest-src 'self'",

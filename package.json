@@ -25,7 +25,8 @@
     "pg": "^8.23.1",
     "preact": "^11.3.0",
     "qrcode-generator": "^2.0.4",
-    "web-push": "^4.0.0"
+    "web-push": "^4.0.0",
+    "ws": "^8.23.4"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.12",
@@ -36,6 +37,7 @@
     "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
     "@types/web-push": "^3.6.4",
+    "@types/ws": "^8.18.2",
     "axe-core": "^4.14.1",
     "esbuild": "^0.28.2",
     "typescript": "^7.1.2"
