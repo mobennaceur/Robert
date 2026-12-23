@@ -42,6 +42,7 @@ export function AddRide() {
       <BookingRibbon
         d={d}
         onEdit={onEdit}
+        forClient
         driver={{
           label: 'Pour',
           value: who.firstName.trim() ? `${who.firstName} ${who.lastName}`.trim() : null,

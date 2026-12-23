@@ -110,7 +110,14 @@ export function useQuote(input: {
 }
 
 /** Les quatre étapes du trajet, communes à l'application et à la page publique d'un chauffeur. */
-export function BookingRibbon(p: { d: Draft; onEdit: (patch: Partial<Draft>) => void; driver: Step; maxDays?: number }) {
+export function BookingRibbon(p: {
+  d: Draft;
+  onEdit: (patch: Partial<Draft>) => void;
+  driver: Step;
+  maxDays?: number;
+  /** Saisie faite par le chauffeur pour son client. */
+  forClient?: boolean;
+}) {
   const [open, setOpen] = useState<'from' | 'to' | 'at' | null>(null);
   const { d } = p;
   const late = d.at && d.at < addMin(now(), PARAMS.booking.minNoticeMin - 1);
@@ -118,14 +125,14 @@ export function BookingRibbon(p: { d: Draft; onEdit: (patch: Partial<Draft>) => 
     {
       label: 'Départ',
       value: d.from && place(d.from.label),
-      empty: 'D’où partez-vous ?',
+      empty: p.forClient ? 'Adresse de prise en charge' : 'D’où partez-vous ?',
       hint: d.from ? town(d.from.label) : undefined,
       onClick: () => setOpen('from'),
     },
     {
       label: 'Arrivée',
       value: d.to && place(d.to.label),
-      empty: 'Où allez-vous ?',
+      empty: p.forClient ? 'Adresse d’arrivée' : 'Où allez-vous ?',
       hint: d.to ? town(d.to.label) : undefined,
       onClick: () => setOpen('to'),
     },

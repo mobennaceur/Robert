@@ -46,6 +46,8 @@ export const PARAMS = {
     freeCancelMin: 240,
     regretMin: 15,
     lateCancelRate: 0.5,
+    /** Un départ ne se signale pas plus tôt : la position serait partagée des heures pour rien. */
+    leaveWithinMin: 180,
   },
   dispatch: {
     minAnswerMin: 10,

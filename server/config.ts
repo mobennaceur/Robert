@@ -8,6 +8,8 @@ export type Config = {
   origins: string[];
   trustProxy: boolean;
   site: string | null;
+  /** Autre installation du service d'adresses et d'itinéraires. Absente : la Géoplateforme de l'IGN. */
+  geoUrl: string | undefined;
   push: { publicKey: string; privateKey: string; contact: string } | null;
   logLevel: 'info' | 'warn' | 'error';
 };
@@ -44,6 +46,7 @@ export function readConfig(env: Record<string, string | undefined> = process.env
     ],
     trustProxy: env.ROBERT_TRUST_PROXY === '1',
     site: env.ROBERT_SITE?.trim() || null,
+    geoUrl: env.ROBERT_GEO_URL?.trim().replace(/\/+$/, '') || undefined,
     push: keys.every(Boolean)
       ? { publicKey: keys[0] as string, privateKey: keys[1] as string, contact: keys[2] as string }
       : null,

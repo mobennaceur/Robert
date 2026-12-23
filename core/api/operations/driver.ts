@@ -469,6 +469,8 @@ export const driverOps = {
     run: async (ctx, i) => {
       const ride = await myRide(ctx, i.id);
       if (!canAdvance(ride.status as Status, i.to)) fail('wrong_state');
+      if (i.to === 'approaching' && minutesBetween(ctx.now, ride.pickupAt) > PARAMS.booking.leaveWithinMin)
+        fail('wrong_state', { message: 'Le départ se signale dans les 3 heures qui précèdent la course.' });
       if (i.to === 'noshow' && minutesBetween(ride.pickupAt, ctx.now) < 15)
         fail('wrong_state', { message: 'Attendez 15 minutes après l’heure prévue avant de signaler une absence.' });
       const patch: Partial<Ride> = { status: i.to, times: { ...ride.times, [i.to]: ctx.now } };

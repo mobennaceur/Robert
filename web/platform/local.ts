@@ -1,7 +1,6 @@
-import { geoplateforme } from '../../core/adapters/geoplateforme.ts';
+import { geoplateforme, orRough } from '../../core/adapters/geoplateforme.ts';
 import { wikipedia } from '../../core/adapters/wikipedia.ts';
 import { Platform } from '../../core/api/index.ts';
-import { roughRoute } from '../../core/domain/geo.ts';
 import { makeClock, operator } from '../../core/local/device.ts';
 import { type AppEvent, type Ports, randomId } from '../../core/ports.ts';
 import { MemoryStore } from '../../core/store/memory.ts';
@@ -31,11 +30,7 @@ export async function openLocal(emit: (e: AppEvent) => void): Promise<Local> {
     // Aucun mot de passe en mode autonome : le verrou est celui du téléphone.
     hash: async () => '',
     verify: async () => false,
-    geo: {
-      ...geoplateforme,
-      // Un trajet reste réservable quand le service ne répond pas ; la distance est alors annoncée comme estimée.
-      route: (a, b) => geoplateforme.route(a, b).catch(() => roughRoute(a, b)),
-    },
+    geo: orRough(geoplateforme),
     sights: wikipedia,
     emit,
     log: (level, message, data) => {

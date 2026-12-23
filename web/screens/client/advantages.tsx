@@ -183,10 +183,10 @@ export function Advantages() {
       </div>
 
       <div class="section">
-        <span class="repere">D’où vient l’argent</span>
+        <span class="repere">Financement des bons</span>
         <p class="doux">
-          ROBERT verse {PARAMS.loyalty.fundShare * 100}&nbsp;% de ce qu’il garde sur chaque course à une cagnotte commune. Elle
-          seule paie les bons : aucun chauffeur ne les finance.
+          Chaque course verse {PARAMS.loyalty.fundShare * 100}&nbsp;% de ce que ROBERT conserve à une cagnotte commune, qui
+          rembourse les bons. Votre chauffeur ne paie rien.
         </p>
         <div class="rang entre" style={{ marginTop: 14 }}>
           <span>

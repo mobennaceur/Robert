@@ -51,7 +51,7 @@ export function WhenSheet(p: {
               type="button"
               class="jour"
               aria-pressed={d === at.date}
-              aria-label={day(d)}
+              aria-label={`${shortDay(d)} ${Number(d.slice(8))}, ${day(d)}`}
               onClick={() => setAt((o) => ({ ...o, date: d }))}
             >
               {shortDay(d)}

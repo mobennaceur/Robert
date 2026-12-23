@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { RideView } from '../../../core/api/lib.ts';
+import { PARAMS } from '../../../core/domain/params.ts';
 import { waitingFee } from '../../../core/domain/pricing.ts';
 import { waitedMin } from '../../../core/domain/ride.ts';
+import { addMin, local } from '../../../core/domain/time.ts';
 import { RideMap } from '../../design/map.tsx';
 import { StatusRibbon } from '../../design/ribbon.tsx';
 import { Button, Choice, confirm, Field, Loading, Notice, Row, Sheet, Switch, toast } from '../../design/ui.tsx';
-import { euros, place, time, when } from '../../format.ts';
+import { day, euros, place, time, when } from '../../format.ts';
 import { useApproach } from '../../platform/approach.ts';
 import { buzz, guides, track } from '../../platform/native.ts';
 import { call, me, mode, now, useData } from '../../platform/session.ts';
@@ -36,6 +38,8 @@ export function DriverRide({ id }: { id: string }) {
       </Screen>
     );
   const step = NEXT[r.status as keyof typeof NEXT];
+  const opens = addMin(r.pickupAt, -PARAMS.booking.leaveWithinMin);
+  const early = r.status === 'confirmed' && now() < opens;
   const live = ['approaching', 'arrived', 'onboard'].includes(r.status);
   const goal = r.status === 'onboard' ? r.to : r.from;
   const first = r.passenger.name.split(' ')[0];
@@ -67,7 +71,18 @@ export function DriverRide({ id }: { id: string }) {
         </div>
       )}
       {r.remote && mode.value === 'local' && <AnswerPanel ride={r} />}
-      {step && (
+      {r.status === 'requested' && (
+        <div class="section" style={{ marginTop: 20 }}>
+          <Button href="#/demandes">Répondre à la demande</Button>
+        </div>
+      )}
+      {step && early && (
+        <p class="doux" style={{ marginTop: 18 }}>
+          Vous pourrez signaler votre départ à partir de {time(opens)}
+          {local(opens).date === local(now()).date ? '' : `, ${day(local(opens).date).toLowerCase()}`}.
+        </p>
+      )}
+      {step && !early && (
         <div class="section pile" style={{ marginTop: 20 }}>
           <Button onClick={() => advance(step.to)}>{step.text}</Button>
           {r.status === 'approaching' && <Guide goal={goal} />}

@@ -1,7 +1,8 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect } from 'preact/hooks';
-import { Confirm, Messages } from './design/ui.tsx';
-import { accountId, me, ready, setSpace, space, useData } from './platform/session.ts';
+import { NAME } from './design/brand.tsx';
+import { Button, Confirm, Messages } from './design/ui.tsx';
+import { accountId, loadMe, me, online, ready, setSpace, space, unreachable, useData } from './platform/session.ts';
 import { go, path } from './router.ts';
 import { Advantages } from './screens/client/advantages.tsx';
 import { Reserve } from './screens/client/reserve.tsx';
@@ -81,6 +82,21 @@ function OpenRide({ id }: { id: string }) {
   return null;
 }
 
+/** Serveur injoignable à l'ouverture : l'application le dit et réessaie, au lieu de rester vide. */
+const Unreachable = () => (
+  <main class="ecran">
+    <h1 class="t1 titre">{NAME} ne répond pas</h1>
+    <p class="sous-titre">
+      {online.value
+        ? 'Le service est peut-être en maintenance. L’application réessaie toute seule.'
+        : 'Votre téléphone est hors connexion. Vos courses reviendront avec le réseau.'}
+    </p>
+    <div class="section">
+      <Button onClick={loadMe}>Réessayer maintenant</Button>
+    </div>
+  </main>
+);
+
 const home = () => {
   if (space.value === 'ops') return 'pilotage';
   if (space.value === 'driver') return me.value?.driver?.status === 'verified' ? 'agenda' : 'dossier';
@@ -98,7 +114,8 @@ export function App() {
   useEffect(() => {
     if (redirect) go(home(), true);
   }, [redirect]);
-  if (!ready.value || redirect || (signed && !m)) return null;
+  if (!ready.value || redirect) return null;
+  if (signed && !m) return unreachable.value ? <Unreachable /> : null;
   const tab = isTab(p);
   let screen: ComponentChildren;
   if (found && allowed) screen = found.view(...(found.match as RegExpExecArray).slice(1));

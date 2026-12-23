@@ -245,6 +245,17 @@ export function scenarios(makeStore: () => Promise<Store>) {
     assert.equal(vouchers[0].status, 'used');
   });
 
+  test('départ du chauffeur : il se signale dans les trois heures qui précèdent, pas la veille', async () => {
+    const w = await world();
+    const karim = await w.driver('Karim');
+    const claire = await w.client('Claire', { invitedBy: karim.slug });
+    const ride = await w.book(claire, { date: WED, hour: 14, driverId: karim.id });
+    await w.accept(karim.id);
+    await assert.rejects(w.call(karim.id, 'driver.advance', { id: ride.id, to: 'approaching' }), refuses('wrong_state'));
+    w.goto(WED, 11);
+    assert.equal((await w.call(karim.id, 'driver.advance', { id: ride.id, to: 'approaching' })).status, 'approaching');
+  });
+
   test('client absent : signalement possible après 15 minutes seulement', async () => {
     const w = await world();
     const karim = await w.driver('Karim');

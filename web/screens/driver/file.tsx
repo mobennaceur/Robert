@@ -21,7 +21,8 @@ const WHY: Record<string, string> = {
 /** Dossier professionnel : ce que la loi demande avant la première course. */
 export function DriverFile() {
   const { data } = useData('driver.get');
-  const [edit, setEdit] = useState<'company' | 'vehicle' | DocumentKind | null>(null);
+  const [edit, setEdit] = useState<'company' | 'vehicle' | null>(null);
+  const [piece, setPiece] = useState<DocumentKind | null>(null);
   if (!data)
     return (
       <Screen cap="Dossier" parent="compte" right={<span />}>
@@ -77,7 +78,7 @@ export function DriverFile() {
                     ? `Valable jusqu’au ${plainDate(f.expiresOn)}`
                     : 'Acceptée'
               }
-              onClick={() => setEdit(f.kind)}
+              onClick={() => setPiece(f.kind)}
             />
           );
         })}
@@ -124,11 +125,7 @@ export function DriverFile() {
       )}
       <CompanySheet file={data} open={edit === 'company'} onClose={() => setEdit(null)} />
       <VehicleSheet file={data} open={edit === 'vehicle'} onClose={() => setEdit(null)} />
-      <DocumentSheet
-        file={data}
-        kind={edit && edit !== 'company' && edit !== 'vehicle' ? edit : null}
-        onClose={() => setEdit(null)}
-      />
+      <DocumentSheet file={data} kind={piece} onClose={() => setPiece(null)} />
     </Screen>
   );
 }

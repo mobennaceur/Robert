@@ -119,6 +119,10 @@ export const me = async (ctx: Ctx) => {
   };
 };
 
+/** Services de notification des navigateurs. Toute autre adresse est refusée : le serveur ne doit pas écrire à n'importe quelle machine. */
+const PUSH_SERVICES =
+  /^https:\/\/([\w-]+\.)*(push\.apple\.com|fcm\.googleapis\.com|jmt17\.google\.com|push\.services\.mozilla\.com|notify\.windows\.com)\//;
+
 export const accountOps = {
   'account.register': op({
     method: 'POST',
@@ -194,15 +198,17 @@ export const accountOps = {
     },
   }),
   'session.close': op({
-    method: 'DELETE',
-    path: '/v1/sessions',
+    method: 'POST',
+    path: '/v1/sessions/close',
     role: 'user',
     tag: 'Comptes',
-    summary: 'Ferme la session en cours, ou toutes les sessions du compte.',
-    input: s.obj({ everywhere: s.opt(s.bool()) }),
+    summary: 'Ferme la session en cours, ou toutes les sessions du compte. L’appareil cité ne reçoit plus de notification.',
+    input: s.obj({ everywhere: s.opt(s.bool()), endpoint: s.opt(s.text({ max: 600 })) }),
     run: async (ctx, i) => {
       const mine = await ctx.tx.find('session', { accountId: ctx.me.id });
       for (const x of mine) if (i.everywhere || x.id === ctx.sessionId) await ctx.tx.remove('session', x.id);
+      for (const p of await ctx.tx.find('push', { accountId: ctx.me.id }))
+        if (i.everywhere || p.endpoint === i.endpoint) await ctx.tx.remove('push', p.id);
       return { closed: true };
     },
   }),
@@ -411,13 +417,13 @@ export const accountOps = {
     tag: 'Notifications',
     summary: 'Enregistre un appareil pour les notifications système.',
     input: s.obj({
-      endpoint: s.text({ max: 600, pattern: /^https:\/\// }),
+      endpoint: s.text({ max: 600, pattern: PUSH_SERVICES }),
       p256dh: s.text({ max: 200 }),
       auth: s.text({ max: 60 }),
     }),
     run: async (ctx, i) => {
-      const mine = await ctx.tx.find('push', { accountId: ctx.me.id });
-      for (const p of mine) if (p.endpoint === i.endpoint) await ctx.tx.remove('push', p.id);
+      // Un téléphone n'est lié qu'au dernier compte ouvert : l'ancien n'y affiche plus rien.
+      for (const p of await ctx.tx.find('push', { endpoint: i.endpoint })) await ctx.tx.remove('push', p.id);
       await ctx.tx.insert('push', {
         id: ctx.id(),
         accountId: ctx.me.id,

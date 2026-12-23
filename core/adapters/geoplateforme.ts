@@ -1,17 +1,17 @@
 import { AppError } from '../api/errors.ts';
-import { type Address, inFrance, type Line, type Point, type Route, simplify } from '../domain/geo.ts';
+import { type Address, inFrance, type Line, type Point, type Route, roughRoute, simplify } from '../domain/geo.ts';
 import type { Geo } from '../ports.ts';
 
 /**
  * Adresses et itinéraires de la Géoplateforme de l'IGN : service public, gratuit, sans clé.
  * Pour changer de fournisseur, il suffit d'écrire un autre objet conforme à l'interface Geo.
  */
-const BASE = 'https://data.geopf.fr';
+const PUBLIC = 'https://data.geopf.fr';
 const TIMEOUT_MS = 8_000;
 
-async function read(path: string): Promise<any> {
+async function ask(url: string): Promise<any> {
   try {
-    const answer = await fetch(`${BASE}${path}`, {
+    const answer = await fetch(url, {
       signal: AbortSignal.timeout(TIMEOUT_MS),
       headers: { accept: 'application/json' },
     });
@@ -47,10 +47,11 @@ export function toAddress(feature: any): (Address & { rank: number; key: string 
   return { label: p.label, lat, lon, rank: p.score ?? 0, key: p.label };
 }
 
-export const geoplateforme: Geo = {
+/** `base` permet de viser une autre installation du même service, ou une imitation pendant les essais. */
+export const makeGeo = (base = PUBLIC): Geo => ({
   async search(text, near) {
     const bias = near ? `&lat=${near.lat.toFixed(4)}&lon=${near.lon.toFixed(4)}` : '';
-    const found = await read(`/geocodage/search?q=${encodeURIComponent(text)}&index=address,poi&limit=10${bias}`);
+    const found = await ask(`${base}/geocodage/search?q=${encodeURIComponent(text)}&index=address,poi&limit=10${bias}`);
     const out = new Map<string, ReturnType<typeof toAddress> & object>();
     for (const f of found.features ?? []) {
       const a = toAddress(f);
@@ -62,18 +63,31 @@ export const geoplateforme: Geo = {
       .map(({ label, lat, lon }) => ({ label, lat, lon }));
   },
   async reverse(point: Point) {
-    const found = await read(`/geocodage/reverse?lon=${point.lon.toFixed(5)}&lat=${point.lat.toFixed(5)}&index=address&limit=1`);
+    const found = await ask(
+      `${base}/geocodage/reverse?lon=${point.lon.toFixed(5)}&lat=${point.lat.toFixed(5)}&index=address&limit=1`,
+    );
     const a = toAddress(found.features?.[0]);
     // Le point exact est gardé : l'adresse la plus proche ne sert que de libellé.
     return a ? { label: a.label, ...point } : null;
   },
   async route(from: Point, to: Point): Promise<Route> {
     const at = (p: Point) => `${p.lon.toFixed(5)},${p.lat.toFixed(5)}`;
-    const r = await read(
-      `/navigation/itineraire?resource=bdtopo-osrm&start=${at(from)}&end=${at(to)}&profile=car&optimization=fastest&geometryFormat=geojson&getSteps=false&distanceUnit=meter&timeUnit=second&crs=EPSG:4326`,
+    const r = await ask(
+      `${base}/navigation/itineraire?resource=bdtopo-osrm&start=${at(from)}&end=${at(to)}&profile=car&optimization=fastest&geometryFormat=geojson&getSteps=false&distanceUnit=meter&timeUnit=second&crs=EPSG:4326`,
     );
     const line = r.geometry?.coordinates as Line | undefined;
     if (!line || line.length < 2 || !(r.distance > 0)) throw new AppError('geo_unavailable');
     return { distanceM: Math.round(r.distance), durationS: Math.round(r.duration), line: simplify(line), estimated: false };
   },
-};
+});
+export const geoplateforme = makeGeo();
+
+/** Un trajet reste réservable quand le service d'itinéraire ne répond pas : la distance est alors annoncée comme estimée. */
+export const orRough = (geo: Geo, warn: (error: unknown) => void = () => undefined): Geo => ({
+  ...geo,
+  route: (from, to) =>
+    geo.route(from, to).catch((error) => {
+      warn(error);
+      return roughRoute(from, to);
+    }),
+});

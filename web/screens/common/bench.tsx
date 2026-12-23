@@ -222,7 +222,7 @@ const NEXT: Partial<Record<RideView['status'], string>> = {
 function LiveRide({ ride: r, busy, act }: { ride: RideView; busy: boolean; act: (w: () => Promise<unknown>) => Promise<void> }) {
   const s = STATUS[r.status];
   const running = moving.value?.rideId === r.id;
-  const soon = Date.parse(r.pickupAt) - Date.parse(now()) > 30 * 60_000;
+  const later = Date.parse(r.pickupAt) - Date.parse(now()) > 30 * 60_000;
   return (
     <div class="bloc" style={{ marginBottom: 12 }}>
       <div class="rang entre">
@@ -234,7 +234,7 @@ function LiveRide({ ride: r, busy, act }: { ride: RideView; busy: boolean; act: 
         {r.driver ? `, avec ${r.driver.name}` : r.asked ? `, demandé à ${r.asked.name}` : ''}
       </p>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
-        {r.status === 'confirmed' && soon && (
+        {r.status === 'confirmed' && later && (
           <Button
             small
             disabled={busy}
@@ -263,10 +263,9 @@ function LiveRide({ ride: r, busy, act }: { ride: RideView; busy: boolean; act: 
             </Button>
           </>
         )}
-        {NEXT[r.status] && (
+        {NEXT[r.status] && !(r.status === 'confirmed' && later) && (
           <Button
             small
-            kind={soon && r.status === 'confirmed' ? 'calme' : undefined}
             disabled={busy}
             onClick={() =>
               act(async () => {

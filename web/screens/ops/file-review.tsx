@@ -53,9 +53,12 @@ export function FileReview({ id }: { id: string }) {
           <div class="pile pile-5">
             {documents.map((f) => (
               <div key={f.id} class="bloc">
-                <div class="rang entre">
-                  <b class="fort">{documentLabel(f.kind)}</b>
-                  <span class={`petit ${f.status === 'accepted' ? 'cyan' : f.status === 'rejected' ? 'danger' : 'orange'}`}>
+                <div class="rang entre haut">
+                  <b class="fort plein">{documentLabel(f.kind)}</b>
+                  <span
+                    class={`petit ${f.status === 'accepted' ? 'cyan' : f.status === 'rejected' ? 'danger' : 'orange'}`}
+                    style={{ whiteSpace: 'nowrap' }}
+                  >
                     {f.status === 'accepted' ? 'Acceptée' : f.status === 'rejected' ? 'Refusée' : 'À vérifier'}
                   </span>
                 </div>
@@ -80,14 +83,11 @@ export function FileReview({ id }: { id: string }) {
                   </p>
                 )}
                 <div class="paire" style={{ marginTop: 12 }}>
-                  <Button
-                    small
-                    kind={f.status === 'accepted' ? 'calme' : undefined}
-                    disabled={f.status === 'accepted'}
-                    onClick={() => call('ops.document', { id: f.id, accept: true })}
-                  >
-                    Accepter
-                  </Button>
+                  {f.status !== 'accepted' && (
+                    <Button small onClick={() => call('ops.document', { id: f.id, accept: true })}>
+                      Accepter
+                    </Button>
+                  )}
                   <Button
                     small
                     kind="calme"

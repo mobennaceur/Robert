@@ -18,6 +18,14 @@ export async function subscribePush(): Promise<boolean> {
   return true;
 }
 
+/** À la déconnexion : ce téléphone n'affiche plus rien pour ce compte. */
+export async function dropPush(): Promise<string | undefined> {
+  const worker = await navigator.serviceWorker?.getRegistration();
+  const s = await worker?.pushManager?.getSubscription();
+  await s?.unsubscribe();
+  return s?.endpoint;
+}
+
 /** À l'ouverture de l'application : une autorisation déjà donnée suffit, l'inscription est simplement rafraîchie. */
 export function renewPush() {
   if (token.value && noticesAllowed()) subscribePush().catch(() => undefined);

@@ -3,6 +3,7 @@ import { Monogram, Wordmark } from '../../design/brand.tsx';
 import { Icon } from '../../design/icons.tsx';
 import { Button, Link, run, toast } from '../../design/ui.tsx';
 import { enter, known, mode } from '../../platform/session.ts';
+import { Restore } from './restore.tsx';
 import { Portrait } from './screen.tsx';
 
 const Turn = ({ warm }: { warm: boolean }) => (
@@ -95,9 +96,12 @@ export function Welcome() {
                 J’ai déjà un compte
               </Button>
             ) : (
-              <Button kind="calme" icon="flask" onClick={discover} disabled={progress !== null}>
-                {progress === null ? 'Essai avec données fictives' : `Préparation, ${Math.round(progress * 100)} %`}
-              </Button>
+              <>
+                <Button kind="calme" icon="flask" onClick={discover} disabled={progress !== null}>
+                  {progress === null ? 'Essai avec données fictives' : `Préparation, ${Math.round(progress * 100)} %`}
+                </Button>
+                <Restore first />
+              </>
             )}
           </>
         )}

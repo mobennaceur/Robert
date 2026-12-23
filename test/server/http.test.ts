@@ -257,12 +257,17 @@ describe('API HTTP', { skip }, () => {
     const lea = await signup('Lea');
     await http('POST', '/v1/push', {
       token: lea.token,
-      body: { endpoint: 'https://push.example/1', p256dh: 'cle', auth: 'secret' },
+      body: { endpoint: 'https://web.push.apple.com/1', p256dh: 'cle', auth: 'secret' },
     });
     await http('POST', '/v1/push', {
       token: lea.token,
-      body: { endpoint: 'https://push.example/2', p256dh: 'cle', auth: 'secret' },
+      body: { endpoint: 'https://web.push.apple.com/2', p256dh: 'cle', auth: 'secret' },
     });
+    const forbidden = await http('POST', '/v1/push', {
+      token: lea.token,
+      body: { endpoint: 'https://169.254.169.254/latest', p256dh: 'cle', auth: 'secret' },
+    });
+    assert.equal(forbidden.status, 400, 'une adresse qui n’est pas un service de notification est refusée');
     const keys = {
       publicKey: 'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM',
       privateKey: 'tUxbf-Ls4JMl4Y5LdFJQ0cNhVdmVuUy6nUvXGHkUoa0',
@@ -288,7 +293,17 @@ describe('API HTTP', { skip }, () => {
       1,
     );
     assert.deepEqual(JSON.parse(seen[0]), { title: 'Course confirmée', body: 'Karim', hash: '#/ouvrir/r1' });
-    assert.equal((await app.store.tx((tx) => tx.find('push', { accountId: lea.accountId }))).length, 1);
+    const devices = (id: string) => app.store.tx((tx) => tx.find('push', { accountId: id }));
+    assert.equal((await devices(lea.accountId)).length, 1);
+
+    // Le même téléphone ouvre un autre compte : le premier n'y affiche plus rien. À la déconnexion, le second non plus.
+    const max = await signup('Max');
+    const endpoint = 'https://web.push.apple.com/1';
+    await http('POST', '/v1/push', { token: max.token, body: { endpoint, p256dh: 'cle', auth: 'secret' } });
+    assert.deepEqual([(await devices(lea.accountId)).length, (await devices(max.accountId)).length], [0, 1]);
+    assert.equal((await http('POST', '/v1/sessions/close', { token: max.token, body: { endpoint } })).status, 200);
+    assert.equal((await devices(max.accountId)).length, 0);
+    assert.equal((await http('GET', '/v1/me', { token: max.token })).status, 401);
   });
 });
 

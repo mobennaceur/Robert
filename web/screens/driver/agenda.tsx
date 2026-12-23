@@ -51,7 +51,7 @@ export function Agenda() {
             type="button"
             class="jour"
             aria-current={d === date ? 'date' : undefined}
-            aria-label={day(d)}
+            aria-label={`${shortDay(d)} ${Number(d.slice(8))}, ${day(d)}${data?.days.includes(d) ? ', des courses prévues' : ''}`}
             onClick={() => setDate(d)}
             ref={d === today ? scrollStart : undefined}
           >
@@ -151,10 +151,10 @@ function DayRibbon({ data }: { data: Day }) {
               </span>
               <span class="petit doux coupe" style={{ display: 'block', marginTop: 3 }}>
                 depuis {place(r.from.label)}
-                {i > 0 || r.approachMin ? `, approche ${r.approachMin} min` : ''}
               </span>
               <span class="petit" style={{ display: 'block', marginTop: 3 }}>
                 {r.passenger.name}
+                {r.approachMin > 0 && <span class="doux">, approche {r.approachMin} min</span>}
                 {r.status !== 'confirmed' && <span class={STATUS[r.status].tone}> · {STATUS[r.status].text}</span>}
               </span>
             </span>

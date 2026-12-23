@@ -261,6 +261,7 @@ export const INDEXES: [TableName, string[], unique?: boolean][] = [
   ['offer', ['partnerId', 'code'], true],
   ['notice', ['accountId', 'at']],
   ['push', ['accountId']],
+  ['push', ['endpoint'], true],
   ['ticket', ['status']],
   ['audit', ['at']],
 ];

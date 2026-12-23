@@ -5,7 +5,7 @@ import { setTheme, type ThemeChoice, themeChoice } from '../../design/theme.ts';
 import { Button, Choice, confirm, Field, Notice, Row, Sheet, Switch, toast } from '../../design/ui.tsx';
 import { phone, place, plural } from '../../format.ts';
 import { askNotices, installed, isApple, noticesAllowed, saveFile } from '../../platform/native.ts';
-import { subscribePush } from '../../platform/push.ts';
+import { dropPush, subscribePush } from '../../platform/push.ts';
 import {
   call,
   known,
@@ -22,6 +22,7 @@ import {
 } from '../../platform/session.ts';
 import { go } from '../../router.ts';
 import { SavePlace } from './address.tsx';
+import { Restore } from './restore.tsx';
 import { Screen } from './screen.tsx';
 
 declare const __VERSION__: string;
@@ -155,7 +156,8 @@ export function Account() {
             icon="exit"
             title="Se déconnecter"
             onClick={async () => {
-              await call('session.close', {}).catch(() => undefined);
+              const endpoint = await dropPush().catch(() => undefined);
+              await call('session.close', { endpoint }).catch(() => undefined);
               leave();
               go('', true);
             }}
@@ -241,7 +243,7 @@ function Travel({ onAddPlace }: { onAddPlace: () => void }) {
             />
           </div>
           <Field
-            label={`Température, ${c.preferences.temperature} °C`}
+            label="Température"
             value={String(c.preferences.temperature)}
             onInput={(v) => save({ temperature: Number(v) })}
             options={Array.from({ length: 9 }, (_, i) => [String(17 + i), `${17 + i} °C`] as const)}
@@ -360,24 +362,6 @@ function ServerSheet({ open, onClose }: { open: boolean; onClose: () => void }) 
 }
 
 function Backup() {
-  const restore = async (file: File) => {
-    if (
-      !(await confirm({
-        title: 'Remplacer les données ?',
-        text: 'Tout ce qui est dans ce téléphone sera remplacé par le contenu du fichier.',
-        yes: 'Remplacer',
-      }))
-    )
-      return;
-    try {
-      await localPlatform().restore(await file.text());
-    } catch {
-      return toast('Ce fichier n’est pas une sauvegarde de ROBERT.', { bad: true });
-    }
-    leave();
-    location.hash = '#/';
-    location.reload();
-  };
   return (
     <>
       <Row
@@ -392,19 +376,7 @@ function Backup() {
           )
         }
       />
-      <label class="ligne" style={{ cursor: 'pointer' }}>
-        <span class="plein">
-          <span class="fort" style={{ display: 'block', fontSize: '1.03rem' }}>
-            Reprendre une sauvegarde
-          </span>
-        </span>
-        <input
-          type="file"
-          accept="application/json,.json"
-          class="sr"
-          onChange={(e) => (e.target as HTMLInputElement).files?.[0] && restore((e.target as HTMLInputElement).files![0])}
-        />
-      </label>
+      <Restore />
     </>
   );
 }

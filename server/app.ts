@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import pg from 'pg';
-import { geoplateforme } from '../core/adapters/geoplateforme.ts';
+import { makeGeo, orRough } from '../core/adapters/geoplateforme.ts';
 import { wikipedia } from '../core/adapters/wikipedia.ts';
 import { Platform } from '../core/api/index.ts';
 import { type AppEvent, type Geo, randomId, type Sights } from '../core/ports.ts';
@@ -39,7 +39,9 @@ export async function openApp(config: Config, log: Log, outside: { geo?: Geo; si
     id: randomId,
     hash,
     verify,
-    geo: outside.geo ?? geoplateforme,
+    geo: orRough(outside.geo ?? makeGeo(config.geoUrl), (error) =>
+      log('warn', 'itinéraire indisponible, distance estimée', { error }),
+    ),
     sights: outside.sights ?? wikipedia,
     emit,
     log,

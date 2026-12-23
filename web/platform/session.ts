@@ -27,6 +27,8 @@ export const me = signal<Output<'me'> | null>(null);
 export const known = signal<Known[]>([]);
 export const online = signal(navigator.onLine);
 export const linked = signal(false);
+/** Le profil n'a pas pu être lu : le serveur ne répond pas. */
+export const unreachable = signal(false);
 /** Avance à chaque changement : les écrans ouverts relisent alors leurs données. */
 export const version = signal(0);
 
@@ -93,7 +95,10 @@ export async function start() {
     document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && beat());
     beat();
   }
-  addEventListener('online', () => (online.value = true));
+  addEventListener('online', () => {
+    online.value = true;
+    if (unreachable.value) loadMe();
+  });
   addEventListener('offline', () => (online.value = false));
   ready.value = true;
 }
@@ -125,9 +130,12 @@ export async function call<N extends OpName>(name: N, input: Input<N> = {} as In
 /** Une lecture ne relance pas les écrans. Le calcul d'un prix et l'envoi d'une position non plus. */
 const reads = (name: string) => ROUTES[name]?.[0] === 'GET' || name === 'quotes.create' || name === 'driver.position';
 
+let retry: ReturnType<typeof setTimeout> | undefined;
 export async function loadMe() {
+  clearTimeout(retry);
   try {
     me.value = await call('me');
+    unreachable.value = false;
     // Première ouverture de l'espace chauffeur : son dossier est créé avec des valeurs de départ.
     if (me.value.roles.includes('driver') && !me.value.driver) {
       await call('driver.get');
@@ -138,8 +146,10 @@ export async function loadMe() {
     if (space.value === 'driver' && !roles.includes('driver')) setSpace('client');
   } catch (error) {
     const code = (error as { code?: string }).code;
-    // Hors connexion, la session est gardée : seule une session refusée est fermée.
-    if (code === 'auth_required' || code === 'not_found') leave();
+    // Hors connexion, la session est gardée et l'application réessaie : seule une session refusée est fermée.
+    if (code === 'auth_required' || code === 'not_found') return leave();
+    unreachable.value = true;
+    retry = setTimeout(() => token.value && loadMe(), 5_000);
   }
 }
 

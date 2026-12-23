@@ -1,0 +1,86 @@
+"""Mode autonome : l'application seule, sans serveur, avec le banc d'essai."""
+import json
+import unittest
+
+from harness import BROWSER, Case, expect
+
+
+class Local(Case):
+    def demo(self):
+        p = self.phone().open()
+        p.tap('Essai avec données fictives')
+        return p.at('trajets', timeout=40_000).see('données fictives')
+
+    @staticmethod
+    def role(p, name):
+        p.go('essai')
+        p.page.locator('button.ligne', has_text=name).first.click()
+        p.page.wait_for_timeout(300)
+        return p
+
+    def test_first_opening_is_empty_and_private(self):
+        p = self.phone().open()
+        p.see('Je voyage').see('Je conduis').see('Essai avec données fictives')
+        p.tap('Je voyage').at('inscription/client').see('Aucun serveur ne les reçoit')
+        p.fill('Prénom', 'Claire').fill('Nom', 'Martin').fill('Téléphone', '12').tap('Continuer')
+        expect(p.page.locator('[aria-invalid=true]')).to_have_count(1)
+        p.fill('Téléphone', '06 98 76 54 32').tap('Continuer').at('reserver').see('Où allons-nous, Claire')
+        self.assertEqual(p.requests, [], 'aucun service extérieur n’est appelé avant une recherche d’adresse')
+        # Le compte est toujours là après une fermeture.
+        p.page.reload()
+        p.at('reserver').see('Où allons-nous, Claire')
+
+    def test_ride_from_request_to_invoice(self):
+        p = self.demo()
+        p.go('reserver')
+        p.page.locator('.habitude').first.click()
+        p.see('Prix ferme').tap('Demander à').at('trajet/').see('Demande envoyée à')
+        ride = p.page.url.split('/')[-1]
+        self.role(p, 'Karim').go('demandes').see('Votre client').tap('nets pour vous').see('Frais techniques').tap('Fermer')
+        p.go(f'course/{ride}').tap('Répondre à la demande').at('demandes')
+        mine = p.page.locator('.demande', has_text='Vincennes')
+        mine.get_by_role('button', name='Accepter').click()
+        expect(mine).to_have_count(0)
+
+        # Trop tôt pour partir : l'application donne l'heure. Vingt minutes avant, le départ devient possible.
+        p.go(f'course/{ride}').see('Vous pourrez signaler votre départ')
+        p.go('essai').see('Banc d’essai')
+        p.page.locator('.bloc', has_text='Claire').get_by_role('button', name='Aller 20 min avant le départ').last.click()
+        p.go(f'course/{ride}').tap('Je pars chercher le client').tap('Je suis arrivé').tap('Le client est à bord').tap('Terminer la course').confirm('Terminer la course')
+        p.see('Course terminée').tap('Facture').at('facture/').see('TVA')
+        self.role(p, 'Claire').go(f'trajet/{ride}').see('Course terminée').see('ajoutés à votre compteur')
+
+    def test_backup_moves_to_another_phone(self):
+        p = self.demo()
+        p.go('compte')
+        with p.page.expect_download() as d:
+            p.tap('Sauvegarder')
+        text = open(d.value.path(), encoding='utf-8').read()
+        self.assertEqual(json.loads(text)['app'], 'robert')
+
+        q = self.phone().open()
+        q.tap('Je voyage').fill('Prénom', 'Léa').fill('Nom', 'Petit').fill('Téléphone', '0698765432').tap('Continuer').at('reserver').go('compte')
+        q.page.locator('input[type=file]').set_input_files({'name': 'copie.json', 'mimeType': 'application/json', 'buffer': text.encode()})
+        q.confirm('Remplacer').see('Claire', timeout=15_000)
+        # Un téléphone neuf reprend la sauvegarde dès l'accueil, sans créer de compte.
+        r = self.phone().open()
+        r.page.locator('input[type=file]').set_input_files({'name': 'copie.json', 'mimeType': 'application/json', 'buffer': text.encode()})
+        r.see('Claire', timeout=15_000)
+
+    def test_text_is_never_read_as_code(self):
+        p = self.phone().open('inscription/client')
+        p.fill('Prénom', '<img src=x onerror=alert(1)>').fill('Nom', '"><script>alert(2)</script>').fill('Téléphone', '0698765432').tap('Continuer').at('reserver')
+        self.assertEqual(p.page.locator('main img[src=x], main script').count(), 0)
+        p.see('<img src=x onerror=alert(1)>')
+
+    @unittest.skipIf(BROWSER != 'chromium', 'la coupure du réseau se simule avec Chromium')
+    def test_opens_and_books_without_network(self):
+        p = self.demo()
+        p.page.evaluate('navigator.serviceWorker.ready.then(() => 0)')
+        p.context.set_offline(True)
+        p.requests.down = True
+        p.page.reload()
+        p.at('trajets').see('Hors connexion')
+        p.go('reserver')
+        p.page.locator('.habitude').first.click()
+        p.see('Le prix repose sur une distance estimée').tap('Demander à').at('trajet/').see('Demande envoyée à')

@@ -65,16 +65,13 @@ function AccountButton() {
   const m = me.value;
   if (!m) return <span />;
   return (
-    <a
-      href="#/compte"
-      aria-label={`Compte de ${m.firstName}`}
-      style={{ textDecoration: 'none', position: 'relative', display: 'block' }}
-    >
+    <a href="#/compte" style={{ textDecoration: 'none', position: 'relative', display: 'block' }}>
+      <span class="sr">Compte de {m.firstName}</span>
       <Portrait name={m.firstName} small warm={space.value === 'client'} />
       {m.unread > 0 && (
         <span class="compte-rendu" style={{ top: -5, left: 'auto', right: -5 }}>
           {m.unread}
-          <span class="sr"> notifications non lues</span>
+          <span class="sr">{m.unread > 1 ? ' notifications non lues' : ' notification non lue'}</span>
         </span>
       )}
     </a>

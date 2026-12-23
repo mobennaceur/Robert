@@ -53,7 +53,7 @@ export function Clients() {
                 }
                 end={
                   c.phone ? (
-                    <a class="lien" href={`tel:${c.phone}`} aria-label={`Appeler ${c.name}`}>
+                    <a class="lien" href={`tel:${c.phone}`} aria-label={`Appeler ${c.name}, ${phone(c.phone)}`}>
                       {phone(c.phone)}
                     </a>
                   ) : null

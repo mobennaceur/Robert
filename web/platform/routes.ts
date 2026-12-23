@@ -3,7 +3,7 @@ export const ROUTES: Record<string, readonly [string, string]> = {
   'account.register': ['POST', '/v1/accounts'],
   'account.addRole': ['POST', '/v1/me/roles'],
   'session.open': ['POST', '/v1/sessions'],
-  'session.close': ['DELETE', '/v1/sessions'],
+  'session.close': ['POST', '/v1/sessions/close'],
   me: ['GET', '/v1/me'],
   'me.update': ['PATCH', '/v1/me'],
   'me.client': ['PATCH', '/v1/me/client'],

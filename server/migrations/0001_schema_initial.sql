@@ -344,6 +344,7 @@ CREATE INDEX offer_ride_id_idx ON "offer" ("ride_id");
 CREATE UNIQUE INDEX offer_partner_id_code_idx ON "offer" ("partner_id", "code");
 CREATE INDEX notice_account_id_at_idx ON "notice" ("account_id", "at");
 CREATE INDEX push_account_id_idx ON "push" ("account_id");
+CREATE UNIQUE INDEX push_endpoint_idx ON "push" ("endpoint");
 CREATE INDEX ticket_status_idx ON "ticket" ("status");
 CREATE INDEX audit_at_idx ON "audit" ("at");
 CREATE INDEX proposal_pending_idx ON "proposal" ("expires_at") WHERE "answer" = 'pending';
