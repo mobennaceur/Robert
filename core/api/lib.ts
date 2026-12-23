@@ -79,6 +79,8 @@ export type DriverCard = {
   seats: number;
   registryNumber: string;
   legalName: string;
+  siren: string;
+  address: string;
   payLink: string | null;
 };
 
@@ -98,6 +100,8 @@ export async function driverCard(ctx: Ctx, driver: Driver): Promise<DriverCard> 
     seats: v?.seats ?? 4,
     registryNumber: driver.registryNumber,
     legalName: driver.legalName,
+    siren: driver.siren,
+    address: driver.address,
     payLink: driver.payLink,
   };
 }
@@ -127,6 +131,8 @@ export async function rideView(ctx: Ctx, ride: Ride, viewer: Viewer) {
   const recent = ACTIVE.includes(status) || (ride.times.completed && ms(ctx.now) - ms(ride.times.completed) < DAY);
   const card = ride.driverCard as DriverCard | null;
   const showPhones = viewer === 'operator' || recent;
+  const booker = await ctx.tx.get('client', ride.clientId);
+  const person = await ctx.tx.get('account', ride.clientId);
   const owed = ['cancelled', 'noshow'].includes(status) ? ride.cancelFee : status === 'taxi' ? 0 : ride.price + ride.waitingFee;
   return {
     id: ride.id,
@@ -150,6 +156,8 @@ export async function rideView(ctx: Ctx, ride: Ride, viewer: Viewer) {
     wishes: viewer === 'driver' ? await wishes(ctx, ride) : null,
     company: ride.company,
     passenger: { name: ride.passenger.name as string, phone: showPhones ? (ride.passenger.phone as string | null) : null },
+    /** Personne ou entreprise qui a réservé. Le justificatif de réservation doit la nommer. */
+    bookedBy: booker?.company ?? (person ? `${person.firstName} ${person.lastName}`.trim() : ''),
     driver: card ? { ...card, phone: showPhones ? card.phone : null } : null,
     position: live?.position ?? null,
     asked: asked ? { id: asked.id, name: asked.displayName, until: pending!.expiresAt, reason: pending!.reason } : null,

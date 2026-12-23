@@ -13,7 +13,7 @@ export type PilotFacts = {
 };
 export type Check = { id: string; value: number; target: number; unit: 'count' | 'rate' | 'cents'; ok: boolean; stop: boolean };
 
-/** Les six conditions de la porte 0. Sous la moitié d'une cible, la règle demande d'arrêter ou de changer de modèle. */
+/** Les sept mesures de la porte 0. Sous la moitié d'une cible, la règle demande d'arrêter ou de changer de modèle. */
 export function gateZero(f: PilotFacts): Check[] {
   const p = PARAMS.pilot;
   const check = (id: string, value: number, target: number, unit: Check['unit']): Check => ({

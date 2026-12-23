@@ -2,6 +2,7 @@ import { fail } from '../api/errors.ts';
 import { complete, confirm } from '../api/flow.ts';
 import type { Platform } from '../api/index.ts';
 import { driverCard, must, myDriver, notify, type Ride, vehicleOf } from '../api/lib.ts';
+import { phoneField } from '../api/operations/account.ts';
 import { address, options } from '../api/operations/booking.ts';
 import { clientByPhone } from '../api/operations/driver.ts';
 import { type Infer, type Schema, s } from '../api/schema.ts';
@@ -30,7 +31,7 @@ const CARD = s.tuple([
   id(),
   s.text({ max: 60, pattern: /^[a-z0-9-]+$/ }),
   s.text({ max: 60 }),
-  s.orNull(short(20)),
+  s.orNull(phoneField()),
   s.tuple([short(40), short(40), short(30), s.int(0, 3), s.int(1, 8), s.int(0, 10)]),
   s.tuple([cents(5_000), cents(1_000), cents(300), cents(20_000), s.int(0, 100), cents(300), s.int(0, 60)]),
   s.orNull(secure()),
@@ -53,7 +54,7 @@ const REQUEST = s.obj({
     payMethod: s.oneOf(['onboard', 'link']),
     createdAt: s.when(),
   }),
-  who: s.obj({ firstName: short(), lastName: short(), phone: short(20) }),
+  who: s.obj({ firstName: short(), lastName: short(), phone: phoneField() }),
 });
 const ANSWER = s.obj({
   v: s.int(1, 1),
@@ -66,7 +67,7 @@ const ANSWER = s.obj({
       id: id(),
       slug: short(),
       name: short(),
-      phone: s.orNull(short(20)),
+      phone: s.orNull(phoneField()),
       car: short(90),
       color: short(30),
       plate: short(15),
@@ -74,6 +75,8 @@ const ANSWER = s.obj({
       seats: s.int(1, 8),
       registryNumber: short(),
       legalName: short(120),
+      siren: short(9),
+      address: short(200),
       payLink: s.orNull(secure()),
     }),
   ),
@@ -200,7 +203,7 @@ export async function requestLink(
         payMethod: r.payMethod as 'onboard' | 'link',
         createdAt: r.createdAt,
       },
-      who: { firstName, lastName: rest.join(' '), phone: r.passenger.phone ?? '' },
+      who: { firstName, lastName: rest.join(' '), phone: r.passenger.phone as string },
     };
     const driver = await must(ctx, 'driver', r.chosenDriverId);
     return {
@@ -225,7 +228,7 @@ export async function openRequest(platform: Platform, driverId: string, text: st
     await ctx.tx.insert('ride', {
       ...r,
       clientId: client.id,
-      passenger: { name: `${who.firstName} ${who.lastName}`.trim(), phone: who.phone || null },
+      passenger: { name: `${who.firstName} ${who.lastName}`.trim(), phone: who.phone },
       line: route.line,
       detail: price({
         tariff: driver.tariff,

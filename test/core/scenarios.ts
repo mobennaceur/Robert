@@ -245,6 +245,38 @@ export function scenarios(makeStore: () => Promise<Store>) {
     assert.equal(vouchers[0].status, 'used');
   });
 
+  test('justificatif de réservation : exploitant, SIREN et client, même quand le passager est une autre personne', async () => {
+    const w = await world();
+    const karim = await w.driver('Karim');
+    const claire = await w.client('Claire', { invitedBy: karim.slug });
+    const quote = await w.quote(claire, { date: WED, hour: 10, driverId: karim.id });
+    const ride = await w.call(claire, 'rides.create', {
+      quoteId: quote.id,
+      options: { passengers: 1, bags: 0, electric: false, forOther: true },
+      passengerName: 'Jeanne Moreau',
+      passengerPhone: '06 11 22 33 44',
+      payMethod: 'onboard',
+      relayAllowed: true,
+    });
+    await w.accept(karim.id);
+    for (const viewer of [claire, karim.id]) {
+      const r = await w.call(viewer, 'rides.get', { id: ride.id });
+      assert.match(r.bookedBy, /^Claire /);
+      assert.deepEqual(r.passenger, { name: 'Jeanne Moreau', phone: '+33611223344' });
+      assert.match(r.driver?.siren ?? '', /^\d{9}$/);
+      for (const needed of [
+        r.driver?.legalName,
+        r.driver?.registryNumber,
+        r.driver?.address,
+        r.driver?.phone,
+        r.createdAt,
+        r.pickupAt,
+        r.from.label,
+      ])
+        assert.ok(needed);
+    }
+  });
+
   test('départ du chauffeur : il se signale dans les trois heures qui précèdent, pas la veille', async () => {
     const w = await world();
     const karim = await w.driver('Karim');
@@ -299,7 +331,8 @@ export function scenarios(makeStore: () => Promise<Store>) {
     const karim = await w.driver('Karim');
     const page = await w.call(null, 'public.driver', { slug: karim.slug });
     assert.equal(page.name, 'Karim C.');
-    assert.ok(!('phone' in page) && !('plate' in page), 'la page publique ne montre ni téléphone ni plaque');
+    for (const secret of ['phone', 'plate', 'payLink', 'siren', 'address', 'base'])
+      assert.ok(!(secret in page), `la page publique montre ${secret}`);
     const quote = await w.quote(null, { date: WED, hour: 10, driverSlug: karim.slug });
     assert.equal((await w.call(null, 'public.available', { quoteId: quote.id })).free, true);
     const booked = await w.call(null, 'public.book', {

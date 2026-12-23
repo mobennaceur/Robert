@@ -12,14 +12,13 @@ import { book, checkDate, options } from './booking.ts';
 export async function publicDriver(ctx: Ctx, slug: string) {
   const [driver] = await ctx.tx.find('driver', { slug: slug.toLowerCase() }, { limit: 1 });
   if (!driver || !['verified', 'submitted'].includes(driver.status)) return fail('not_found');
-  const { phone: _p, plate: _q, payLink: _l, ...card } = await driverCard(ctx, driver);
+  const { phone: _p, plate: _q, payLink: _l, siren: _s, address: _a, ...card } = await driverCard(ctx, driver);
   return {
     ...card,
     bio: driver.bio,
     tariff: driver.tariff,
     open: driver.status === 'verified' && !driver.paused,
     relays: driver.relayIds.length as number,
-    base: driver.base?.label ?? null,
     noticeMin: PARAMS.booking.minNoticeMin,
   };
 }

@@ -8,6 +8,7 @@ import { cancelByClient, propose } from '../flow.ts';
 import { type Client, must, myClient, notifyOperators, originOf, type Ride, rideNumber, rideView } from '../lib.ts';
 import { type Ctx, op } from '../op.ts';
 import { s } from '../schema.ts';
+import { phoneField } from './account.ts';
 
 export const address = () => s.obj({ label: s.text({ max: 200 }), lat: s.num(-90, 90), lon: s.num(-180, 180) });
 export const options = () =>
@@ -226,7 +227,7 @@ export const bookingOps = {
       quoteId: s.text({ max: 40 }),
       options: options(),
       passengerName: s.opt(s.text({ max: 120, label: 'Passager' })),
-      passengerPhone: s.opt(s.text({ max: 24 })),
+      passengerPhone: s.opt(phoneField()),
       payMethod: s.oneOf(['onboard', 'link', 'invoice']),
       relayAllowed: s.bool(),
     }),
