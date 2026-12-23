@@ -45,11 +45,11 @@
   color: #02131e;
 }
 .maplibregl-ctrl-attrib {
-  font: 500 10.5px / 1.4 var(--t-famille-texte) !important;
+  font: 500 10.5px / 20px var(--t-famille-texte) !important;
 }
 .maplibregl-ctrl-attrib.maplibregl-compact {
   background: var(--surface) !important;
-  color: var(--texte-2);
+  color: var(--texte-2) !important;
 }
 .maplibregl-ctrl-attrib a {
   color: var(--texte-2) !important;

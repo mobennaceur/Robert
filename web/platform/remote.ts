@@ -6,10 +6,13 @@ import { ROUTES } from './routes.ts';
 export type Remote = {
   base: string;
   call(name: string, input: Record<string, unknown>, token: string | null): Promise<any>;
-  listen(params: { token?: string; ride?: string }, onEvent: (e: AppEvent) => void, onState: (open: boolean) => void): () => void;
+  /** `onOpen` est appelé à chaque ouverture du flux : ce qui a changé pendant une coupure doit être relu. */
+  listen(params: { token?: string; ride?: string }, onEvent: (e: AppEvent) => void, onOpen: () => void): () => void;
 };
 
 const TIMEOUT_MS = 15_000;
+/** Le serveur donne signe de vie toutes les 25 secondes. Après une minute de silence, la connexion est morte, même si le téléphone la croit ouverte. */
+const SILENCE_MS = 60_000;
 
 export function openRemote(base: string): Remote {
   const root = base.replace(/\/+$/, '');
@@ -50,27 +53,39 @@ export function openRemote(base: string): Remote {
         });
       return body;
     },
-    listen(params, onEvent, onState) {
+    listen(params, onEvent, onOpen) {
       let stop = false;
       let wait = 1_000;
       let abort = new AbortController();
+      let heard = Date.now();
+      let wake = () => {};
+      const pause = (ms: number) =>
+        new Promise<void>((done) => {
+          const timer = setTimeout(done, ms);
+          wake = () => {
+            clearTimeout(timer);
+            done();
+          };
+        });
       // Lecture du flux avec fetch plutôt qu'EventSource : le jeton voyage dans l'en-tête, jamais dans l'adresse.
       const loop = async () => {
         while (!stop) {
           try {
             abort = new AbortController();
+            heard = Date.now();
             const answer = await fetch(`${root}/v1/stream${params.ride ? `?ride=${encodeURIComponent(params.ride)}` : ''}`, {
               headers: params.token ? { authorization: `Bearer ${params.token}` } : {},
               signal: abort.signal,
             });
             if (!answer.ok || !answer.body) throw new Error(String(answer.status));
-            onState(true);
             wait = 1_000;
+            onOpen();
             const reader = answer.body.pipeThrough(new TextDecoderStream()).getReader();
             let rest = '';
             for (;;) {
               const { value, done } = await reader.read();
               if (done) break;
+              heard = Date.now();
               rest += value;
               const parts = rest.split('\n\n');
               rest = parts.pop() ?? '';
@@ -79,16 +94,30 @@ export function openRemote(base: string): Remote {
           } catch {
             // Coupure : nouvelle tentative, de plus en plus espacée.
           }
-          onState(false);
           if (stop) return;
-          await new Promise((r) => setTimeout(r, wait + Math.random() * 500));
+          await pause(wait + Math.random() * 500);
           wait = Math.min(wait * 2, 30_000);
         }
       };
+      const check = () => Date.now() - heard > SILENCE_MS && abort.abort();
+      const watch = setInterval(check, 15_000);
+      // Retour de veille ou du réseau : la reprise n'attend pas la prochaine tentative.
+      const back = () => {
+        if (document.visibilityState !== 'visible') return;
+        check();
+        wait = 1_000;
+        wake();
+      };
+      document.addEventListener('visibilitychange', back);
+      addEventListener('online', back);
       loop();
       return () => {
         stop = true;
+        clearInterval(watch);
+        document.removeEventListener('visibilitychange', back);
+        removeEventListener('online', back);
         abort.abort();
+        wake();
       };
     },
   };

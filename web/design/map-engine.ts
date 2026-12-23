@@ -46,6 +46,7 @@ export function startMap(container: HTMLElement, first: MapState, onFail: () => 
     center: state.line[0] ?? [2.35, 48.86],
     zoom: 11,
     attributionControl: false,
+    locale: { 'Map.Title': 'Plan du trajet', 'AttributionControl.ToggleAttribution': 'Afficher les sources du plan' },
     dragRotate: false,
     pitchWithRotate: false,
     fadeDuration: 0,
@@ -133,12 +134,15 @@ export function startMap(container: HTMLElement, first: MapState, onFail: () => 
     frame = requestAnimationFrame(step);
   };
 
-  let failures = 0;
-  map.on('error', () => {
-    // Sans réseau, le schéma du trajet reste affiché à la place de la carte.
-    if (!loaded && ++failures === 1) onFail();
+  let failed = false;
+  map.on('error', (e) => {
+    // Une tuile ou une couche manquante laisse un trou. Sans la description du fond de carte, le schéma du trajet reste affiché.
+    if (loaded || failed || !('sourceId' in e) || 'tile' in e) return;
+    failed = true;
+    setTimeout(onFail);
   });
   map.once('load', () => {
+    if (failed) return;
     loaded = true;
     paint();
     if (state.line.length > 1) {

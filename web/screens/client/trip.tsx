@@ -35,7 +35,7 @@ export function FollowTrip({ token }: { token: string }) {
 }
 
 function heading(r: RideView, eta: number | null): { title: ComponentChildren; sub?: ComponentChildren } {
-  const name = (r.driver?.name ?? r.asked?.name ?? 'votre chauffeur').split(' ')[0];
+  const name = (r.driver?.name ?? r.asked?.name ?? r.declinedBy)?.split(' ')[0] ?? 'Votre chauffeur';
   switch (r.status) {
     case 'requested':
       if (r.remote)

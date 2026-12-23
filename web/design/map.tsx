@@ -65,29 +65,46 @@ export function RideMap(p: Props) {
   const box = useRef<HTMLDivElement>(null);
   const handle = useRef<MapHandle | null>(null);
   const [flat, setFlat] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const state = { line: p.line, approach: p.approach ?? null, car: p.car ?? null, theme: theme.value };
   const latest = useRef(state);
   latest.current = state;
   useEffect(() => {
     let gone = false;
+    const stop = () => {
+      handle.current?.destroy();
+      handle.current = null;
+    };
     // Le moteur de carte pèse un mégaoctet : il n'est chargé qu'à la première carte affichée.
     import('./map-engine.ts')
       .then(({ startMap }) => {
         if (gone || !box.current) return;
-        handle.current = startMap(box.current, latest.current, () => setFlat(true));
+        handle.current = startMap(box.current, latest.current, () => {
+          stop();
+          setFlat(true);
+        });
       })
       .catch(() => setFlat(true));
     return () => {
       gone = true;
-      handle.current?.destroy();
-      handle.current = null;
+      stop();
     };
-  }, []);
+  }, [attempt]);
+  useEffect(() => {
+    if (!flat) return;
+    // À la sortie d'un tunnel, le fond de carte revient sans quitter l'écran.
+    const again = () => {
+      setFlat(false);
+      setAttempt((n) => n + 1);
+    };
+    addEventListener('online', again);
+    return () => removeEventListener('online', again);
+  }, [flat]);
   useEffect(() => {
     handle.current?.update(state);
   }, [p.line, p.approach, p.car?.lat, p.car?.lon, theme.value]);
   return (
-    <div class="carte" style={{ height }} role="img" aria-label={p.label}>
+    <div class="carte" style={{ height }} role="group" aria-label={p.label}>
       <Schema {...p} height={height} />
       <div class="fond-de-carte" ref={box} hidden={flat} />
     </div>

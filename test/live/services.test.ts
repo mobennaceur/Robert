@@ -32,12 +32,22 @@ test('IGN : un itinéraire donne une distance, une durée et un tracé', async (
   assert.equal(r.estimated, false);
 });
 
-test('IGN : les appels depuis un navigateur sont acceptés', async () => {
-  const r = await fetch('https://data.geopf.fr/geocodage/search?q=paris&limit=1', {
-    headers: { origin: 'https://mobennaceur.github.io' },
-  });
-  assert.ok(['*', 'https://mobennaceur.github.io'].includes(r.headers.get('access-control-allow-origin') ?? ''));
-});
+/** Le site publié, puis l'application iPhone, dont les pages ont une adresse à elles. */
+for (const origin of ['https://mobennaceur.github.io', 'capacitor://localhost'])
+  for (const [what, path] of [
+    ['recherche', '/geocodage/search?q=gare%20de%20lyon%20paris&index=address,poi&limit=10&lat=48.8443&lon=2.4386'],
+    ['adresse d’une position', '/geocodage/reverse?lon=2.4386&lat=48.8443&index=address&limit=1'],
+    [
+      'itinéraire',
+      '/navigation/itineraire?resource=bdtopo-osrm&start=2.4386,48.8443&end=2.2389,48.8917&profile=car&geometryFormat=geojson',
+    ],
+  ])
+    test(`IGN : ${what} acceptée depuis ${origin}`, async () => {
+      const r = await fetch(`https://data.geopf.fr${path}`, { headers: { origin } });
+      assert.equal(r.status, 200);
+      const allowed = r.headers.get('access-control-allow-origin');
+      assert.ok(allowed === '*' || allowed === origin, `réponse : ${allowed}`);
+    });
 
 test('OpenFreeMap : la source de la carte et les polices répondent', async () => {
   const source = (await (await fetch('https://tiles.openfreemap.org/planet')).json()) as {

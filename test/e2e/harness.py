@@ -6,6 +6,7 @@ Variables d'environnement :
   ROBERT_OUT          dossier des captures
   TEST_DATABASE_URL   serveur PostgreSQL des essais en mode connecté ; absente, ces essais sont ignorés
 """
+import collections
 import functools
 import http.server
 import json
@@ -73,12 +74,20 @@ def ign(path, q):
     return route(at(q['start']), at(q['end']))
 
 
+# Fond de carte vide mais valide : le moteur de carte démarre et dessine le trajet.
+TILES = 'tiles.openfreemap.org'
+LAYERS = ('landuse', 'landcover', 'park', 'water', 'aeroway', 'building', 'transportation', 'transportation_name', 'place', 'water_name', 'waterway', 'boundary', 'poi')
+PLANET = {'tilejson': '3.0.0', 'tiles': [f'https://{TILES}/essai/{{z}}/{{x}}/{{y}}.pbf'], 'minzoom': 0, 'maxzoom': 14, 'vector_layers': [{'id': n, 'fields': {}} for n in LAYERS]}
+
 WIKI = {'query': {'pages': {'1': {'title': 'Opéra Bastille', 'extract': "L'opéra Bastille est une salle inaugurée en 1989 à Paris.", 'fullurl': 'https://fr.wikipedia.org/wiki/Op%C3%A9ra_Bastille', 'coordinates': [{'lat': 48.8525, 'lon': 2.3699}]}}}}
 
 
 def split(url):
     u = urllib.parse.urlparse(url)
     return u, {k: v[0] for k, v in urllib.parse.parse_qs(u.query).items()}
+
+
+OPEN = {'access-control-allow-origin': '*'}
 
 
 class Requests(list):
@@ -93,10 +102,12 @@ def public_services(context, log):
         log.append(r.request.url)
         if log.down:
             return r.abort()
-        body = ign(u.path, q) if u.netloc == 'data.geopf.fr' else WIKI if u.netloc == 'fr.wikipedia.org' else None
+        if u.netloc == TILES and u.path.endswith('.pbf'):
+            return r.fulfill(status=200, content_type='application/x-protobuf', headers=OPEN, body=b'')
+        body = ign(u.path, q) if u.netloc == 'data.geopf.fr' else WIKI if u.netloc == 'fr.wikipedia.org' else PLANET if u.netloc == TILES else None
         if body is None:
             return r.abort()
-        r.fulfill(status=200, content_type='application/json', headers={'access-control-allow-origin': '*'}, body=json.dumps(body))
+        r.fulfill(status=200, content_type='application/json', headers=OPEN, body=json.dumps(body))
     context.route(re.compile(r'^https://'), handle)
 
 
@@ -196,17 +207,39 @@ IGNORED = ('net::ERR_FAILED', 'Failed to load resource', 'due to access control 
 
 class Phone:
     """Un téléphone : son navigateur, ses données, ses erreurs."""
-    def __init__(self, browser, base, **options):
+    def __init__(self, browser, base, direct=True, **options):
+        # Avec WebKit, une page gardée hors connexion échappe à l'imitation des services publics : sa mise en cache est coupée là où elle les appelle elle-même.
+        if BROWSER == 'webkit' and direct:
+            options = {'service_workers': 'block', **options}
         self.context = browser.new_context(**{**IPHONE, **options})
         self.context.add_init_script(SHARE)
         self.requests, self.errors, self.base = Requests(), [], base
+        self.began, self.journal = time.monotonic(), collections.deque(maxlen=60)
         public_services(self.context, self.requests)
         self.page = self.context.new_page()
         self.page.set_default_timeout(10_000)
         self.page.on('pageerror', lambda e: self.errors.append(f'page : {e}'))
         self.page.on('console', self._console)
+        self.page.on('request', lambda r: '/v1/' in r.url and self.note('→', r.method, r.url[len(base):]))
+        self.page.on('response', lambda r: '/v1/' in r.url and self.note('←', r.status, r.url[len(base):]))
+        self.page.on('requestfailed', lambda r: self.note('échec', r.url[:120], r.failure))
+
+    def note(self, *words):
+        self.journal.append(f'{time.monotonic() - self.began:7.2f} s  ' + ' '.join(str(w) for w in words))
+
+    def report(self):
+        """Ce qu'il faut pour comprendre un échec survenu sur une autre machine."""
+        state = self.page.evaluate("""async () => {
+          let frames = 0;
+          const count = () => { frames++; requestAnimationFrame(count); };
+          requestAnimationFrame(count);
+          await new Promise((r) => setTimeout(r, 1000));
+          return `${location.href.slice(0, 120)}, ${document.visibilityState}, ${frames} images par seconde`;
+        }""")
+        return '\n'.join([state, *self.journal])
 
     def _console(self, m):
+        self.note('console', m.type, m.text[:200])
         if m.type == 'error' and not any(x in m.text for x in IGNORED):
             self.errors.append(f'console : {m.text}')
 
@@ -269,7 +302,8 @@ class Phone:
     def shot(self, name, full=False):
         OUT.mkdir(parents=True, exist_ok=True)
         self.page.wait_for_timeout(450)
-        self.page.screenshot(path=str(OUT / f'{name}.png'), full_page=full)
+        # Sans masquer le curseur : Playwright le ferait en ajoutant un style, que la politique de sécurité du site refuse.
+        self.page.screenshot(path=str(OUT / f'{name}.png'), full_page=full, caret='initial')
         return self
 
 
@@ -289,11 +323,12 @@ class Case(unittest.TestCase):
         return super().run(result)
 
     def phone(self, base=None, **options):
-        p = Phone(self.browser, base or self.base, **options)
+        p = Phone(self.browser, base or self.base, direct=base is None, **options)
         self.phones.append(p)
 
         def end():
             if p.errors or any(t is self for t, _ in self.result.errors + self.result.failures):
+                print(f'\n--- Téléphone {len(self.phones)} : {p.report()}', flush=True)
                 p.shot(f'echec-{self._testMethodName}-{len(self.phones)}')
             self.phones.remove(p)
             p.context.close()

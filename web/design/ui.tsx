@@ -282,10 +282,13 @@ export function Row(p: {
 /** Feuille qui monte du bas de l'écran. Le dialogue natif gère le clavier, la lecture vocale et la touche retour. */
 export function Sheet(p: Kids & { open: boolean; onClose: () => void; title: string; footer?: ComponentChildren }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const content = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
     if (p.open && !d.open) d.showModal();
+    // Une feuille qui ne contient que du texte doit pouvoir défiler au clavier.
+    if (content.current && !content.current.querySelector('a, button, input, select, textarea')) content.current.tabIndex = 0;
     if (!p.open && d.open) d.close();
     document.documentElement.style.overflow = p.open ? 'hidden' : '';
     return () => {
@@ -308,7 +311,9 @@ export function Sheet(p: Kids & { open: boolean; onClose: () => void; title: str
         <h2 class="t3">{p.title}</h2>
         <IconButton icon="close" label="Fermer" bare onClick={p.onClose} />
       </header>
-      <div class="contenu">{p.children}</div>
+      <div class="contenu" ref={content}>
+        {p.children}
+      </div>
       {p.footer && <footer>{p.footer}</footer>}
     </dialog>
   );

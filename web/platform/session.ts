@@ -26,7 +26,6 @@ export const space = signal<Space>((pocket.get('space') as Space) ?? 'client');
 export const me = signal<Output<'me'> | null>(null);
 export const known = signal<Known[]>([]);
 export const online = signal(navigator.onLine);
-export const linked = signal(false);
 /** Le profil n'a pas pu être lu : le serveur ne répond pas. */
 export const unreachable = signal(false);
 /** Avance à chaque changement : les écrans ouverts relisent alors leurs données. */
@@ -105,11 +104,10 @@ export async function start() {
 
 function listen() {
   hush?.();
-  hush = token.value && remote ? remote.listen({ token: token.value }, onEvent, (open) => (linked.value = open)) : null;
+  hush = token.value && remote ? remote.listen({ token: token.value }, onEvent, refresh) : null;
 }
 /** Suivi d'une course par son lien secret, sans compte. */
-export const follow = (ride: string) =>
-  remote ? remote.listen({ ride }, onEvent, (open) => (linked.value = open)) : () => undefined;
+export const follow = (ride: string) => (remote ? remote.listen({ ride }, onEvent, refresh) : () => undefined);
 
 export async function call<N extends OpName>(name: N, input: Input<N> = {} as Input<N>): Promise<Output<N>> {
   if (remote) {

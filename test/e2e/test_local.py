@@ -50,6 +50,19 @@ class Local(Case):
         p.see('Course terminée').tap('Facture').at('facture/').see('TVA')
         self.role(p, 'Claire').go(f'trajet/{ride}').see('Course terminée').see('ajoutés à votre compteur')
 
+    def test_map_background_lost_then_found(self):
+        p = self.demo()
+        p.requests.down = True
+        p.page.locator('a.course').first.click()
+        p.at('trajet/')
+        background = p.page.locator('.fond-de-carte')
+        # Sans fond de carte, le tracé du trajet reste visible.
+        expect(background).to_be_hidden()
+        expect(p.page.locator('.schema path').first).to_be_visible()
+        p.requests.down = False
+        p.page.evaluate("dispatchEvent(new Event('online'))")
+        expect(p.page.locator('.fond-de-carte[data-pret]')).to_be_visible()
+
     def test_backup_moves_to_another_phone(self):
         p = self.demo()
         p.go('compte')
