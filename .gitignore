@@ -1,0 +1,9 @@
+node_modules/
+dist/
+build/
+.env
+server/.env
+*.log
+.DS_Store
+test/e2e/__pycache__/
+test/e2e/out/

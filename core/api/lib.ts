@@ -1,0 +1,164 @@
+import type { NoticeKind } from '../domain/notices.ts';
+import { noticeText } from '../domain/notices.ts';
+import type { Origin } from '../domain/pricing.ts';
+import { canCancel, cancelFee, isLive, type Status } from '../domain/ride.ts';
+import { fits } from '../domain/schedule.ts';
+import { DAY, iso, ms } from '../domain/time.ts';
+import type { Row, TableName } from '../store/schema.ts';
+import { fail } from './errors.ts';
+import type { Ctx } from './op.ts';
+
+export type Ride = Row<'ride'>;
+export type Driver = Row<'driver'>;
+export type Client = Row<'client'>;
+
+export async function must<T extends TableName>(ctx: Ctx, table: T, id: string, lock = false): Promise<Row<T>> {
+  return (await ctx.tx.get(table, id, { lock })) ?? fail('not_found');
+}
+
+export const myDriver = async (ctx: Ctx, lock = false) => (await ctx.tx.get('driver', ctx.me.id, { lock })) ?? fail('forbidden');
+export const myClient = async (ctx: Ctx, lock = false) => (await ctx.tx.get('client', ctx.me.id, { lock })) ?? fail('forbidden');
+
+/** Enregistre une notification et la signale aux écrans ouverts. */
+export async function notify(ctx: Ctx, accountId: string, kind: NoticeKind, data: Record<string, unknown>, rideId?: string) {
+  await ctx.tx.insert('notice', { id: ctx.id(), accountId, kind, rideId: rideId ?? null, data, read: false, at: ctx.now });
+  ctx.events.push({ accountId, kind, rideId, notice: noticeText(kind, data) });
+}
+
+export async function notifyOperators(ctx: Ctx, kind: NoticeKind, data: Record<string, unknown>, rideId?: string) {
+  const all = await ctx.tx.find('account', { status: 'active' });
+  for (const a of all) if (a.roles.includes('operator')) await notify(ctx, a.id, kind, data, rideId);
+}
+
+/** Trace durable des actions sensibles. */
+export const audit = (ctx: Ctx, action: string, target: string | null, data: Record<string, unknown> = {}) =>
+  ctx.tx.insert('audit', { id: ctx.id(), actorId: ctx.actor?.id ?? null, action, target, data, at: ctx.now });
+
+export const originOf = (client: Pick<Client, 'originKind' | 'originDriverId'>, driverId: string | null): Origin =>
+  client.originKind !== 'driver' ? 'robert' : client.originDriverId === driverId ? 'own' : 'peer';
+
+export const ACTIVE: Status[] = ['confirmed', 'approaching', 'arrived', 'onboard'];
+
+/** Courses déjà promises par un chauffeur autour d'une date. */
+export async function commitments(ctx: Ctx, driverId: string, around: string) {
+  const rides = await ctx.tx.find('ride', {
+    driverId,
+    status: { in: ACTIVE },
+    pickupAt: { gte: iso(ms(around) - DAY), lte: iso(ms(around) + DAY) },
+  });
+  return rides.map((r) => ({ id: r.id, pickupAt: r.pickupAt, durationS: r.durationS, from: r.from, to: r.to }));
+}
+
+export async function fitFor(
+  ctx: Ctx,
+  driver: Driver,
+  wanted: { id?: string; pickupAt: string; durationS: number; from: any; to: any },
+) {
+  return fits({
+    weekly: driver.weekly,
+    exceptions: driver.exceptions,
+    base: driver.base ?? undefined,
+    rides: await commitments(ctx, driver.id, wanted.pickupAt),
+    wanted,
+  });
+}
+
+export const vehicleOf = async (ctx: Ctx, driverId: string) =>
+  (await ctx.tx.find('vehicle', { driverId }, { limit: 1 }))[0] ?? null;
+
+export type DriverCard = {
+  id: string;
+  slug: string;
+  name: string;
+  phone: string | null;
+  car: string;
+  color: string;
+  plate: string;
+  energy: string;
+  seats: number;
+  registryNumber: string;
+  legalName: string;
+  payLink: string | null;
+};
+
+/** Fiche remise au client : elle est figée à la confirmation, pour que le reçu reste exact. */
+export async function driverCard(ctx: Ctx, driver: Driver): Promise<DriverCard> {
+  const account = await ctx.tx.get('account', driver.id);
+  const v = await vehicleOf(ctx, driver.id);
+  return {
+    id: driver.id,
+    slug: driver.slug,
+    name: driver.displayName,
+    phone: account?.phone ?? null,
+    car: v ? `${v.make} ${v.model}` : '',
+    color: v?.color ?? '',
+    plate: v?.plate ?? '',
+    energy: v?.energy ?? 'thermal',
+    seats: v?.seats ?? 4,
+    registryNumber: driver.registryNumber,
+    legalName: driver.legalName,
+    payLink: driver.payLink,
+  };
+}
+
+export type Viewer = 'client' | 'driver' | 'operator';
+
+/** Vue d'une course selon la personne qui la consulte. Les coordonnées ne sont partagées qu'au moment utile. */
+export async function rideView(ctx: Ctx, ride: Ride, viewer: Viewer) {
+  const status = ride.status as Status;
+  const pending =
+    status === 'requested' ? (await ctx.tx.find('proposal', { rideId: ride.id, answer: 'pending' }, { limit: 1 }))[0] : undefined;
+  const live = isLive(status) && ride.driverId ? await ctx.tx.get('driver', ride.driverId) : undefined;
+  const asked = pending ? await ctx.tx.get('driver', pending.driverId) : undefined;
+  const recent = ACTIVE.includes(status) || (ride.times.completed && ms(ctx.now) - ms(ride.times.completed) < DAY);
+  const card = ride.driverCard as DriverCard | null;
+  const showPhones = viewer === 'operator' || recent;
+  const owed = ['cancelled', 'noshow'].includes(status) ? ride.cancelFee : status === 'taxi' ? 0 : ride.price + ride.waitingFee;
+  return {
+    id: ride.id,
+    number: ride.number,
+    token: viewer === 'driver' ? null : ride.token,
+    viewer,
+    status,
+    times: ride.times as Record<string, string>,
+    pickupAt: ride.pickupAt,
+    createdAt: ride.createdAt,
+    from: ride.from,
+    to: ride.to,
+    distanceM: ride.distanceM,
+    durationS: ride.durationS,
+    line: ride.line as [number, number][],
+    estimated: ride.estimated,
+    price: ride.price,
+    detail: ride.detail,
+    tariff: ride.tariff,
+    options: ride.options as { passengers: number; bags: number; electric: boolean; note?: string; forOther?: boolean },
+    company: ride.company,
+    passenger: { name: ride.passenger.name as string, phone: showPhones ? (ride.passenger.phone as string | null) : null },
+    driver: card ? { ...card, phone: showPhones ? card.phone : null } : null,
+    position: live?.position ?? null,
+    asked: asked ? { name: asked.displayName, until: pending!.expiresAt, reason: pending!.reason } : null,
+    relayAsked: ride.relayAsked,
+    chosenDriverId: ride.chosenDriverId,
+    originKind: ride.originKind as Origin,
+    cancel: {
+      allowed: canCancel(status),
+      fee: cancelFee({ price: ride.price, status, bookedAt: ride.createdAt, pickupAt: ride.pickupAt, now: ctx.now }),
+    },
+    reason: ride.reason,
+    cancelFee: ride.cancelFee,
+    payMethod: ride.payMethod,
+    paid: ride.paid,
+    waitedMin: ride.waitedMin,
+    waitingFee: ride.waitingFee,
+    fundCredit: ride.fundCredit,
+    due: Math.max(0, owed - ride.fundCredit),
+    split: ride.split,
+    energy: ride.energy,
+    co2G: ride.co2G,
+    remote: ride.remote,
+  };
+}
+export type RideView = Awaited<ReturnType<typeof rideView>>;
+
+export const rideNumber = (now: string, id: string) => `R${now.slice(2, 10).replaceAll('-', '')}-${id.slice(0, 4).toUpperCase()}`;
