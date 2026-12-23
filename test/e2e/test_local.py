@@ -34,7 +34,12 @@ class Local(Case):
         p = self.demo()
         p.go('reserver')
         p.page.locator('.habitude').first.click()
-        p.see('Prix ferme').tap('Demander à').at('trajet/').see('Demande envoyée à')
+        p.see('Prix ferme')
+        p.page.wait_for_timeout(900)
+        # Le bouton est visible en entier, au-dessus de la barre d'onglets, sans que la personne ait à le chercher.
+        ask, bar = p.button('Demander à').bounding_box(), p.page.locator('.onglets').bounding_box()
+        self.assertLessEqual(ask['y'] + ask['height'], bar['y'])
+        p.tap('Demander à').at('trajet/').see('Demande envoyée à')
         ride = p.page.url.split('/')[-1]
         self.role(p, 'Karim').go('demandes').see('Votre client').tap('nets pour vous').see('Frais techniques').tap('Fermer')
         p.go(f'course/{ride}').tap('Répondre à la demande').at('demandes')

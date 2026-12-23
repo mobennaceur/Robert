@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { type Address, distanceM } from '../../../core/domain/geo.ts';
 import { PARAMS } from '../../../core/domain/params.ts';
 import { addDays, addMin, fromLocal, local } from '../../../core/domain/time.ts';
@@ -32,6 +32,12 @@ export function Reserve() {
   }, [m?.favorite?.id]);
   const { quote, error, busy } = useQuote({ from: d.from, to: d.to, at: d.at, driverId: d.driver?.id });
   const first = d.driver?.name.split(' ')[0];
+  // Le prix et le bouton arrivent d'un coup, parfois sous la barre d'onglets : l'écran avance juste assez pour les montrer.
+  const action = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (quote) action.current?.scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' });
+  }, [!quote]);
 
   const book = async () => {
     if (!quote) return;
@@ -89,7 +95,7 @@ export function Reserve() {
       {quote && (
         <div class="section" style={{ marginTop: 14 }}>
           <OptionsSheet d={d} onEdit={edit} driver={first} company={company} />
-          <div style={{ marginTop: 10 }}>
+          <div class="a-portee" ref={action} style={{ marginTop: 10 }}>
             <Button onClick={book} disabled={busy}>
               {first ? `Demander à ${first}` : 'Demander un chauffeur'}
             </Button>

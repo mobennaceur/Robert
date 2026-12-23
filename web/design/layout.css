@@ -95,6 +95,10 @@
 .onglets a[aria-current="page"] svg {
   color: var(--accent);
 }
+/* Ce qui est amené à l'écran s'arrête au-dessus de la barre d'onglets. */
+.a-portee {
+  scroll-margin-bottom: calc(74px + var(--bas) + 24px);
+}
 .compte-rendu {
   position: absolute;
   top: 4px;
