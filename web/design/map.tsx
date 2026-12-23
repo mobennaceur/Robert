@@ -92,13 +92,18 @@ export function RideMap(p: Props) {
   }, [attempt]);
   useEffect(() => {
     if (!flat) return;
-    // À la sortie d'un tunnel, le fond de carte revient sans quitter l'écran.
+    // À la sortie d'un tunnel ou au retour d'une autre application, le fond de carte revient sans quitter l'écran.
     const again = () => {
+      if (document.hidden) return;
       setFlat(false);
       setAttempt((n) => n + 1);
     };
     addEventListener('online', again);
-    return () => removeEventListener('online', again);
+    document.addEventListener('visibilitychange', again);
+    return () => {
+      removeEventListener('online', again);
+      document.removeEventListener('visibilitychange', again);
+    };
   }, [flat]);
   useEffect(() => {
     handle.current?.update(state);

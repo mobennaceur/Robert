@@ -6,7 +6,7 @@
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { extname, join } from 'node:path';
+import { serveSite } from '../site.mjs';
 import { pickPhone, sh } from './simulator.mjs';
 
 const [app, out] = process.argv.slice(2);
@@ -86,17 +86,7 @@ await run('Seconde ouverture, texte agrandi', 180, open);
 sh('simctl', 'terminate', phone.id, appId);
 sh('simctl', 'ui', phone.id, 'content_size', 'large');
 
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
-const site = createServer((request, response) => {
-  const path = new URL(request.url, 'http://localhost').pathname.replace(/\/$/, '/index.html');
-  try {
-    const data = path === '/selfcheck.js' ? readFileSync('test/ios/selfcheck.js') : readFileSync(join('dist/web', path));
-    const body = path === '/index.html' ? String(data).replace('</body>', '<script type="module" src="selfcheck.js"></script>\n</body>') : data;
-    response.writeHead(200, { 'content-type': types[extname(path)] ?? 'application/octet-stream' }).end(body);
-  } catch {
-    response.writeHead(404).end();
-  }
-}).listen(9100);
+const site = serveSite(9100, { name: 'selfcheck.js', file: 'test/ios/selfcheck.js' });
 await run('Site ouvert dans Safari', 300, () => sh('simctl', 'openurl', phone.id, 'http://localhost:9100/'));
 site.close();
 server.close();

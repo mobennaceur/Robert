@@ -4,6 +4,8 @@ import { mapStyle } from './map-style.ts';
 
 // La fin de l'adresse n'est lue que par MapLibre : elle lui dit que ce fichier est un script classique.
 setWorkerUrl(new URL('map-worker.js#.cjs', document.baseURI).href);
+/** Délai laissé au téléphone pour rendre la mémoire graphique qu'il a reprise. */
+const RESTORE_MS = 4_000;
 const sheet = document.createElement('link');
 sheet.rel = 'stylesheet';
 sheet.href = new URL('map.css', document.baseURI).href;
@@ -54,6 +56,8 @@ export function startMap(container: HTMLElement, first: MapState, onFail: () => 
     pitchWithRotate: false,
     fadeDuration: 0,
     cooperativeGestures: false,
+    // Au-delà de deux points par pixel, la différence ne se voit plus en roulant, mais la batterie la paie.
+    pixelRatio: Math.min(devicePixelRatio, 2),
   });
   map.addControl(new AttributionControl({ compact: true }), 'bottom-left');
   map.touchZoomRotate.disableRotation();
@@ -144,6 +148,13 @@ export function startMap(container: HTMLElement, first: MapState, onFail: () => 
     failed = true;
     setTimeout(onFail);
   });
+  // Un téléphone reprend la mémoire graphique d'une application restée derrière une autre, un guidage par exemple.
+  let lost: ReturnType<typeof setTimeout> | undefined;
+  map.on('webglcontextlost', () => {
+    clearTimeout(lost);
+    lost = setTimeout(onFail, RESTORE_MS);
+  });
+  map.on('webglcontextrestored', () => clearTimeout(lost));
   map.once('load', () => {
     if (failed) return;
     loaded = true;
@@ -172,7 +183,9 @@ export function startMap(container: HTMLElement, first: MapState, onFail: () => 
       if (reframe) frameAll(true);
     },
     destroy() {
+      clearTimeout(lost);
       cancelAnimationFrame(frame);
+      delete container.dataset.pret;
       map.remove();
     },
   };

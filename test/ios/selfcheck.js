@@ -71,37 +71,15 @@
     await wait(600);
   };
 
-  /** Ce qui empêche une carte de s'afficher : dessin accéléré, travail de fond, description des tuiles. */
-  const inspectMap = async () => {
-    const gl = document.createElement('canvas').getContext('webgl2');
-    const worker = (options) =>
-      new Promise((ok) => {
-        try {
-          const w = new Worker('map-worker.js', options);
-          w.onerror = (e) => ok(`erreur ${e.message ?? ''}`);
-          setTimeout(() => ok('démarré'), 2_000);
-        } catch (e) {
-          ok(`refus ${e.message}`);
-        }
-      });
-    return {
-      origine: [globalThis.origin, new URL('map-worker.js', document.baseURI).origin],
-      dessin: gl ? gl.getParameter(gl.VERSION) : 'webgl2 absent',
-      classique: await worker(),
-      module: await worker({ type: 'module' }),
-      tuiles: await fetch('https://tiles.openfreemap.org/planet').then((r) => r.status, (e) => e.message),
-      toile: !!document.querySelector('.maplibregl-canvas'),
-    };
-  };
-
-  /** Attend le fond de carte. Le schéma de secours est affiché en attendant : le voir seul est un échec. */
+  /**
+   * Le trajet doit être dessiné, avec ou sans fond de carte. Les machines Apple de GitHub n'ont qu'une puce graphique virtuelle :
+   * WebKit y perd le dessin accéléré dès la première image. Le résultat dit donc ce qui était affiché, et le fond est contrôlé ailleurs.
+   */
   const seeMap = async () => {
-    const began = performance.now();
-    const map = await until('la carte', () => document.querySelector('.fond-de-carte[data-pret=oui]') ?? (document.querySelector('.fond-de-carte')?.hidden ? 'schema' : null), 60_000).catch(() => null);
-    if (!map || map === 'schema') throw new Error(`${map ? 'carte abandonnée' : 'carte absente après 60 s'} : ${JSON.stringify(await inspectMap())}`);
-    const ms = Math.round(performance.now() - began);
-    await wait(4_000);
-    return { carte: 'OpenFreeMap', ms };
+    const drawn = await until('le tracé du trajet', () => document.querySelector('.fond-de-carte[data-pret=oui]') ?? document.querySelector('.schema path'), 20_000);
+    await wait(12_000);
+    const ready = document.querySelector('.fond-de-carte[data-pret=oui]');
+    return { trace: !!drawn, fond: ready ? 'OpenFreeMap' : 'absent, le schéma le remplace' };
   };
 
   async function first() {
@@ -162,7 +140,7 @@
       [...card.querySelectorAll('button')].find((b) => b.innerText === 'Accepter').click();
       await until('la demande disparaît', () => ![...document.querySelectorAll('.demande')].some((c) => c.innerText.includes('Vincennes')));
     });
-    await step('la vraie carte s’affiche et la voiture approche', async () => {
+    await step('la voiture approche sur le tracé du trajet', async () => {
       await go('essai');
       const block = await until('la course', () => [...document.querySelectorAll('.bloc')].find((b) => b.innerText.includes('Claire') && b.innerText.includes('Défense')));
       [...block.querySelectorAll('button')].find((b) => b.innerText.includes('Aller 20 min')).click();
@@ -250,7 +228,7 @@
       await shot('31-safari-installer');
       return navigator.userAgent.replace(/.*(Version\/[\d.]+).*/, '$1');
     });
-    await step('la vraie carte s’affiche', async () => {
+    await step('un trajet s’ouvre avec son tracé', async () => {
       await tap('Essai avec données fictives');
       await until('les trajets', () => location.hash === '#/trajets', 90_000);
       (await until('un trajet à venir', () => document.querySelector('a.course'))).click();
