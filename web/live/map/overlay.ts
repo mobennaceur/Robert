@@ -212,7 +212,10 @@ export class Overlay {
     ctx.arc(b[0], b[1], w / 2, 0, 7);
     ctx.fill();
     if (!s.still && !this.calm.matches && s.grown >= 1) {
-      ctx.strokeStyle = 'rgba(255,255,255,.75)';
+      const light = ctx.createLinearGradient(a[0], a[1], b[0] + 0.01, b[1]);
+      light.addColorStop(0, s.fuzzy ? 'rgba(255,255,255,0)' : 'rgba(255,255,255,.75)');
+      light.addColorStop(0.3, 'rgba(255,255,255,.75)');
+      ctx.strokeStyle = light;
       ctx.lineWidth = w * 0.3;
       ctx.lineCap = 'round';
       ctx.setLineDash([9, 96]);

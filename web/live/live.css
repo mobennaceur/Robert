@@ -16,7 +16,7 @@
   --papier: #fff;
   --texte: #fff;
   --texte-2: #b9bdda;
-  --panneau-fond: rgba(16, 21, 46, 0.9);
+  --panneau-fond: #0f142c;
   --eteint: #2b3264;
   --leger: rgba(255, 255, 255, 0.08);
   --chaud: linear-gradient(90deg, #ffb02e, #fe8a3c 45%, #fd4a8c);
@@ -29,7 +29,7 @@
 :root[data-lumiere="jour"] {
   --texte: #10142e;
   --texte-2: #51567f;
-  --panneau-fond: rgba(255, 255, 255, 0.93);
+  --panneau-fond: #fff;
   --eteint: #cfcde6;
   --leger: rgba(16, 20, 46, 0.06);
   color-scheme: light;

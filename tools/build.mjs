@@ -64,7 +64,7 @@ ${
 `;
 
 /** Maquettes animées de la nouvelle interface : une page à part, construite avec les mêmes éléments que la future application. */
-const mockups = `<!DOCTYPE html>
+const mockups = (v) => `<!DOCTYPE html>
 <html lang="fr" data-lumiere="nuit">
 <head>
 <meta charset="utf-8">
@@ -74,12 +74,12 @@ const mockups = `<!DOCTYPE html>
 <title>${NAME}, maquettes</title>
 <meta name="theme-color" content="#0B0F24">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="map.css">
-<link rel="stylesheet" href="live.css">
+<link rel="stylesheet" href="map.css?${v}">
+<link rel="stylesheet" href="live.css?${v}">
 </head>
 <body>
 <main id="scene"><div class="ville" id="ville"></div><div id="facade"></div></main>
-<script type="module" src="maquettes.js"></script>
+<script type="module" src="maquettes.js?${v}"></script>
 </body>
 </html>
 `;
@@ -165,7 +165,13 @@ for (const kind of ['web', 'ios']) {
   writeFileSync(`${out}/licences.txt`, licenses());
   if (kind !== 'web') continue;
   cpSync('static/reseau', `${out}/reseau`, { recursive: true });
-  writeFileSync(`${out}/maquettes.html`, mockups);
+  // Le numéro change avec le contenu : un navigateur ne mélange jamais deux publications.
+  const mark = createHash('sha256')
+    .update(readFileSync(`${out}/maquettes.js`))
+    .update(readFileSync(`${out}/live.css`))
+    .digest('hex')
+    .slice(0, 8);
+  writeFileSync(`${out}/maquettes.html`, mockups(mark));
   writeFileSync(`${out}/manifest.webmanifest`, JSON.stringify(manifest, null, 1));
   // La clé change avec le contenu : une nouvelle version remplace l'ancienne d'un seul coup.
   const files = list(out).filter((f) => !/^(licences\.txt|icons\/icon-1024|maquettes|live\.css|reseau)/.test(f));
