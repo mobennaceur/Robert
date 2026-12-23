@@ -310,14 +310,18 @@ class Phone:
         self.page.locator('dialog[open]').get_by_role('button', name=re.compile(re.escape(name))).first.click()
         return self
 
+    def photo(self, take):
+        """Pour prendre une photo, Playwright ajoute un style que la politique de sécurité du site refuse dans WebKit. Ce refus-là est voulu."""
+        before = len(self.errors)
+        result = take()
+        self.page.wait_for_timeout(50)
+        self.errors[before:] = [e for e in self.errors[before:] if 'Refused to apply a stylesheet' not in e]
+        return result
+
     def shot(self, name, full=False):
         OUT.mkdir(parents=True, exist_ok=True)
         self.page.wait_for_timeout(450)
-        before = len(self.errors)
-        self.page.screenshot(path=str(OUT / f'{name}.png'), full_page=full)
-        self.page.wait_for_timeout(50)
-        # Pour prendre une photo, Playwright ajoute un style que la politique de sécurité du site refuse dans WebKit. Ce refus-là est le bon comportement.
-        self.errors[before:] = [e for e in self.errors[before:] if 'Refused to apply a stylesheet' not in e]
+        self.photo(lambda: self.page.screenshot(path=str(OUT / f'{name}.png'), full_page=full))
         return self
 
 

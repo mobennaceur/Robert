@@ -102,14 +102,14 @@ class Local(Case):
         p.page.evaluate("dispatchEvent(new Event('online'))")
         ready = p.page.locator('.fond-de-carte[data-pret]')
         expect(ready).to_be_visible()
-        self.assertGreater(route_seen(p.page), 0.5, 'le trajet n’est pas visible sur la carte')
+        self.assertGreater(p.photo(lambda: route_seen(p.page)), 0.5, 'le trajet n’est pas visible sur la carte')
         # Le téléphone reprend la mémoire graphique pendant un guidage : le tracé reste, puis la carte revient avec l'application.
         p.page.evaluate("document.querySelector('.maplibregl-canvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()")
         expect(background).to_be_hidden(timeout=8_000)
         expect(p.page.locator('.schema path').first).to_be_visible()
         p.page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
         expect(ready).to_be_visible()
-        self.assertGreater(route_seen(p.page), 0.5, 'le trajet a disparu au retour de la carte')
+        self.assertGreater(p.photo(lambda: route_seen(p.page)), 0.5, 'le trajet a disparu au retour de la carte')
 
     def test_backup_moves_to_another_phone(self):
         p = self.demo()
