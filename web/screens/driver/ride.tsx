@@ -51,7 +51,7 @@ export function DriverRide({ id }: { id: string }) {
   const titles: Partial<Record<RideView['status'], string>> = {
     requested: 'Demande reçue',
     confirmed: when(r.pickupAt),
-    approaching: eta ? `Départ dans ${eta} min de route` : `Vers ${place(r.from.label)}`,
+    approaching: eta ? `Départ dans ${eta}\u00a0min de route` : `Vers ${place(r.from.label)}`,
     arrived: `${first} vous rejoint`,
     onboard: `Vers ${place(r.to.label)}`,
     completed: 'Course terminée',
@@ -199,8 +199,8 @@ function Waiting({ ride: r }: { ride: RideView }) {
   return (
     <>
       {fee
-        ? `Attente : ${waited} min, dont ${free} incluses. ${euros(fee)} s’ajoutent au prix.`
-        : `Attente : ${waited} min sur ${free} incluses.`}
+        ? `Attente : ${waited}\u00a0min, dont ${free} incluses. ${euros(fee)} s’ajoutent au prix.`
+        : `Attente : ${waited}\u00a0min sur ${free} incluses.`}
     </>
   );
 }
@@ -229,7 +229,7 @@ function Money({ ride: r }: { ride: RideView }) {
   return (
     <div class="section ligne-suite">
       <MoneyLine label="Prix de la course" value={euros(r.price)} />
-      {r.waitingFee > 0 && <MoneyLine label={`Attente, ${r.waitedMin} min`} value={euros(r.waitingFee)} />}
+      {r.waitingFee > 0 && <MoneyLine label={`Attente, ${r.waitedMin}\u00a0min`} value={euros(r.waitingFee)} />}
       {r.split ? (
         <>
           <MoneyLine label={`Prélèvement ${NAME}`} value={euros(-(r.split.technicalFee + r.split.commission))} />
@@ -284,7 +284,7 @@ function EndSheet({ ride: r, open, onClose }: { ride: RideView; open: boolean; o
         {fee > 0 && (
           <Switch
             label={`Offrir l’attente (${euros(fee)})`}
-            hint={`${waited} minutes constatées au départ.`}
+            hint={`${waited}\u00a0minutes constatées au départ.`}
             on={waive}
             onChange={setWaive}
           />

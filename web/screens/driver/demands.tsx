@@ -104,12 +104,12 @@ function DemandCard({ d }: { d: Demand }) {
       <RouteLine cool from={place(r.from.label)} fromHint={town(r.from.label)} to={place(r.to.label)} toHint={town(r.to.label)} />
       <p class="petit doux">
         {km(r.distanceM)}, {minutes(r.durationS)}.{' '}
-        {d.approachKm > 0 && `Approche de ${d.approachKm.toLocaleString('fr-FR')} km. `}
+        {d.approachKm > 0 && `Approche de ${d.approachKm.toLocaleString('fr-FR')}\u00a0km. `}
         {optionsText(r.options)}.{r.options.note && ` « ${r.options.note} »`}
       </p>
       {!r.remote && (
         <div>
-          <Gauge cool value={left} max={60} height={5} label={`${Math.ceil(left)} minutes pour répondre`} />
+          <Gauge cool value={left} max={60} height={5} label={`${Math.ceil(left)}\u00a0minutes pour répondre`} />
           <p class="petit doux" style={{ marginTop: 8 }}>
             Répondez avant {time(d.expiresAt)}, sinon la demande passe au suivant.
           </p>

@@ -253,7 +253,7 @@ function SolveSheet({ ride: r, open, onClose }: { ride: RideView; open: boolean;
                 {c.name}
               </span>
               <span class="petit doux">
-                {c.free ? `Libre, à ${c.approachKm} km du départ` : 'Occupé ou hors horaires'} · {phone(c.phone)}
+                {c.free ? `Libre, à ${c.approachKm}\u00a0km du départ` : 'Occupé ou hors horaires'} · {phone(c.phone)}
               </span>
             </span>
             <Button small kind="calme" onClick={() => assign(c.id, c.name)}>

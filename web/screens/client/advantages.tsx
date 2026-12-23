@@ -58,8 +58,8 @@ export function Advantages() {
     if (
       !(await confirm({
         title: s.name,
-        text: `${cost} km seront retirés de votre compteur. Le bon est valable 6 mois et s’applique tout seul.`,
-        yes: `Échanger ${cost} km`,
+        text: `${cost}\u00a0km seront retirés de votre compteur. Le bon est valable 6 mois et s’applique tout seul.`,
+        yes: `Échanger ${cost}\u00a0km`,
       }))
     )
       return;
@@ -75,14 +75,14 @@ export function Advantages() {
       <p class="sous-titre" style={{ marginTop: 10, color: 'var(--texte-2)' }}>
         Niveau <b class={d.level.id}>{level.name}</b>.{' '}
         {next
-          ? `Encore ${next.missing} km avant le niveau ${LEVEL[next.id].name}, ${LEVEL[next.id].gives}.`
+          ? `Encore ${next.missing}\u00a0km avant le niveau ${LEVEL[next.id].name}, ${LEVEL[next.id].gives}.`
           : 'Vos bons coûtent 25 % de kilomètres en moins.'}
       </p>
       <div style={{ marginTop: 16 }}>
         <Gauge
           value={d.overYear}
           max={next ? next.missing + d.overYear : Math.max(1, d.overYear)}
-          label={next ? `${d.overYear} km sur ${next.missing + d.overYear}` : 'Dernier niveau atteint'}
+          label={next ? `${d.overYear}\u00a0km sur ${next.missing + d.overYear}` : 'Dernier niveau atteint'}
         />
       </div>
       {d.nextExpiry && (
@@ -128,7 +128,7 @@ export function Advantages() {
               </div>
               {!s.reachable ? (
                 <div style={{ marginTop: 10 }}>
-                  <Gauge value={d.km} max={s.km} height={5} label={`${d.km} km sur ${s.km}`} />
+                  <Gauge value={d.km} max={s.km} height={5} label={`${d.km}\u00a0km sur ${s.km}`} />
                 </div>
               ) : (
                 !s.covered && (
@@ -153,7 +153,7 @@ export function Advantages() {
                   <span class="petit doux">{MISSION[m.id].text}</span>
                 </span>
                 <span class="fort chiffres" style={{ whiteSpace: 'nowrap' }}>
-                  {m.done >= m.target ? 'Acquis' : `+${m.km} km`}
+                  {m.done >= m.target ? 'Acquis' : `+${m.km}\u00a0km`}
                 </span>
               </div>
               <div style={{ marginTop: 10 }}>

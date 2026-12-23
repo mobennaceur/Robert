@@ -294,7 +294,7 @@ async function issueInvoice(ctx: Ctx, ride: Ride, driver: Driver) {
   const client = await ctx.tx.get('client', ride.clientId);
   const lines = [{ label: `Transport de personnes, ${ride.from.label} vers ${ride.to.label}`, amount: ride.price }];
   if (ride.waitingFee)
-    lines.push({ label: `Attente au-delà de la durée incluse (${ride.waitedMin} min constatées)`, amount: ride.waitingFee });
+    lines.push({ label: `Attente au-delà de la durée incluse (${ride.waitedMin}\u00a0min constatées)`, amount: ride.waitingFee });
   await ctx.tx.insert('invoice', {
     id: ctx.id(),
     driverId: driver.id,

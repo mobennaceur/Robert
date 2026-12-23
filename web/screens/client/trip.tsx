@@ -51,7 +51,7 @@ function heading(r: RideView, eta: number | null): { title: ComponentChildren; s
       return { title: `${name} vient vous chercher`, sub: when(r.pickupAt) };
     case 'approaching':
       return {
-        title: eta ? `${name} arrive dans ${eta} min` : `${name} est en route`,
+        title: eta ? `${name} arrive dans ${eta}\u00a0min` : `${name} est en route`,
         sub: `Rendez-vous à ${time(r.pickupAt)}, ${place(r.from.label)}`,
       };
     case 'arrived':
@@ -161,7 +161,7 @@ function TripView({
         {done || r.cancelFee > 0 ? (
           <div class="ligne-suite">
             {done && <MoneyLine label="Course" value={euros(r.price)} />}
-            {r.waitingFee > 0 && <MoneyLine label={`Attente, ${r.waitedMin} min constatées`} value={euros(r.waitingFee)} />}
+            {r.waitingFee > 0 && <MoneyLine label={`Attente, ${r.waitedMin}\u00a0min constatées`} value={euros(r.waitingFee)} />}
             {r.cancelFee > 0 && <MoneyLine label="Frais d’annulation" value={euros(r.cancelFee)} />}
             {r.fundCredit > 0 && <MoneyLine label="Pris en charge par votre bon" value={euros(-r.fundCredit)} />}
             <MoneyLine label={r.paid ? 'Payé' : 'À payer'} value={euros(r.due)} strong />
@@ -249,7 +249,7 @@ function Earned({ ride: r }: { ride: RideView }) {
       <Row
         icon="gift"
         tone="orange"
-        title={`${km} km ajoutés à votre compteur`}
+        title={`${km}\u00a0km ajoutés à votre compteur`}
         text={r.co2G > 0 ? `${gco2(r.co2G)} de CO₂ évités par rapport à une voiture à essence` : undefined}
         href="#/avantages"
       />

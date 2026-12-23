@@ -6,7 +6,7 @@ import type { Status } from '../../../core/domain/ride.ts';
 import { Icon } from '../../design/icons.tsx';
 import { RouteLine } from '../../design/ribbon.tsx';
 import { Link, Sheet } from '../../design/ui.tsx';
-import { ENERGY, euros, km, minutes, phone, place, time, town, when } from '../../format.ts';
+import { ENERGY, euros, km, minutes, phone, place, plural, time, town, when } from '../../format.ts';
 import { Portrait } from './screen.tsx';
 
 /** Mots et couleur de chaque état. Orange : en attente. Magenta : confirmée. Cyan : en cours. */
@@ -173,8 +173,8 @@ export function PriceSheet(p: {
 
 export const optionsText = (o: RideView['options'] & { childSeat?: boolean; train?: string }) =>
   [
-    `${o.passengers} passager${o.passengers > 1 ? 's' : ''}`,
-    o.bags ? `${o.bags} bagage${o.bags > 1 ? 's' : ''}` : null,
+    plural(o.passengers, 'passager'),
+    o.bags ? plural(o.bags, 'bagage') : null,
     o.childSeat ? 'siège enfant' : null,
     o.electric ? 'véhicule électrique demandé' : null,
     o.train ? `arrivée ${o.train}` : null,

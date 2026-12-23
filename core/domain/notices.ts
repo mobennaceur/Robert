@@ -36,7 +36,7 @@ const TEXTS = {
   company: (d: any) => ['Entreprise à valider', d.company],
   ticket: (d: any) => ['Nouveau signalement', d.subject],
   answer: (d: any) => ['Réponse à votre signalement', d.answer],
-  mission: (d: any) => ['Mission accomplie', `${d.km} km ajoutés à votre compteur.`],
+  mission: (d: any) => ['Mission accomplie', `${d.km}\u00a0km ajoutés à votre compteur.`],
   reminder: (d: any) => ['Départ dans une heure', `${d.from}, ${at(d.pickupAt)}.`],
 } satisfies Record<string, (d: any) => [string, string]>;
 

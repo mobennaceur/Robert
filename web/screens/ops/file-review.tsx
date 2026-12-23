@@ -30,7 +30,7 @@ export function FileReview({ id }: { id: string }) {
     ['Carte professionnelle', d.vtcCard || 'Non renseignée'],
     ['Registre VTC', d.registryNumber || 'Non renseigné'],
     ['TVA', d.vatRegime === 'exempt' ? 'En franchise' : 'Redevable, 10 %'],
-    ['Véhicule', vehicle ? `${vehicle.make} ${vehicle.model}, ${vehicle.plate}, ${vehicle.seats} places` : 'Non renseigné'],
+    ['Véhicule', vehicle ? `${vehicle.make} ${vehicle.model}, ${vehicle.plate}, ${vehicle.seats}\u00a0places` : 'Non renseigné'],
   ];
   return (
     <Screen

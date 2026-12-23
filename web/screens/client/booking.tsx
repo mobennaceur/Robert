@@ -8,7 +8,7 @@ import { addMin } from '../../../core/domain/time.ts';
 import { Icon } from '../../design/icons.tsx';
 import { RibbonForm, type Step } from '../../design/ribbon.tsx';
 import { Choice, Field, Sheet, Stepper, Switch } from '../../design/ui.tsx';
-import { euros, km, minutes, place, town, when } from '../../format.ts';
+import { euros, km, minutes, place, plural, town, when } from '../../format.ts';
 import { call, now, refresh } from '../../platform/session.ts';
 import { AddressSheet } from '../common/address.tsx';
 import { PriceSheet } from '../common/ride-parts.tsx';
@@ -209,8 +209,8 @@ export function PriceBlock({ quote, busy, error }: { quote: Quote | null; busy: 
 
 const summary = (d: Draft) =>
   [
-    `${d.passengers} passager${d.passengers > 1 ? 's' : ''}`,
-    d.bags ? `${d.bags} bagage${d.bags > 1 ? 's' : ''}` : 'sans bagage',
+    plural(d.passengers, 'passager'),
+    d.bags ? plural(d.bags, 'bagage') : 'sans bagage',
     d.childSeat && 'siège enfant',
     d.electric && 'électrique',
     d.other && 'pour quelqu’un d’autre',
