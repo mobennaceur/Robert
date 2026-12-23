@@ -198,7 +198,7 @@ export function PriceBlock({ quote, busy, error }: { quote: Quote | null; busy: 
           {euros(quote.price)}
         </div>
       </div>
-      <div class="petit doux" style={{ textAlign: 'right' }}>
+      <div class="petit doux">
         {km(quote.distanceM)}, {minutes(quote.durationS)}
         <br />
         <PriceSheet {...quote} driver={quote.driver} />

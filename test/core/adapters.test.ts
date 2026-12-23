@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import { makeGeo, orRough } from '../../core/adapters/geoplateforme.ts';
-import { wikipedia } from '../../core/adapters/wikipedia.ts';
+import { makeWikipedia } from '../../core/adapters/wikipedia.ts';
 
 /** Réponses relevées sur les vrais services le 23 décembre 2026, réduites à ce que le code lit. */
 const real = globalThis.fetch;
@@ -135,7 +135,7 @@ test('lieux à voir : gares et rues écartées, un lieu sans texte aussi', async
       pages: { 1: page('Gare de Lyon'), 2: page('Opéra Bastille'), 3: page('Rue de Rivoli'), 4: page('Colonne de Juillet', '') },
     },
   });
-  const found = await wikipedia.around([{ lat: 48.85, lon: 2.35 }], 50_000);
+  const found = await makeWikipedia().around([{ lat: 48.85, lon: 2.35 }], 50_000);
   assert.deepEqual(
     found.map((f) => f.title),
     ['Opéra Bastille'],

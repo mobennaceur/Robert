@@ -82,7 +82,7 @@
   /**
    * Les machines Apple de GitHub n'ont qu'une puce graphique virtuelle : le premier dessin accéléré y ferme la page. L'essai le coupe,
    * comme sur un téléphone qui en serait privé, et le tracé de secours doit prendre la place de la carte. Le vrai fond de carte est
-   * contrôlé dans le Safari d'un Mac, par test/safari.
+   * contrôlé dans WebKit sous Linux, par test/live/carte.py.
    */
   const { getContext } = HTMLCanvasElement.prototype;
   HTMLCanvasElement.prototype.getContext = function (kind, ...rest) {
@@ -225,6 +225,7 @@
       await go('reserver');
       (await until('un trajet habituel', () => document.querySelector('.habitude'))).click();
       await see('Prix ferme', 25_000);
+      await wait(1_500);
       await shot('21-grand-texte');
       const extra = document.documentElement.scrollWidth - document.documentElement.clientWidth;
       if (size < 20) throw new Error(`taille lue : ${size} px`);

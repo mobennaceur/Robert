@@ -12,7 +12,7 @@
 | Déploiement | Image construite, HTTPS, sauvegarde puis restauration | `.github/workflows/controles.yml` |
 | Sécurité | CodeQL, qui échoue à la première alerte, et bibliothèques vulnérables | `.github/workflows/securite.yml` et `controles.yml` |
 | Services publics | IGN, OpenFreeMap et Wikipédia répondent sous la forme attendue | `test/live/`, chaque semaine |
-| Vraie carte | Un trajet ouvert dans le Safari d'un Mac, avec le vrai fond de carte | `test/safari/`, chaque semaine |
+| Vraie carte | Un trajet ouvert dans Chromium et WebKit, avec le vrai fond de carte | `test/live/carte.py`, chaque semaine |
 
 ## Résultats du 23 décembre 2026
 
@@ -20,7 +20,7 @@ Mesurés sur les machines de GitHub, sauf mention contraire.
 
 | Niveau | Résultat |
 |---|---|
-| Règles métier et parcours en mémoire | 89 essais, tous réussis |
+| Règles métier et parcours en mémoire | 90 essais, tous réussis |
 | Serveur et parcours sur PostgreSQL 17 | 57 essais, tous réussis, comme sur PostgreSQL 16 |
 | Chromium | 17 parcours, tous réussis |
 | WebKit | 16 parcours réussis, 1 ignoré : la coupure du réseau ne se simule qu'avec Chromium |
@@ -50,6 +50,7 @@ Ces défauts existaient dans le code et ne se voyaient pas à la lecture. Chacun
 | Une recherche d'adresse en échec ne laissait aucune explication à l'écran | iPhone simulé |
 | Dans Safari 26, les feuilles qui s'ouvrent en bas de l'écran ne montraient que leur titre | iPhone simulé, dans Safari |
 | Au retour d'un guidage, la carte pouvait rester vide : le téléphone avait repris sa mémoire graphique | iPhone simulé |
+| Le soir, la course fictive de l'essai occupait le chauffeur à l'heure du trajet proposé au client | Parcours complet joué à 19 heures ; il l'est maintenant pour chaque heure du jour |
 | Un signal perdu pendant une veille n'était jamais rattrapé | Relecture, puis essai de coupure du serveur |
 
 ## Ce qui n'est pas vérifié

@@ -85,3 +85,11 @@ export function traffic(at: string): 'rush' | 'busy' | 'free' {
     return between(7, 10) || between(16.5, 19.5) ? 'rush' : between(10, 16.5) || between(19.5, 21) ? 'busy' : 'free';
   return between(11, 20) ? 'busy' : 'free';
 }
+
+/** Prochaine fois où il sera la même heure que `like`, en laissant au moins `noticeMin` minutes devant soi. */
+export function nextSameHour(now: string, like: string, noticeMin: number): string {
+  const { minuteOfDay } = local(like);
+  const today = local(now).date;
+  const same = fromLocal(today, minuteOfDay);
+  return ms(same) > ms(now) + noticeMin * 60_000 ? same : fromLocal(addDays(today, 1), minuteOfDay);
+}

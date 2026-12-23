@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import type { AppError } from '../../core/api/errors.ts';
-import { fromLocal } from '../../core/domain/time.ts';
+import { PARAMS } from '../../core/domain/params.ts';
+import { fromLocal, nextSameHour } from '../../core/domain/time.ts';
 import {
   acceptFile,
   advanceAsPeer,
@@ -151,6 +152,27 @@ describe('banc d’essai', () => {
       const home = await w.call('operator', 'ops.overview');
       assert.ok(home.pilot.excluded >= 12);
       for (const c of home.checks) assert.equal(c.value, 0, `${c.id} doit ignorer les données fictives`);
+    }
+  });
+
+  test('à toute heure du jour, le trajet habituel de Claire arrive bien chez Karim', async () => {
+    for (let hour = 0; hour < 24; hour++) {
+      const w = new World(new MemoryStore(), fromLocal('2027-04-06', hour * 60 + 12));
+      const [claire, karim] = await demo(w.platform, clockOf(w));
+      const [usual] = await w.call(claire.id, 'suggestions.list');
+      const pickupAt = nextSameHour(w.at, usual.hour, PARAMS.booking.minNoticeMin + 5);
+      const quote = await w.call(claire.id, 'quotes.create', { from: usual.from, to: usual.to, pickupAt, driverId: karim.id });
+      const ride = await w.call(claire.id, 'rides.create', {
+        quoteId: quote.id,
+        options: { passengers: 1, bags: 0, electric: false },
+        payMethod: 'onboard',
+        relayAllowed: true,
+      });
+      const demands = await w.call(karim.id, 'driver.proposals');
+      assert.ok(
+        demands.some((d) => d.ride.id === ride.id),
+        `${hour} h : la demande n’arrive pas chez Karim`,
+      );
     }
   });
 

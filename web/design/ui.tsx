@@ -288,7 +288,11 @@ export function Sheet(
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
-    if (p.open && !d.open) d.showModal();
+    if (p.open && !d.open) {
+      d.showModal();
+      // Le titre est lu en premier par VoiceOver. Un champ de saisie, quand la feuille en ouvre un, garde la main.
+      if (!d.querySelector('[autofocus]')) d.querySelector('h2')?.focus({ preventScroll: true });
+    }
     // Une feuille qui ne contient que du texte doit pouvoir défiler au clavier.
     if (content.current && !content.current.querySelector('a, button, input, select, textarea')) content.current.tabIndex = 0;
     if (!p.open && d.open) d.close();
@@ -310,7 +314,9 @@ export function Sheet(
       }}
     >
       <header>
-        <h2 class="t3">{p.title}</h2>
+        <h2 class="t3" tabIndex={-1}>
+          {p.title}
+        </h2>
         <IconButton icon="close" label="Fermer" bare onClick={p.onClose} />
       </header>
       <div class="contenu" ref={content}>

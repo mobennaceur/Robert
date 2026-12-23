@@ -5,7 +5,7 @@ import { DOCUMENTS } from '../domain/compliance.ts';
 import { type Address, pointAt, roughRoute } from '../domain/geo.ts';
 import { PARAMS } from '../domain/params.ts';
 import { isLive, type Status } from '../domain/ride.ts';
-import { addDays, addMin, fromLocal, local, ms } from '../domain/time.ts';
+import { addDays, addMin, fromLocal, local, ms, nextSameHour } from '../domain/time.ts';
 import { type Clock, operator } from './device.ts';
 
 /**
@@ -360,7 +360,10 @@ export async function demo(platform: Platform, clock: Clock, progress?: (done: n
 
     // Une course confirmée dans environ 3 heures, puis une demande encore sans réponse pour le lendemain.
     clock.set(null);
-    const soon = nextSlot(clock.now(), 180);
+    let soon = nextSlot(clock.now(), 180);
+    // Karim doit rester libre à 8 h, l'heure du trajet habituel que l'essai propose de réserver : sinon, l'après-midi.
+    const usual = nextSameHour(clock.now(), fromLocal(day, 480), PARAMS.booking.minNoticeMin + 5);
+    if (Math.abs(minutesTo(soon, usual)) < 120) soon = fromLocal(local(soon).date, 14 * 60);
     const next = await book(claire, P.vincennes, P.lyon, soon, karim.id);
     await accept(karim.id, next.id);
     step();

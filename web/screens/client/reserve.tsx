@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { type Address, distanceM } from '../../../core/domain/geo.ts';
 import { PARAMS } from '../../../core/domain/params.ts';
-import { addDays, addMin, fromLocal, local } from '../../../core/domain/time.ts';
+import { nextSameHour } from '../../../core/domain/time.ts';
 import { NAME } from '../../design/brand.tsx';
 import { Icon } from '../../design/icons.tsx';
 import { Button, Field, Notice, Row, Sheet, toastError } from '../../design/ui.tsx';
@@ -117,12 +117,7 @@ function Habits() {
   if (!data?.length) return null;
   // « Bureau » parle plus qu'une adresse : le nom enregistré l'emporte quand il existe.
   const name = (a: Address) => places.data?.find((p) => distanceM(p, a) < 80)?.label ?? place(a.label);
-  const again = (hourOf: string) => {
-    const at = local(hourOf).minuteOfDay;
-    const today = local(now()).date;
-    const same = fromLocal(today, at);
-    return same > addMin(now(), PARAMS.booking.minNoticeMin + 5) ? same : fromLocal(addDays(today, 1), at);
-  };
+  const again = (like: string) => nextSameHour(now(), like, PARAMS.booking.minNoticeMin + 5);
   return (
     <ul class="jours" style={{ marginTop: 12 }} aria-label="Trajets habituels">
       {data.map((h) => (

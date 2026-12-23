@@ -74,6 +74,13 @@
   gap: 16px;
   margin-top: 10px;
 }
+.prix-bloc > :last-child:not(:first-child) {
+  text-align: right;
+}
+/* Texte agrandi : les deux moitiés passent l'une sous l'autre et s'alignent à gauche. */
+[data-grand] .prix-bloc > :last-child {
+  text-align: left;
+}
 .jours {
   display: flex;
   gap: 8px;

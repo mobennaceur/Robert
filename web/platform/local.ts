@@ -1,5 +1,5 @@
 import { geoplateforme, orRough } from '../../core/adapters/geoplateforme.ts';
-import { wikipedia } from '../../core/adapters/wikipedia.ts';
+import { makeWikipedia } from '../../core/adapters/wikipedia.ts';
 import { Platform } from '../../core/api/index.ts';
 import { makeClock, operator } from '../../core/local/device.ts';
 import { type AppEvent, type Ports, randomId } from '../../core/ports.ts';
@@ -31,7 +31,7 @@ export async function openLocal(emit: (e: AppEvent) => void): Promise<Local> {
     hash: async () => '',
     verify: async () => false,
     geo: orRough(geoplateforme),
-    sights: wikipedia,
+    sights: makeWikipedia(),
     emit,
     log: (level, message, data) => {
       if (level !== 'info') console.warn(message, data ?? '');

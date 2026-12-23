@@ -281,6 +281,9 @@ dialog.feuille::backdrop {
   gap: 12px;
   padding: 20px var(--e-marge) 10px;
 }
+.feuille > header h2 {
+  outline: none;
+}
 .feuille > .contenu {
   /* Partir de la hauteur du contenu : avec « flex: 1 », Safari 26 part de zéro et la feuille ne montre que son titre. */
   flex: 1 1 auto;

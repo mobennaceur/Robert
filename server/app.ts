@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
 import pg from 'pg';
 import { makeGeo, orRough } from '../core/adapters/geoplateforme.ts';
-import { wikipedia } from '../core/adapters/wikipedia.ts';
+import { makeWikipedia } from '../core/adapters/wikipedia.ts';
 import { Platform } from '../core/api/index.ts';
+import { NAME } from '../core/name.ts';
 import { type AppEvent, type Geo, randomId, type Sights } from '../core/ports.ts';
 import type { Config } from './config.ts';
 import { makeServer } from './http.ts';
@@ -42,7 +43,7 @@ export async function openApp(config: Config, log: Log, outside: { geo?: Geo; si
     geo: orRough(outside.geo ?? makeGeo(config.geoUrl), (error) =>
       log('warn', 'itinéraire indisponible, distance estimée', { error }),
     ),
-    sights: outside.sights ?? wikipedia,
+    sights: outside.sights ?? makeWikipedia(`${NAME}/${VERSION} (https://github.com/mobennaceur/Robert)`),
     emit,
     log,
   });

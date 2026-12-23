@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { geoplateforme } from '../../core/adapters/geoplateforme.ts';
-import { wikipedia } from '../../core/adapters/wikipedia.ts';
+import { makeWikipedia } from '../../core/adapters/wikipedia.ts';
 import { distanceM } from '../../core/domain/geo.ts';
 
 /**
@@ -65,7 +65,10 @@ test('OpenFreeMap : la source de la carte et les polices répondent', async () =
 });
 
 test('Wikipédia : des lieux à voir autour d’un trajet', async () => {
-  const sights = await wikipedia.around([{ lat: 48.8584, lon: 2.2945 }], 1_500);
+  const sights = await makeWikipedia('ROBERT, contrôle hebdomadaire (https://github.com/mobennaceur/Robert)').around(
+    [{ lat: 48.8584, lon: 2.2945 }],
+    1_500,
+  );
   assert.ok(sights.length > 0);
   for (const s of sights) assert.ok(s.title && s.text && s.url.startsWith('https://fr.wikipedia.org/'));
 });

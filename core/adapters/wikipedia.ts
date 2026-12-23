@@ -25,11 +25,16 @@ const url = (p: Point, radius: number) =>
 // Les gares, stations et voies n'intéressent pas un passager : elles sont écartées.
 const DULL = /^(gare|station|ligne|rue|boulevard|avenue|autoroute|canton|arrondissement|liste|quartier|lycée|collège)\b/i;
 
-export const wikipedia: Sights = {
+/** `agent` : Wikipédia demande à un serveur de dire qui il est, faute de quoi il est freiné. Un navigateur se présente déjà seul. */
+export const makeWikipedia = (agent?: string): Sights => ({
   async around(points, radiusM) {
     const answers = await Promise.allSettled(
       points.map(async (p) => {
-        const r = await fetch(url(p, radiusM), { signal: AbortSignal.timeout(8_000) });
+        const r = await fetch(url(p, radiusM), {
+          signal: AbortSignal.timeout(8_000),
+          headers: agent ? { 'user-agent': agent } : {},
+        });
+        if (!r.ok) throw new Error(`Wikipédia, statut ${r.status}`);
         return (await r.json()) as any;
       }),
     );
@@ -55,4 +60,4 @@ export const wikipedia: Sights = {
       .slice(0, 8)
       .map(({ order: _o, ...s }) => s);
   },
-};
+});
