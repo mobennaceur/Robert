@@ -127,10 +127,10 @@ Mesures du 23 décembre 2026 sur une machine à deux cœurs qui faisait aussi to
 
 | Action | Médiane | 95 % des appels sous |
 |---|---:|---:|
-| Trajets d'un client | 41 ms | 50 ms |
-| Agenda d'un chauffeur | 42 ms | 52 ms |
-| Prix d'un trajet, hors appel à l'IGN | 41 ms | 52 ms |
-| Réservation avec son chauffeur | 129 ms | 162 ms |
-| Réservation dans tout le réseau | 230 ms | 281 ms |
+| Trajets d'un client | 31 ms | 42 ms |
+| Agenda d'un chauffeur | 27 ms | 37 ms |
+| Prix d'un trajet, hors appel à l'IGN | 40 ms | 53 ms |
+| Réservation avec son chauffeur | 105 ms | 132 ms |
+| Réservation dans tout le réseau | 220 ms | 269 ms |
 
 Un seul serveur suffit très au-delà d'un pilote de 100 chauffeurs. Trois points devront changer avant d'en ajouter un second : les flux en direct et les limites de fréquence sont en mémoire et devront passer par PostgreSQL (`LISTEN` et `NOTIFY`) ou un cache partagé ; les photos des pièces devront quitter la base pour un stockage de fichiers ; la recherche par distance devra s'appuyer sur PostGIS au-delà de quelques milliers de chauffeurs.

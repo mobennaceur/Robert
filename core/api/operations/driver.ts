@@ -292,7 +292,7 @@ export const driverOps = {
     role: 'driver',
     tag: 'Chauffeur',
     summary: 'Horaires de la semaine et jours particuliers. Les minutes sont comptées depuis minuit, heure de Paris.',
-    input: s.obj({ weekly: s.list(slots(), 7), exceptions: s.map(slots(), 200) }),
+    input: s.obj({ weekly: s.list(slots(), 7), exceptions: s.map(/^\d{4}-\d{2}-\d{2}$/, slots(), 200) }),
     run: async (ctx, i) => {
       if (
         i.weekly.length !== 7 ||

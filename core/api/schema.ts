@@ -26,6 +26,11 @@ type Text = {
   lines?: boolean;
 };
 
+// biome-ignore lint/suspicious/noControlCharactersInRegex: les caractères de contrôle sont justement retirés
+const CONTROLS = /[\u0000-\u001f\u007f]/g;
+// biome-ignore lint/suspicious/noControlCharactersInRegex: les mêmes, sauf le retour à la ligne
+const CONTROLS_BUT_LINES = /[\u0000-\u0009\u000b-\u001f\u007f]/g;
+
 export const s = {
   text(o: Text = {}): Schema<string> {
     const { min = 1, max = 200 } = o;
@@ -33,8 +38,11 @@ export const s = {
       json: { type: 'string', minLength: min, maxLength: max, ...(o.pattern ? { pattern: o.pattern.source } : {}) },
       parse(value, path) {
         if (typeof value !== 'string') return bad(path, `${o.label ?? path} : texte attendu.`);
-        // biome-ignore lint/suspicious/noControlCharactersInRegex: les caractères de contrôle sont justement retirés
-        let v = value.replace(o.lines ? /[\u0000-\u0009\u000b-\u001f\u007f]/g : /[\u0000-\u001f\u007f]/g, ' ').trim();
+        // Un emoji coupé en deux par une limite de longueur n'est plus du texte valide : la base le refuserait.
+        let v = value
+          .toWellFormed()
+          .replace(o.lines ? CONTROLS_BUT_LINES : CONTROLS, ' ')
+          .trim();
         if (o.clean) v = o.clean(v) ?? bad(path, `${o.label ?? path} : valeur non reconnue.`);
         if (v.length < min) bad(path, `${o.label ?? path} : information manquante.`);
         if (v.length > max) bad(path, `${o.label ?? path} : ${max} caractères au maximum.`);
@@ -114,13 +122,18 @@ export const s = {
   orNull<T>(inner: Schema<T>): Schema<T | null> {
     return { json: { anyOf: [inner.json, { type: 'null' }] }, parse: (v, path) => (v === null ? null : inner.parse(v, path)) };
   },
-  map<T>(item: Schema<T>, max = 400): Schema<Record<string, T>> {
+  /** Objet dont les clés suivent toutes la même forme. */
+  map<T>(key: RegExp, item: Schema<T>, max = 400): Schema<Record<string, T>> {
     return {
-      json: { type: 'object', additionalProperties: item.json },
+      json: { type: 'object', propertyNames: { pattern: key.source }, additionalProperties: item.json },
       parse(v, path) {
         if (!v || typeof v !== 'object' || Array.isArray(v) || Object.keys(v).length > max)
           return bad(path, `${path} : objet non valable.`);
-        return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, item.parse(x, `${path}.${k}`)]));
+        return Object.fromEntries(
+          Object.entries(v).map(([k, x]) =>
+            key.test(k) ? [k, item.parse(x, `${path}.${k}`)] : bad(path, `${path} : clé non reconnue.`),
+          ),
+        );
       },
     };
   },

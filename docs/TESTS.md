@@ -6,7 +6,7 @@
 |---|---|---|
 | Règles métier | Prix, commissions, agenda, attribution, fidélité, factures, liens échangés entre téléphones | `test/core/` |
 | Parcours complets | Les mêmes scénarios sur le magasin en mémoire et sur PostgreSQL | `test/core/scenarios.ts` |
-| Serveur | API, droits, limites, transactions simultanées, migrations, commandes, exemple de la documentation | `test/server/` |
+| Serveur | API, droits, limites, transactions simultanées, migrations, commandes, exemple de la documentation, 1 800 requêtes tordues | `test/server/` |
 | Navigateurs | Deux téléphones qui échangent, mode connecté, coupures de réseau, tous les écrans | `test/e2e/` avec Chromium et WebKit, le moteur de Safari |
 | iPhone simulé | Application installée, services réels, une course de la demande à la facture, réouverture | `test/ios/`, sur une machine Apple de GitHub |
 | Déploiement | Image construite, HTTPS, sauvegarde puis restauration | `.github/workflows/controles.yml` |
@@ -29,6 +29,7 @@ Ces défauts existaient dans le code et ne se voyaient pas à la lecture. Chacun
 | Après la suppression d'un compte, le nom restait dans des avis envoyés à d'autres personnes | Recherche de traces dans toutes les tables |
 | Avec un texte deux fois plus grand, le ruban de réservation se superposait | Navigateurs |
 | La légende de la carte était illisible la nuit dans Safari | Contrôle d'accessibilité avec WebKit |
+| Un emoji coupé en deux par une limite de longueur provoquait une erreur interne | Requêtes tordues |
 | Un signal perdu pendant une veille n'était jamais rattrapé | Relecture, puis essai de coupure du serveur |
 
 ## Ce qui n'est pas vérifié

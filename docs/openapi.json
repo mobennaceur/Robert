@@ -2003,6 +2003,9 @@
                   },
                   "exceptions": {
                     "type": "object",
+                    "propertyNames": {
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                    },
                     "additionalProperties": {
                       "type": "array",
                       "items": {
