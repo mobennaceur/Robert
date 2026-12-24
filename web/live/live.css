@@ -1464,6 +1464,10 @@ input[type="search"]::-webkit-search-cancel-button {
 .echanges .piste i {
   background: var(--chaud);
 }
+.jauge.gris .piste i {
+  background: var(--texte-2);
+  opacity: 0.7;
+}
 .jauge.union .piste i {
   background: var(--union);
 }
@@ -1509,6 +1513,21 @@ input[type="search"]::-webkit-search-cancel-button {
   font-size: 0.8125rem;
   color: var(--texte-2);
 }
+/* Étroit ou en grands caractères, les dates sous les barres se couperaient : celle de la barre choisie s'écrit alors en toutes lettres. */
+.barres {
+  container-type: inline-size;
+}
+.barres .quand {
+  display: none;
+}
+@container (max-width: 14rem) {
+  .barres .plot small {
+    display: none;
+  }
+  .barres .quand {
+    display: block;
+  }
+}
 .barres [aria-pressed="true"] small {
   color: var(--texte);
   font-weight: 700;
@@ -1529,23 +1548,23 @@ figcaption span {
   font-size: 0.875rem;
   color: var(--texte-2);
 }
-.barres .legende span {
+.legende .cle {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  background: none;
-  box-shadow: none;
 }
-.barres .legende span::before {
+.legende .cle::before {
   content: "";
   width: 12px;
   height: 12px;
   border-radius: 3px 3px 0 0;
-}
-.barres .legende .pleine::before {
   background: #12b98a;
 }
-.barres .legende .ombre::before {
+:root[data-lumiere="jour"] .legende .cle::before {
+  background: #0a8f6c;
+}
+:root .legende .cle.vide::before {
+  background: none;
   box-shadow: inset 0 0 0 2px var(--texte-2);
 }
 .evolution {

@@ -2,8 +2,9 @@ import { useState } from 'preact/hooks';
 import type { Output } from '../../../core/api/index.ts';
 import { CLASSES, PARTS, type PartId } from '../../../core/drive/score.ts';
 import { nearestPlace } from '../../../core/live/places.ts';
-import { kind, say, show } from '../state/app.ts';
+import { kind, say, set, show } from '../state/app.ts';
 import { act, useDesk } from '../state/desk.ts';
+import { allowMotion, motion, speed } from '../state/recorder.ts';
 import { Dock } from '../ui/dock.tsx';
 import { Figures } from '../ui/figures.tsx';
 import { CLASS, comma, KIND, PART, percent } from '../ui/names.ts';
@@ -85,6 +86,52 @@ function Event({ e }: { e: Seen }) {
         </div>
       )}
     </li>
+  );
+}
+
+const SENSOR = {
+  ready: 'Relié : il confirme les freinages vus par le GPS',
+  ask: 'Votre accord est nécessaire',
+  refused: 'Refusé. La conduite se mesure au GPS seul',
+  missing: 'Absent de cet appareil. La conduite se mesure au GPS seul',
+} as const;
+/** Ce que ce téléphone mesure vraiment pendant une course, et ce qui manque. */
+function Measuring() {
+  const { data } = useDesk('drive.limits', {});
+  const now = speed.value;
+  return (
+    <Part title="Mesure sur ce téléphone">
+      <div class="rangs">
+        <Row
+          mark={now ? 'ok' : 'wait'}
+          what="Position et vitesse"
+          note="Pendant chaque course, de l’acceptation à l’arrivée, écran allumé"
+          value={now ? `${now.kmh} km/h` : undefined}
+        />
+        <Row mark={motion.value === 'ready' ? 'ok' : 'wait'} what="Capteur de mouvement" note={SENSOR[motion.value]} />
+        <Row
+          mark={data?.connected ? 'ok' : 'wait'}
+          what="Limitations de vitesse"
+          note={
+            data?.connected
+              ? 'Lues rue par rue sur le trajet prévu'
+              : 'Aucun service relié : la vitesse n’est pas jugée, les quatre autres mesures comptent pour 100'
+          }
+        />
+      </div>
+      {motion.value === 'ask' && (
+        <button
+          type="button"
+          class="calme"
+          onClick={async () => {
+            await allowMotion();
+            set({ motion: motion.value === 'ready' });
+          }}
+        >
+          Autoriser le capteur de mouvement
+        </button>
+      )}
+    </Part>
   );
 }
 
@@ -205,6 +252,7 @@ export function ScoreSheet() {
           )}
         </Part>
       )}
+      {kind.value !== 'simulation' && <Measuring />}
       <Part title="Ce que ce score peut décider">
         <p>
           Il ouvre des avantages et des points. Il ne retire ni course, ni accès, et ne sert pas de preuve. Toute sanction demande

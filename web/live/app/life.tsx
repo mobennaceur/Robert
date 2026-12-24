@@ -1,5 +1,6 @@
 import { signal } from '@preact/signals';
 import { useState } from 'preact/hooks';
+import type { Output } from '../../../core/api/index.ts';
 import { EXPENSES, type ExpenseKind } from '../../../core/life/costs.ts';
 import { saveFile } from '../../platform/native.ts';
 import { driver, say, send, session, show } from '../state/app.ts';
@@ -8,9 +9,10 @@ import { Act, Dock } from '../ui/dock.tsx';
 import { Figures } from '../ui/figures.tsx';
 import { CLASS, LEVEL } from '../ui/names.ts';
 import { Choice, Head, Switch, Text } from '../ui/parts.tsx';
-import { Cascade, Part, Row } from '../ui/plots.tsx';
+import { Cascade, Meter, Part, Row } from '../ui/plots.tsx';
 import { euros, kilometers, lasting, minutes, plural, round } from '../ui/words.ts';
 import { Advice } from './advice.tsx';
+import { EnergyNearby } from './energy.tsx';
 
 const FAMILY = {
   insurance: 'Assurance',
@@ -132,6 +134,7 @@ function Profit() {
           />
         </div>
       </Part>
+      <Platforms list={d.platforms} />
       {now?.advice && now.state === 'free' && (
         <Part title="Où attendre maintenant">
           <Advice a={now.advice} d={now} />
@@ -148,8 +151,108 @@ function Profit() {
           )}
         </Part>
       )}
+      <EnergyNearby carrier={d.costs.carrier} />
       <Logbook days={days} />
     </>
+  );
+}
+
+/** Ce que laisse vraiment chaque plateforme, à coûts égaux. Aucune autre application ne montre cette ligne à un chauffeur. */
+function Platforms({ list }: { list: Output<'life.overview'>['platforms'] }) {
+  const { data: old } = useDesk('life.elsewhere', {});
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState('');
+  const [fares, setFares] = useState('');
+  const [fees, setFees] = useState('');
+  const [hours, setHours] = useState('');
+  const [km, setKm] = useState('');
+  const [rides, setRides] = useState('');
+  const known = [...new Set((old ?? []).map((e) => e.platform))].slice(0, 3);
+  const best = Math.max(1, ...list.map((p) => p.perHour ?? 0));
+  const number = (t: string) => Number(t.replace(/\s/g, '').replace(',', '.')) || 0;
+  const save = async () => {
+    if (!name.trim() || !(cents(fares) > 0) || !(number(hours) > 0))
+      return say('Indiquez la plateforme, le montant et les heures.');
+    const done = await act('life.elsewhereAdd', {
+      platform: name.trim(),
+      from: back(7),
+      to: back(1),
+      fares: cents(fares),
+      fees: cents(fees || '0'),
+      onlineS: Math.round(number(hours) * 3600),
+      meters: Math.round(number(km) * 1000),
+      rides: Math.round(number(rides)),
+    });
+    if (!done) return;
+    for (const clear of [setFares, setFees, setHours, setKm, setRides]) clear('');
+    setOpen(false);
+    say('Relevé noté. Votre résultat réunit maintenant toutes vos plateformes.');
+  };
+  return (
+    <Part title="Ce que laisse chaque plateforme, par heure">
+      {list.map((p) => (
+        <Meter
+          key={p.name}
+          tone={p.mine ? 'froid' : 'gris'}
+          part={Math.max(0, p.perHour ?? 0) / best}
+          label={p.name}
+          value={p.perHour === null ? 'trop peu d’heures' : euros(p.perHour)}
+          note={[
+            p.taken === null ? null : `${Math.round(p.taken * 100)}\u00a0% prélevés`,
+            `${String(p.hours).replace('.', ',')} h en ligne`,
+            plural(p.rides, 'course', 'courses'),
+          ]
+            .filter(Boolean)
+            .join(', ')}
+        />
+      ))}
+      <p class="doux">Après prélèvement, énergie, entretien et cotisations, avant les charges fixes.</p>
+      {!open ? (
+        <button type="button" class="calme" onClick={() => setOpen(true)}>
+          Ajouter ma semaine sur une autre plateforme
+        </button>
+      ) : (
+        <>
+          <p class="doux">Recopiez votre relevé des sept derniers jours. Vous êtes seul à le voir.</p>
+          <Text label="Plateforme" value={name} max={40} onChange={setName} />
+          {known.length > 0 && (
+            <div class="lieux">
+              {known.map((k) => (
+                <button key={k} type="button" class="lieu" onClick={() => setName(k)}>
+                  {k}
+                </button>
+              ))}
+            </div>
+          )}
+          <Text label="Payé par les clients, en euros" value={fares} onChange={setFares} placeholder="412,50" />
+          <Text label="Prélevé par la plateforme, en euros" value={fees} onChange={setFees} placeholder="103,10" />
+          <Text label="Heures en ligne" value={hours} onChange={setHours} placeholder="15,5" />
+          <Text label="Kilomètres roulés, à vide compris" value={km} onChange={setKm} placeholder="260" />
+          <Text label="Nombre de courses" value={rides} onChange={setRides} placeholder="19" />
+          <Act tone="froid" onClick={save}>
+            Ajouter ce relevé
+          </Act>
+        </>
+      )}
+      {!!old?.length && open && (
+        <div class="rangs">
+          {old.slice(0, 4).map((e) => (
+            <div class="rang" key={e.id}>
+              <span class="quoi">
+                {e.platform}
+                <small>
+                  {new Date(`${e.from}T12:00:00Z`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })},{' '}
+                  {round(e.fares)}
+                </small>
+              </span>
+              <button type="button" class="calme" onClick={() => act('life.elsewhereRemove', { id: e.id })}>
+                Retirer
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </Part>
   );
 }
 
@@ -284,9 +387,8 @@ function Dates() {
   return (
     <>
       <p>
-        {d.deadlines.some((x) => x.level === 'late' || x.level === 'soon')
-          ? 'Les plus proches d’abord. Un rappel arrive un mois avant chaque date.'
-          : 'Rien ne presse. Un rappel arrive un mois avant chaque date.'}
+        {d.deadlines.some((x) => x.level === 'late' || x.level === 'soon') ? 'Les plus proches d’abord.' : 'Rien ne presse.'} Un
+        rappel arrive un mois avant la fin d’une pièce, deux semaines avant un entretien ou une déclaration.
       </p>
       <div class="rangs">
         {d.deadlines.map((x) => (
@@ -305,6 +407,13 @@ function Dates() {
           />
         ))}
       </div>
+      {d.deadlines.some((x) => x.kind === 'tax') && (
+        <p>
+          Encaissé depuis le{' '}
+          {new Date(`${d.turnover.since}T12:00:00Z`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}, toutes
+          plateformes réunies : <b>{euros(d.turnover.amount)}</b>. C’est ce montant qui se déclare, prélèvements compris.
+        </p>
+      )}
       {!d.deadlines.some((x) => x.kind === 'upkeep') && (
         <button type="button" class="calme" onClick={() => act('life.upkeep', {})}>
           Ajouter l’entretien courant de ma voiture

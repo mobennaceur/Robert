@@ -88,6 +88,14 @@ def split(url):
     return u, {k: v[0] for k, v in urllib.parse.parse_qs(u.query).items()}
 
 
+# Données ouvertes de Paris et de l'État, dans la forme documentée par leurs services.
+BELIB = {'results': [
+    {'adresse_station': '12 Rue d’Essai 75010 Paris', 'statut_pdc': s, 'last_updated': '2026-12-25T00:00:00+00:00', 'coordonneesxy': {'lat': 48.8772, 'lon': 2.3591}}
+    for s in ('Disponible', 'Disponible', 'Occupé (en charge)')
+]}
+DATA = {'opendata.paris.fr': BELIB, 'data.economie.gouv.fr': {'results': []}}
+
+
 OPEN = {'access-control-allow-origin': '*'}
 
 
@@ -105,7 +113,7 @@ def public_services(context, log):
             return r.abort()
         if u.netloc == TILES and u.path.endswith('.pbf'):
             return r.fulfill(status=200, content_type='application/x-protobuf', headers=OPEN, body=b'')
-        body = ign(u.path, q) if u.netloc == 'data.geopf.fr' else WIKI if u.netloc == 'fr.wikipedia.org' else PLANET if u.netloc == TILES else None
+        body = ign(u.path, q) if u.netloc == 'data.geopf.fr' else WIKI if u.netloc == 'fr.wikipedia.org' else PLANET if u.netloc == TILES else DATA.get(u.netloc)
         if body is None:
             return r.abort()
         r.fulfill(status=200, content_type='application/json', headers=OPEN, body=json.dumps(body))

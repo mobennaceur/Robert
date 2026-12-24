@@ -59,7 +59,7 @@ const csp = (site: string) =>
     "style-src 'self'",
     "img-src 'self' data: blob: https://upload.wikimedia.org https://tiles.openfreemap.org",
     // Cartes, adresses, récit de route, monde réel de ce serveur et relais des salons d'essai.
-    `connect-src 'self' ${site.replace(/^http/, 'ws')} https://data.geopf.fr https://photon.komoot.io https://tiles.openfreemap.org https://fr.wikipedia.org ${RELAYS.map((r) => new URL(r).origin).join(' ')}`,
+    `connect-src 'self' ${site.replace(/^http/, 'ws')} https://data.geopf.fr https://photon.komoot.io https://tiles.openfreemap.org https://fr.wikipedia.org https://opendata.paris.fr https://data.economie.gouv.fr ${RELAYS.map((r) => new URL(r).origin).join(' ')}`,
     "font-src 'self'",
     "worker-src 'self' blob:",
     "manifest-src 'self'",

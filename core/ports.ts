@@ -1,4 +1,5 @@
 import type { Address, Point, Route } from './domain/geo.ts';
+import type { SpeedLimits } from './drive/limits.ts';
 import type { Profile, RideView } from './live/protocol.ts';
 import type { Alarm } from './safe/alarm.ts';
 
@@ -16,6 +17,8 @@ export interface Ports {
   live?: LivePort;
   /** Passerelle SMS. Absente, les messages partent du téléphone de la personne, et l'application le dit. */
   sms?: SmsPort;
+  /** Limitations de vitesse, rue par rue. Absentes, la vitesse sort du calcul de la note, et l'application le dit. */
+  limits?: SpeedLimits;
   emit(event: AppEvent): void;
   log(level: 'info' | 'warn' | 'error', message: string, data?: Record<string, unknown>): void;
 }

@@ -300,6 +300,20 @@ export const TABLES = {
     lastKm: 'int?',
     lastOn: 'text?',
   },
+  /** Travail fait sur une autre plateforme, saisi d'après son relevé. */
+  elsewhere: {
+    id: 'text',
+    driverId: 'text',
+    platform: 'text',
+    from: 'text',
+    to: 'text',
+    fares: 'int',
+    fees: 'int',
+    onlineS: 'int',
+    meters: 'int',
+    rides: 'int',
+    createdAt: 'ts',
+  },
   /** Carnet de bord : un service, de la mise en ligne à l'arrêt. */
   shift: {
     id: 'text',
@@ -422,6 +436,7 @@ export const INDEXES: [TableName, string[], unique?: boolean][] = [
   ['expense', ['driverId', 'on']],
   ['upkeep', ['driverId']],
   ['shift', ['driverId', 'startedAt']],
+  ['elsewhere', ['driverId', 'to']],
   ['share', ['rideId']],
   ['share', ['accountId']],
   ['alarm', ['accountId', 'openedAt']],

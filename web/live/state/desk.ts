@@ -2,12 +2,12 @@ import { signal } from '@preact/signals';
 import { useEffect, useState } from 'preact/hooks';
 import type { Input, OpName, Output } from '../../../core/api/index.ts';
 import { pocket } from '../../platform/storage.ts';
-import { city, kind, me, room, say, server, session } from './app.ts';
+import { city, kind, me, measured, room, say, server, session } from './app.ts';
 import type { Session } from './session.ts';
 
 /** Tableaux de bord : ils lisent les mêmes opérations que l'API, par le lien de la carte, et se relisent quand quelque chose change. */
 const touched = signal(0);
-const stamp = () => touched.value + (city.value?.changes.value ?? 0);
+const stamp = () => touched.value + measured.value + (city.value?.changes.value ?? 0);
 /** Sur un serveur, un tableau ouvert se relit de lui-même. */
 const EVERY_MS = 30_000;
 

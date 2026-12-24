@@ -18,6 +18,8 @@ export type Deadline = {
   inDays: number | null;
   inKm: number | null;
   level: 'late' | 'soon' | 'later' | 'unknown';
+  /** Dernier passage d'un entretien : une fois refait, l'échéance suivante est une autre échéance. */
+  since?: string;
 };
 
 /** Entretien courant proposé au départ. Les intervalles se règlent sur le carnet du constructeur. */
@@ -92,7 +94,16 @@ export function deadlines(input: {
     const byKm = inKm !== null && kmPerDay > 1 ? addDays(today, Math.max(-1, Math.round(inKm / kmPerDay))) : null;
     const on = [byDate, byKm].filter((x): x is string => !!x).sort()[0] ?? null;
     const inDays = on ? between(today, on) : null;
-    out.push({ id: u.id, kind: 'upkeep', label: u.label, on, inDays, inKm, level: levelOf(inDays, inKm) });
+    out.push({
+      id: u.id,
+      kind: 'upkeep',
+      label: u.label,
+      on,
+      inDays,
+      inKm,
+      level: levelOf(inDays, inKm),
+      since: `${u.lastOn ?? ''}/${u.lastKm ?? ''}`,
+    });
   }
   for (const t of taxDates(today, input.micro)) {
     const inDays = between(today, t.on);

@@ -95,6 +95,20 @@ CREATE TABLE "shift" (
   "rides" integer NOT NULL
 );
 
+CREATE TABLE "elsewhere" (
+  "id" text PRIMARY KEY,
+  "driver_id" text NOT NULL REFERENCES "driver" (id),
+  "platform" text NOT NULL,
+  "from" text NOT NULL,
+  "to" text NOT NULL,
+  "fares" integer NOT NULL,
+  "fees" integer NOT NULL,
+  "online_s" integer NOT NULL,
+  "meters" integer NOT NULL,
+  "rides" integer NOT NULL,
+  "created_at" timestamptz NOT NULL
+);
+
 CREATE TABLE "share" (
   "id" text PRIMARY KEY,
   "ride_id" text NOT NULL REFERENCES "ride" (id),
@@ -191,6 +205,7 @@ CREATE INDEX motion_status_idx ON "motion" ("status");
 CREATE INDEX expense_driver_id_on_idx ON "expense" ("driver_id", "on");
 CREATE INDEX upkeep_driver_id_idx ON "upkeep" ("driver_id");
 CREATE INDEX shift_driver_id_started_at_idx ON "shift" ("driver_id", "started_at");
+CREATE INDEX elsewhere_driver_id_to_idx ON "elsewhere" ("driver_id", "to");
 CREATE INDEX share_ride_id_idx ON "share" ("ride_id");
 CREATE INDEX share_account_id_idx ON "share" ("account_id");
 CREATE INDEX alarm_account_id_opened_at_idx ON "alarm" ("account_id", "opened_at");

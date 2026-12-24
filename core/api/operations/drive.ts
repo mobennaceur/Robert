@@ -2,6 +2,7 @@ import { DAY, iso, ms } from '../../domain/time.ts';
 import type { DriveEvent } from '../../drive/events.ts';
 import { CLASSES, ENOUGH_KM, type Exposure, merge, PARTS, SCORE_DAYS, score } from '../../drive/score.ts';
 import type { Drive } from '../../drive/session.ts';
+import type { LngLat } from '../../live/grid.ts';
 import { fail } from '../errors.ts';
 import { audit, must, myDriver, notify } from '../lib.ts';
 import { type Ctx, op } from '../op.ts';
@@ -127,6 +128,36 @@ export const driveOps = {
       const id = await recordDrive(ctx, driver.id, { exposure, events, startedAt: from, endedAt: to }, i.rideId ?? null, 'phone');
       return { saved: true, id };
     },
+  }),
+  'drive.limits': op({
+    method: 'GET',
+    path: '/v1/driver/limits',
+    role: 'driver',
+    tag: 'Conduite',
+    summary:
+      'Limitations de vitesse du trajet en cours, segment par segment. Le service reçoit le trajet prévu, jamais la trace du chauffeur.',
+    input: s.obj({}),
+    before: async ({ ports, actor }) => {
+      const ride = actor && ports.live?.follow(actor.id)?.ride;
+      const { limits } = ports;
+      if (!ride || !limits) return null;
+      const { line } = ride.state === 'approach' && ride.approach ? ride.approach : (ride.guide ?? ride.route);
+      try {
+        // La limitation d'un segment est celle de son milieu : aux carrefours, une extrémité appartient à deux rues.
+        const middles = line.slice(1).map((p, i): LngLat => [(line[i][0] + p[0]) / 2, (line[i][1] + p[1]) / 2]);
+        return { line, limits: middles.length > 1 ? await limits.along(middles) : [] };
+      } catch (error) {
+        ports.log('warn', 'limitations indisponibles', { error });
+        return { line, limits: [] };
+      }
+    },
+    run: async (ctx, _, found) => ({
+      connected: !!ctx.ports.limits,
+      source: found?.limits.find((l) => l)?.source ?? null,
+      line: found?.line ?? [],
+      /** Zéro : rue sans valeur documentée. */
+      kmh: (found?.limits ?? []).map((l) => (l?.sure === 'documented' ? l.kmh : 0)),
+    }),
   }),
   'drive.score': op({
     method: 'GET',

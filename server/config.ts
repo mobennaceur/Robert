@@ -12,6 +12,8 @@ export type Config = {
   site: string | null;
   /** Autre installation du service d'adresses et d'itinéraires. Absente : la Géoplateforme de l'IGN. */
   geoUrl: string | undefined;
+  /** Serveur Valhalla qui donne les limitations de vitesse. Absent : la vitesse n'entre pas dans la note de conduite. */
+  limitsUrl: string | undefined;
   /** Ce qu'un client voit des voitures avant de réserver. Voir docs/COMPLIANCE.md avant de changer cette valeur. */
   display: Display;
   push: { publicKey: string; privateKey: string; contact: string } | null;
@@ -54,6 +56,7 @@ export function readConfig(env: Record<string, string | undefined> = process.env
     site: env.ROBERT_SITE?.trim() || null,
     display,
     geoUrl: env.ROBERT_GEO_URL?.trim().replace(/\/+$/, '') || undefined,
+    limitsUrl: env.ROBERT_LIMITS_URL?.trim().replace(/\/+$/, '') || undefined,
     push: keys.every(Boolean)
       ? { publicKey: keys[0] as string, privateKey: keys[1] as string, contact: keys[2] as string }
       : null,

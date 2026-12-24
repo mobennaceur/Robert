@@ -69,7 +69,9 @@ Une machine à deux cœurs tient plusieurs milliers de téléphones reliés. Les
 git pull && docker compose up -d --build
 ```
 
-Les migrations de la base s'appliquent au démarrage. Pour revenir en arrière : `git checkout` suivi du numéro de l'envoi précédent, puis la même commande. Une version ne supprime jamais une donnée dont la précédente a besoin.
+Les migrations de la base s'appliquent au démarrage. Pour revenir en arrière : `git checkout` suivi du numéro de l'envoi précédent, puis la même commande.
+
+**Exception, la version 0.4.0.** Elle convertit les kilomètres de fidélité en points et renomme une colonne : la version 0.3 ne sait plus lire cette base. Faites une sauvegarde avant la mise à jour ; un retour en arrière demande de la restaurer.
 
 ### Sauvegarde et restauration
 

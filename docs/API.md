@@ -258,6 +258,7 @@ Le nom, la voiture et les droits sont relus dans la base ; seul le rôle demand�
 | Requête | Opération | Accès | Rôle |
 |---|---|---|---|
 | `POST /v1/driver/trips` | `drive.record` | chauffeur | Enregistre une conduite analysée par le téléphone : distances, durées et événements. Le tracé GPS n’est pas envoyé. |
+| `GET /v1/driver/limits` | `drive.limits` | chauffeur | Limitations de vitesse du trajet en cours, segment par segment. Le service reçoit le trajet prévu, jamais la trace du chauffeur. |
 | `GET /v1/driver/score` | `drive.score` | chauffeur | Score de conduite, fourchette, détail, évolution, événements et conseil chiffré. |
 | `POST /v1/driver/events/{id}/contest` | `drive.contest` | chauffeur | Conteste un événement de conduite. Il cesse aussitôt de compter ; une personne répond ensuite. |
 
@@ -270,6 +271,9 @@ Le nom, la voiture et les droits sont relus dans la base ; seul le rôle demand�
 | `GET /v1/driver/expenses` | `life.expenses` | chauffeur | Dépenses professionnelles, les plus récentes d’abord. |
 | `POST /v1/driver/expenses` | `life.expense` | chauffeur | Note une dépense. Un plein ou une recharge porte sa quantité : il sert aussi à mesurer les émissions. |
 | `DELETE /v1/driver/expenses/{id}` | `life.expenseRemove` | chauffeur | Retire une dépense saisie par erreur. |
+| `GET /v1/driver/elsewhere` | `life.elsewhere` | chauffeur | Relevés saisis pour d’autres plateformes, les plus récents d’abord. |
+| `POST /v1/driver/elsewhere` | `life.elsewhereAdd` | chauffeur | Recopie le relevé d’une autre plateforme : prix payés, prélèvement, heures et kilomètres. Seul le chauffeur le voit. |
+| `DELETE /v1/driver/elsewhere/{id}` | `life.elsewhereRemove` | chauffeur | Retire un relevé saisi par erreur. |
 | `PUT /v1/driver/upkeep` | `life.upkeep` | chauffeur | Ajoute ou met à jour un entretien : intervalle, dernier passage. Sans intervalle donné, la liste usuelle est proposée. |
 | `PUT /v1/driver/life` | `life.settings` | chauffeur | Part du chiffre d’affaires mise de côté pour les cotisations. Pour un micro-entrepreneur, elle est connue. |
 | `GET /v1/driver/benefits` | `life.benefits` | chauffeur | Avantages signés avec des partenaires, et nombre de chauffeurs intéressés par famille d’achat. |

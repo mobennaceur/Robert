@@ -23,6 +23,7 @@ import {
 } from './lib.ts';
 import type { Ctx } from './op.ts';
 import { forgetDrives } from './operations/drive.ts';
+import { remindDeadlines } from './operations/life.ts';
 import { endShares, tidySafety } from './operations/safe.ts';
 import { creditRide, settleChallenge, settleMissions } from './points.ts';
 import { energyCardOf, refreshStanding, type Standing } from './standing.ts';
@@ -370,6 +371,7 @@ export async function tick(ctx: Ctx): Promise<{ expired: number }> {
     await ctx.tx.insert('setting', { id: key, value: true });
     await notify(ctx, d.driverId, 'expiring', { document: documentLabel(d.kind), on: d.expiresOn });
   }
+  await remindDeadlines(ctx);
   await settleChallenge(ctx);
   await forgetDrives(ctx);
   await tidySafety(ctx);

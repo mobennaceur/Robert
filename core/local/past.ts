@@ -200,6 +200,30 @@ export async function writePast(town: Town, cast: Cast, random: () => number): P
     await ctx.tx.update('document', `liability-${cast.driver.id}`, { expiresOn: addDays(today, 64) });
     await offers(ctx);
   });
+  // Elle travaille aussi pour une autre application, inventée : quatre relevés de semaine, avec leurs prélèvements.
+  for (const [ago, fares, taken, hours, km, rides] of [
+    [28, 41_600, 0.25, 15.5, 268, 19],
+    [21, 36_900, 0.25, 14, 251, 17],
+    [14, 44_200, 0.25, 16, 283, 20],
+    [7, 38_300, 0.25, 14.5, 259, 18],
+  ] as const) {
+    const to = addDays(today, -ago + 6);
+    at(ms(`${to < today ? to : addDays(today, -1)}T20:00:00Z`), (ctx) =>
+      ctx.tx.insert('elsewhere', {
+        id: ctx.id(),
+        driverId: cast.driver.id,
+        platform: 'Plateforme A, fictive',
+        from: addDays(today, -ago),
+        to: to < today ? to : addDays(today, -1),
+        fares,
+        fees: Math.round(fares * taken),
+        onlineS: hours * 3_600,
+        meters: km * 1_000,
+        rides,
+        createdAt: ctx.now,
+      }),
+    );
+  }
 
   all.sort((a, b) => a.t - b.t);
   let breath = Date.now();

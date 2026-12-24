@@ -40,6 +40,14 @@ const TEXTS = {
   verified: () => ['Dossier accepté', 'Vous pouvez recevoir des demandes.'],
   suspended: (d: any) => ['Compte suspendu', d.reason],
   expiring: (d: any) => ['Pièce bientôt périmée', `${d.document} expire le ${d.on.split('-').reverse().join('/')}.`],
+  due: (d: any) => [
+    d.label,
+    d.inKm !== null && d.inKm <= 1_500
+      ? `À prévoir dans ${d.inKm.toLocaleString('fr-FR')} km.`
+      : d.inDays === 0
+        ? 'C’est aujourd’hui.'
+        : `Dans ${d.inDays} jour${d.inDays > 1 ? 's' : ''}.`,
+  ],
   submitted: (d: any) => ['Dossier chauffeur à vérifier', d.driver],
   company: (d: any) => ['Entreprise à valider', d.company],
   ticket: (d: any) => ['Nouveau signalement', d.subject],

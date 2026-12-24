@@ -20,6 +20,7 @@ Cinq piliers deviennent des parcours complets, sur la carte. Chacun utilise les 
 
 - Les propositions se trient par prix, par émissions ou par conduite.
 - Les kilomètres de fidélité deviennent des points, un pour un. La base et les téléphones sont convertis à l'ouverture.
+- **Base de données.** La migration `0002_piliers.sql` convertit les kilomètres. Un retour à la version 0.3 demande de restaurer une sauvegarde.
 - Le lien de la carte porte aussi les opérations des piliers. Les comptes, la réservation et le pilotage gardent l'API.
 
 ### Limites connues

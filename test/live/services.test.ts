@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { openEnergy } from '../../core/adapters/energie.ts';
 import { geoplateforme } from '../../core/adapters/geoplateforme.ts';
 import { osrm } from '../../core/adapters/osrm.ts';
 import { photon } from '../../core/adapters/photon.ts';
+import { openOutings } from '../../core/adapters/sorties.ts';
+import { makeValhalla } from '../../core/adapters/valhalla.ts';
 import { makeWikipedia } from '../../core/adapters/wikipedia.ts';
 import { distanceM } from '../../core/domain/geo.ts';
 import { RELAYS } from '../../core/live/room.ts';
@@ -47,6 +50,44 @@ test('OSRM : le service d’itinéraires de secours répond', async () => {
   const r = await osrm.route(VINCENNES, DEFENSE);
   assert.ok(r.distanceM > 15_000 && r.distanceM < 30_000, String(r.distanceM));
   assert.ok(r.line.length > 10);
+});
+
+const CHATELET = { lat: 48.8583, lon: 2.347 };
+test('Belib’ : des bornes autour du Châtelet, avec leur état et une heure de relevé récente', async () => {
+  const spots = await openEnergy().around(CHATELET, 'electricity');
+  assert.ok(spots.length > 0, 'aucune station : le champ de position ou celui de l’état a changé');
+  for (const s of spots) {
+    assert.ok(s.name.length > 5 && s.meters < 2_500 && (s.total ?? 0) > 0, JSON.stringify(s));
+    assert.ok(Date.now() - Date.parse(s.updated ?? '') < 7 * 86_400_000, `relevé trop ancien : ${s.updated}`);
+  }
+});
+
+test('Prix des carburants : des stations et des prix plausibles, pour le gazole et le SP95-E10', async () => {
+  for (const carrier of ['diesel', 'e10'] as const) {
+    const spots = await openEnergy().around(CHATELET, carrier);
+    assert.ok(spots.length > 0, `aucune station pour ${carrier}`);
+    assert.ok(
+      spots.every((s) => (s.price ?? 0) > 1 && (s.price ?? 0) < 3 && s.meters < 6_000),
+      JSON.stringify(spots[0]),
+    );
+  }
+});
+
+test('Que faire à Paris : la source répond, avec des séances datées et situées', async () => {
+  // Deux jours devant soi : même un matin creux, un concert ou une pièce est à l'affiche.
+  const list = await openOutings().around(CHATELET, Date.now(), 8, 48 * 3_600_000);
+  assert.ok(list.length > 0, 'aucune séance : le champ des horaires ou celui des étiquettes a changé');
+  assert.ok(list.every((h) => h.people === null && h.to > Date.now() && h.name.length > 3));
+});
+
+test('Valhalla : les limitations d’un boulevard et d’une rue de Paris sont documentées', async () => {
+  // Serveur public d'essai de l'association FOSSGIS, réservé à cette vérification hebdomadaire.
+  const { line } = await geoplateforme.route(CHATELET, { lat: 48.8443, lon: 2.3743 });
+  const limits = await makeValhalla('https://valhalla1.openstreetmap.de').along(line);
+  const known = limits.filter((l) => l !== null);
+  assert.equal(limits.length, line.length);
+  assert.ok(known.length > line.length * 0.4, `${known.length} points documentés sur ${line.length}`);
+  assert.ok(known.every((l) => [10, 20, 30, 50, 70].includes(l?.kmh ?? 0)));
 });
 
 /** Un message part d'un téléphone et arrive à l'autre, à travers un relais public. Rend le délai, ou rien. */

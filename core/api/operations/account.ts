@@ -335,6 +335,7 @@ export const accountOps = {
         trips: await ctx.tx.find('trip', { driverId: id }),
         drivingEvents: await ctx.tx.find('motion', { driverId: id }),
         expenses: await ctx.tx.find('expense', { driverId: id }),
+        elsewhere: await ctx.tx.find('elsewhere', { driverId: id }),
         upkeep: await ctx.tx.find('upkeep', { driverId: id }),
         shifts: await ctx.tx.find('shift', { driverId: id }),
         ledger: await ctx.tx.find('ledger', { driverId: id }),

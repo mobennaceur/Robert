@@ -1,9 +1,11 @@
 import { addDays, DAY, iso, local, ms } from '../../domain/time.ts';
 import { type CostCard, costCard, EXPENSE_KINDS, EXPENSES, type ExpenseKind, perKm, profit, SOCIAL } from '../../life/costs.ts';
 import { deadlines, USUAL } from '../../life/deadlines.ts';
+import { compare, during, type Elsewhere } from '../../life/elsewhere.ts';
+import { NAME } from '../../name.ts';
 import type { Row } from '../../store/schema.ts';
 import { fail } from '../errors.ts';
-import { type Driver, must, myDriver } from '../lib.ts';
+import { type Driver, must, myDriver, notify } from '../lib.ts';
 import { type Ctx, op } from '../op.ts';
 import { s } from '../schema.ts';
 import { energyCardOf, refreshStanding } from '../standing.ts';
@@ -15,7 +17,11 @@ export const BENEFITS = ['insurance', 'tyres', 'upkeep', 'wash', 'charge', 'fina
 const socialOf = (d: Pick<Driver, 'legalForm' | 'socialRate'>) =>
   d.socialRate ?? SOCIAL[d.legalForm as keyof typeof SOCIAL] ?? null;
 
-/** Activité d'une période : recettes au grand livre, kilomètres et heures au carnet de bord. */
+/** Relevés d'autres plateformes qui touchent une période. */
+const reported = async (ctx: Ctx, driverId: string, from: string, to: string) =>
+  (await ctx.tx.find('elsewhere', { driverId, to: { gte: from } })).filter((e) => e.from <= to) as (Elsewhere & { id: string })[];
+
+/** Activité d'une période : recettes au grand livre, kilomètres et heures au carnet de bord, puis ce qui a été fait ailleurs. */
 async function activity(ctx: Ctx, driverId: string, from: string, to: string) {
   const [a, b] = [iso(ms(`${from}T00:00:00Z`) - 3 * 3_600_000), iso(ms(`${to}T00:00:00Z`) + DAY + 3 * 3_600_000)];
   const inside = (at: string) => {
@@ -35,7 +41,7 @@ async function activity(ctx: Ctx, driverId: string, from: string, to: string) {
   const at = <K extends 'onlineS' | 'paidM' | 'emptyM'>(k: K) => shifts.reduce((t, x) => t + x[k], 0);
   const ridden = rides.reduce((t, r) => t + r.distanceM, 0);
   const toClient = rides.reduce((t, r) => t + r.emptyM, 0);
-  return {
+  const here = {
     fares: sum('fare'),
     fees: 0 - sum('technical', 'commission'),
     extras: sum('waiting', 'cancellation', 'introducer', 'visit', 'reward'),
@@ -44,10 +50,41 @@ async function activity(ctx: Ctx, driverId: string, from: string, to: string) {
     emptyM: Math.max(at('emptyM'), toClient),
     onlineS: at('onlineS') || rides.reduce((t, r) => t + r.durationS + 600, 0),
     rides: rides.length,
+  };
+  const others = during(await reported(ctx, driverId, from, to), from, to);
+  const all = (f: 'fares' | 'fees' | 'onlineS' | 'meters' | 'rides') => others.reduce((t, o) => t + o[f], 0);
+  return {
+    ...here,
+    fares: here.fares + all('fares'),
+    fees: here.fees + all('fees'),
+    onlineS: here.onlineS + all('onlineS'),
+    rides: here.rides + all('rides'),
+    otherM: all('meters'),
+    cut: here.fares ? here.fees / here.fares : 0,
     days: Math.max(1, Math.round((ms(to) - ms(from)) / DAY) + 1),
     logged: shifts.length > 0,
+    sources: [
+      {
+        name: NAME,
+        mine: true,
+        fares: here.fares + here.extras,
+        fees: here.fees,
+        onlineS: here.onlineS,
+        meters: here.paidM + here.emptyM,
+        rides: here.rides,
+      },
+      ...others,
+    ].filter((s) => s.rides || s.fares),
   };
 }
+/** Tout ce que des clients ont payé, attentes et apports compris : la base des cotisations d'un indépendant. */
+const turnover = async (ctx: Ctx, driverId: string, from: string, to: string) => {
+  const a = await activity(ctx, driverId, from, to);
+  return a.fares + a.extras;
+};
+/** Premier jour du trimestre civil : une déclaration de chiffre d'affaires porte sur lui, toutes plateformes réunies. */
+const quarterOf = (date: string) =>
+  `${date.slice(0, 5)}${String(Math.floor((Number(date.slice(5, 7)) - 1) / 3) * 3 + 1).padStart(2, '0')}-01`;
 
 /** Fiche de coût du chauffeur, tirée de ses dépenses des six derniers mois. */
 export async function costsOf(ctx: Ctx, driver: Driver): Promise<CostCard> {
@@ -87,6 +124,37 @@ async function calendar(ctx: Ctx, driver: Driver) {
   };
 }
 
+const REMIND_DAYS = 14;
+const BATCH = 100;
+/**
+ * Rappels d'entretien et de déclaration, une fois par jour et par petits groupes : mille chauffeurs ne tiennent pas dans une seule
+ * transaction. Les pièces du dossier ont déjà leur propre rappel.
+ */
+export async function remindDeadlines(ctx: Ctx): Promise<void> {
+  const { date } = local(ctx.now);
+  const turn = ((await ctx.tx.get('setting', 'reminders'))?.value ?? null) as { date: string; after: string | null } | null;
+  if (turn?.date === date && turn.after === null) return;
+  const after = turn?.date === date ? (turn.after as string) : '';
+  const drivers = await ctx.tx.find(
+    'driver',
+    { status: 'verified', id: { gt: after } },
+    { order: [['id', 'asc']], limit: BATCH },
+  );
+  for (const d of drivers) {
+    for (const x of (await calendar(ctx, d)).list) {
+      if (x.kind === 'document' || x.level !== 'soon' || (x.inDays !== null && x.inDays > REMIND_DAYS)) continue;
+      // Un entretien compté en kilomètres change de date chaque jour : son dernier passage l'identifie mieux.
+      const key = `due:${d.id}:${x.id}:${x.kind === 'tax' ? x.on : x.since}`;
+      if (await ctx.tx.get('setting', key)) continue;
+      await ctx.tx.insert('setting', { id: key, value: true });
+      await notify(ctx, d.id, 'due', { label: x.label, inDays: x.inDays, inKm: x.inKm });
+    }
+  }
+  const value = { date, after: drivers.length === BATCH ? drivers[drivers.length - 1].id : null };
+  if (turn) await ctx.tx.update('setting', 'reminders', { value });
+  else await ctx.tx.insert('setting', { id: 'reminders', value });
+}
+
 export const lifeOps = {
   'life.overview': op({
     method: 'GET',
@@ -104,9 +172,15 @@ export const lifeOps = {
       const length = Math.round((ms(i.to) - ms(i.from)) / DAY) + 1;
       const past = await activity(ctx, driver.id, addDays(i.from, -length), addDays(i.from, -1));
       const { list, odometer } = await calendar(ctx, driver);
+      const today = local(ctx.now).date;
+      const { sources, ...activityOnly } = mine;
       return {
         period: i,
-        activity: mine,
+        activity: activityOnly,
+        /** Ce que laisse chaque plateforme par heure, avec les mêmes coûts partout. */
+        platforms: compare(sources, costs),
+        /** Prix payés par les clients depuis le début du trimestre : c'est ce montant qui se déclare, prélèvements compris. */
+        turnover: { since: quarterOf(today), amount: await turnover(ctx, driver.id, quarterOf(today), today) },
         profit: profit(mine, costs),
         before: past.rides ? profit(past, costs) : null,
         costs: { ...costs, perKm: Math.round(perKm(costs) * 10) / 10 },
@@ -226,6 +300,58 @@ export const lifeOps = {
       const e = await must(ctx, 'expense', i.id);
       if (e.driverId !== ctx.me.id) fail('not_found');
       await ctx.tx.remove('expense', e.id);
+      return { removed: true };
+    },
+  }),
+  'life.elsewhere': op({
+    method: 'GET',
+    path: '/v1/driver/elsewhere',
+    role: 'driver',
+    tag: 'Quotidien',
+    summary: 'Relevés saisis pour d’autres plateformes, les plus récents d’abord.',
+    input: s.obj({}),
+    run: async (ctx) => ctx.tx.find('elsewhere', { driverId: (await myDriver(ctx)).id }, { order: [['to', 'desc']], limit: 60 }),
+  }),
+  'life.elsewhereAdd': op({
+    method: 'POST',
+    path: '/v1/driver/elsewhere',
+    role: 'driver',
+    tag: 'Quotidien',
+    summary:
+      'Recopie le relevé d’une autre plateforme : prix payés, prélèvement, heures et kilomètres. Seul le chauffeur le voit.',
+    input: s.obj({
+      platform: s.text({ max: 40, label: 'Plateforme' }),
+      from: s.date(),
+      to: s.date(),
+      fares: s.int(0, 10_000_000, 'Payé par les clients'),
+      fees: s.int(0, 10_000_000, 'Prélèvement'),
+      onlineS: s.int(0, 744 * 3_600, 'Heures en ligne'),
+      meters: s.int(0, 30_000_000, 'Kilomètres'),
+      rides: s.int(0, 2_000, 'Courses'),
+    }),
+    run: async (ctx, i) => {
+      const driver = await myDriver(ctx, true);
+      const days = (ms(i.to) - ms(i.from)) / DAY + 1;
+      if (days < 1 || days > 31) fail('invalid', { field: 'to', message: 'Un relevé couvre d’un jour à un mois.' });
+      if (i.to > local(ctx.now).date) fail('invalid', { field: 'to', message: 'Cette période n’est pas terminée.' });
+      if (i.fees > i.fares) fail('invalid', { field: 'fees', message: 'Le prélèvement dépasse le prix payé.' });
+      if (i.onlineS > days * 86_400) fail('invalid', { field: 'onlineS', message: 'Plus d’heures que la période n’en compte.' });
+      const row = { id: ctx.id(), driverId: driver.id, ...i, platform: i.platform.trim(), createdAt: ctx.now };
+      await ctx.tx.insert('elsewhere', row);
+      return row;
+    },
+  }),
+  'life.elsewhereRemove': op({
+    method: 'DELETE',
+    path: '/v1/driver/elsewhere/{id}',
+    role: 'driver',
+    tag: 'Quotidien',
+    summary: 'Retire un relevé saisi par erreur.',
+    input: s.obj({ id: id() }),
+    run: async (ctx, i) => {
+      const e = await must(ctx, 'elsewhere', i.id);
+      if (e.driverId !== ctx.me.id) fail('not_found');
+      await ctx.tx.remove('elsewhere', e.id);
       return { removed: true };
     },
   }),

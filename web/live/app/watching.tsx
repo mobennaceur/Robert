@@ -2,6 +2,7 @@ import type { RideView } from '../../../core/live/protocol.ts';
 import { REASONS } from '../../../core/safe/watch.ts';
 import { city, role, send, show } from '../state/app.ts';
 import { guard, sharing } from '../state/near.ts';
+import { speed } from '../state/recorder.ts';
 import { Act, Dock } from '../ui/dock.tsx';
 import { ASKED, NOTICED, WHY } from '../ui/names.ts';
 import { secondsTo, useNow } from '../ui/parts.tsx';
@@ -12,7 +13,7 @@ import { kilometers } from '../ui/words.ts';
 export function Watching({ r }: { r: RideView }) {
   const { offM, extraM } = r.safe;
   const off = offM > 150 || extraM >= 300;
-  const g = city.value?.gauge.value;
+  const g = city.value ? city.value.gauge.value : speed.value;
   const s = sharing.value;
   const names = s?.followers.map((f) => f.name) ?? [];
   return (

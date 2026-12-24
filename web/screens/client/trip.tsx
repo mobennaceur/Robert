@@ -6,6 +6,7 @@ import { RideMap } from '../../design/map.tsx';
 import { StatusRibbon } from '../../design/ribbon.tsx';
 import { Button, confirm, Field, Loading, Notice, Row, Sheet, toast } from '../../design/ui.tsx';
 import { euros, gco2, place, time, when } from '../../format.ts';
+import { POINT } from '../../live/ui/names.ts';
 import { useApproach } from '../../platform/approach.ts';
 import { saveFile, share } from '../../platform/native.ts';
 import { call, follow, me, mode, now, useData } from '../../platform/session.ts';
@@ -242,11 +243,24 @@ function TripView({
 
 function Earned({ ride: r }: { ride: RideView }) {
   const c = r.carbon;
+  const company = me.value?.client?.kind === 'company';
+  const { data: wallet } = useData('points.wallet', { side: 'client' });
   if (!c) return null;
+  const lines = company ? [] : (wallet?.history ?? []).filter((h) => h.rideId === r.id && h.points > 0);
+  const points = lines.reduce((t, h) => t + h.points, 0);
   return (
     <div class="section">
+      {points > 0 && (
+        <Row
+          icon="gift"
+          tone="orange"
+          title={`${points}\u00a0points ajoutés à votre portefeuille`}
+          text={lines.map((h) => `${POINT[h.kind as keyof typeof POINT] ?? h.kind} ${h.points}`).join(', ')}
+          href="#/avantages"
+        />
+      )}
       <Row
-        icon="gift"
+        icon="leaf"
         tone="orange"
         title={`${gco2(c.total)} de CO₂ émis, estimation à ${Math.round(c.margin * 100)}\u00a0% près`}
         text={
@@ -254,7 +268,7 @@ function Earned({ ride: r }: { ride: RideView }) {
             ? `${gco2(c.avoided)} de moins que la même course dans une voiture à essence moyenne`
             : 'Autant ou plus qu’une voiture à essence moyenne'
         }
-        href={me.value?.client?.kind === 'company' ? undefined : '#/avantages'}
+        href={company ? undefined : '#/avantages'}
       />
     </div>
   );

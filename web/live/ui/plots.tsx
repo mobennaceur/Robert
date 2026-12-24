@@ -32,12 +32,13 @@ export function Bars({ list, unit, legend }: { list: Bar[]; unit: string; legend
         <figcaption>
           <b>{pick.text}</b>
           {pick.note && <span>{pick.note}</span>}
+          <span class="quand">{pick.label}</span>
         </figcaption>
       )}
       {legend && (
         <p class="legende">
-          <span class="pleine">{legend[0]}</span>
-          <span class="ombre">{legend[1]}</span>
+          <span class="cle">{legend[0]}</span>
+          <span class="cle vide">{legend[1]}</span>
         </p>
       )}
     </figure>
@@ -110,7 +111,8 @@ export const Meter = ({
   label: ComponentChildren;
   value: ComponentChildren;
   note?: ComponentChildren;
-  tone?: 'vert' | 'froid' | 'chaud' | 'union';
+  /** `gris` : une référence, à côté de ce que la personne regarde. */
+  tone?: 'vert' | 'froid' | 'chaud' | 'union' | 'gris';
 }) => (
   <div class={`jauge ${tone ?? 'froid'}`}>
     <span class="ligne">

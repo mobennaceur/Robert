@@ -34,8 +34,8 @@ export function locate(precise = true): Promise<LngLat | null> {
   });
 }
 
-/** Envoie la position au rythme de la situation. Rend la fonction qui arrête tout. */
-export function follow(session: Session, seen: (at: LngLat) => void): () => void {
+/** Envoie la position au rythme de la situation. `raw` reçoit chaque mesure, même celles qui ne partent pas. Rend la fonction qui arrête tout. */
+export function follow(session: Session, seen: (at: LngLat) => void, raw: (p: GeolocationPosition) => void): () => void {
   let stop = () => {};
   let running = '';
   let last: { at: LngLat; t: number } | null = null;
@@ -53,8 +53,10 @@ export function follow(session: Session, seen: (at: LngLat) => void): () => void
       gps.value = 'missing';
       return () => {};
     }
-    const got = (p: GeolocationPosition) =>
+    const got = (p: GeolocationPosition) => {
+      raw(p);
       take(c, [p.coords.longitude, p.coords.latitude], Number.isFinite(p.coords.heading) ? p.coords.heading : null);
+    };
     if (watch) {
       const id = navigator.geolocation.watchPosition(got, failed, read(c.precise));
       // À l'arrêt, le téléphone ne donne plus de nouvelle position : la dernière est répétée pour rester visible.

@@ -103,6 +103,10 @@ export type Activity = {
   extras: number;
   paidM: number;
   emptyM: number;
+  /** Mètres roulés pour une autre plateforme : ils coûtent la même énergie et le même entretien. */
+  otherM: number;
+  /** Part du prix prélevée ici, sans celle des autres plateformes. */
+  cut: number;
   onlineS: number;
   rides: number;
   /** Jours de la période, pour la part des charges mensuelles. */
@@ -126,16 +130,18 @@ export type Profit = {
 };
 
 export function profit(a: Activity, c: CostCard): Profit {
-  const km = (a.paidM + a.emptyM) / 1000;
+  const own = (a.paidM + a.emptyM) / 1000;
+  const km = own + a.otherM / 1000;
   const income = a.fares + a.extras;
   const energy = Math.round((km * (c.energyPrice ?? 0) * c.per100) / 100);
   const care = Math.round(km * (c.careKm ?? 0));
   const fixed = Math.round((c.fixedMonth * a.days) / 30.4);
-  const social = Math.round(a.fares * c.social);
+  // Une attente ou un apport se déclare comme une course : tout ce qui est encaissé cotise.
+  const social = Math.round(income * c.social);
   const net = income - a.fees - energy - care - fixed - social;
   const hours = a.onlineS / 3600;
   const paidKm = a.paidM / 1000;
-  const kept = a.fares ? 1 - a.fees / a.fares - c.social : 1 - c.social;
+  const kept = 1 - a.cut - c.social;
   return {
     income,
     fees: a.fees,
@@ -147,7 +153,8 @@ export function profit(a: Activity, c: CostCard): Profit {
     perHour: hours >= 0.25 ? Math.round(net / hours) : null,
     perKm: km >= 1 ? Math.round(net / km) : null,
     emptyCost: Math.round((a.emptyM / 1000) * perKm(c)),
-    floorKm: paidKm >= 1 && kept > 0 ? Math.round((energy + care + fixed) / paidKm / kept) : null,
+    // Les kilomètres faits ailleurs portent leur part des coûts : ils n'alourdissent pas le prix plancher d'ici.
+    floorKm: paidKm >= 1 && kept > 0 ? Math.round(((energy + care + fixed) * own) / km / paidKm / kept) : null,
   };
 }
 

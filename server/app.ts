@@ -2,8 +2,10 @@ import { readFileSync } from 'node:fs';
 import pg from 'pg';
 import { publicGeo } from '../core/adapters/geo.ts';
 import { orRough } from '../core/adapters/geoplateforme.ts';
+import { makeValhalla } from '../core/adapters/valhalla.ts';
 import { makeWikipedia } from '../core/adapters/wikipedia.ts';
 import { Platform } from '../core/api/index.ts';
+import type { SpeedLimits } from '../core/drive/limits.ts';
 import { NAME } from '../core/name.ts';
 import { type AppEvent, type Geo, randomId, type Sights } from '../core/ports.ts';
 import type { Config } from './config.ts';
@@ -19,7 +21,11 @@ import { makePush } from './push.ts';
 export const VERSION = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version as string;
 
 /** Assemble le serveur. Les services extérieurs se remplacent ici, ce que font les tests. */
-export async function openApp(config: Config, log: Log, outside: { geo?: Geo; sights?: Sights; now?: () => string } = {}) {
+export async function openApp(
+  config: Config,
+  log: Log,
+  outside: { geo?: Geo; sights?: Sights; limits?: SpeedLimits; now?: () => string } = {},
+) {
   const pool = new pg.Pool({
     connectionString: config.databaseUrl,
     max: 12,
@@ -46,6 +52,7 @@ export async function openApp(config: Config, log: Log, outside: { geo?: Geo; si
       ? orRough(outside.geo, (error) => log('warn', 'itinéraire indisponible, distance estimée', { error }))
       : publicGeo(config.geoUrl, (what, error) => log('warn', 'service d’adresses en difficulté', { what, error })),
     sights: outside.sights ?? makeWikipedia(`${NAME} (https://github.com/mobennaceur/Robert)`),
+    limits: outside.limits ?? (config.limitsUrl ? makeValhalla(config.limitsUrl) : undefined),
     emit,
     log,
   });

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { detect } from '../../core/drive/events.ts';
 import type { Limit } from '../../core/drive/limits.ts';
+import { Recorder } from '../../core/drive/recorder.ts';
 import { exposure, merge, NOTHING, PARTS, type Score, score } from '../../core/drive/score.ts';
 import { analyse, blank, type Drive } from '../../core/drive/session.ts';
 import { Pilot, STYLES } from '../../core/drive/style.ts';
@@ -160,4 +161,78 @@ test('le conseil chiffre un gain que le calcul confirme', () => {
     100,
   );
   assert.equal(score(NOTHING, []).provisional, true);
+});
+
+/** Rejoue une trace dans l'enregistreur, comme le ferait un téléphone. */
+function replay(samples: Sample[], also: (r: Recorder, s: Sample) => void = () => undefined): Recorder {
+  const r = new Recorder();
+  for (const s of samples) {
+    r.sample(s);
+    also(r, s);
+  }
+  return r;
+}
+const braking = straight([...cruise(13, 30), ...ramp(13, 0, -4.2), ...cruise(0, 6), ...ramp(0, 12, 1.2), ...cruise(12, 30)]);
+
+test('l’enregistreur d’un téléphone rend le même résumé que l’analyse, puis oublie la trace', () => {
+  const r = replay(braking, (x, s) => x.sample({ ...s, t: s.t + 100 }));
+  const got = r.finish();
+  const want = analyse({ samples: braking, limits: braking.map(() => null), shakes: [], touches: 0 });
+  assert.deepEqual(got, want, 'une mesure répétée ne compte qu’une fois');
+  assert.equal(r.seconds, 0);
+  assert.equal(r.finish(), null);
+});
+
+test('le capteur confirme un freinage, que le téléphone soit posé, debout ou incliné', () => {
+  const at = braking[31].t;
+  // Trois positions du téléphone : la pesanteur change d'axe, la poussée horizontale reste perpendiculaire.
+  const poses = [
+    { up: { x: 0, y: 0, z: 9.8 }, push: { x: 0, y: -1, z: 0 } },
+    { up: { x: 0, y: 9.8, z: 0 }, push: { x: 0, y: 0, z: 1 } },
+    { up: { x: 0, y: 6.93, z: 6.93 }, push: { x: 0, y: Math.SQRT1_2, z: -Math.SQRT1_2 } },
+  ];
+  for (const { up, push } of poses) {
+    const r = replay(braking, (x, s) => {
+      for (let k = 0; k < 20; k++) {
+        const strong = Math.abs(s.t - at) < 1500 ? 4 : 0;
+        const pure = { x: push.x * strong, y: push.y * strong, z: push.z * strong };
+        x.shake(s.t + k * 50, pure, { x: up.x + pure.x, y: up.y + pure.y, z: up.z + pure.z });
+      }
+    });
+    const brake = r.finish()?.events.find((e) => e.kind === 'brake');
+    assert.equal(brake?.sure, true);
+  }
+  // Un nid-de-poule secoue vers le haut : il ne confirme rien.
+  const bump = replay(braking, (x, s) => {
+    for (let k = 0; k < 20; k++) x.shake(s.t + k * 50, { x: 0, y: 0, z: 6 }, { x: 0, y: 0, z: 15.8 });
+  });
+  assert.equal(bump.finish()?.events.find((e) => e.kind === 'brake')?.sure, false);
+});
+
+test('la limitation n’est connue que sur le trajet prévu, et l’écran touché à l’arrêt ne compte pas', () => {
+  const samples = straight(cruise(12, 60));
+  const line: [number, number][] = [
+    [2.35, 48.86],
+    [2.355, 48.86],
+    [2.37, 48.86],
+  ];
+  const r = new Recorder();
+  r.along(line, [THIRTY, null]);
+  const seen: (number | null)[] = [];
+  for (const s of samples) {
+    r.sample(s);
+    seen.push(r.limit?.kmh ?? null);
+  }
+  assert.deepEqual([seen[5], seen[55]], [30, null], 'le second segment n’a pas de valeur');
+  r.sample({ ...samples[0], t: samples[59].t + 1000, lat: 48.861 });
+  assert.equal(r.limit, null, 'cent mètres plus au nord, c’est une autre rue');
+  r.touch(samples[59].t + 1500);
+  r.sample({ ...samples[0], t: samples[59].t + 2000, v: 0 });
+  r.touch(samples[59].t + 2100);
+  const drive = r.finish();
+  assert.equal(drive?.exposure.touches, 1);
+  assert.ok(
+    drive?.events.some((e) => e.kind === 'speed' && e.limit === 30),
+    '43 km/h dans une rue à 30',
+  );
 });

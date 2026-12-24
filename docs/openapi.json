@@ -3715,6 +3715,25 @@
         }
       }
     },
+    "/v1/driver/limits": {
+      "get": {
+        "operationId": "drive.limits",
+        "tags": [
+          "Conduite"
+        ],
+        "summary": "Limitations de vitesse du trajet en cours, segment par segment. Le service reçoit le trajet prévu, jamais la trace du chauffeur.",
+        "description": "Accès : Compte chauffeur.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Succès"
+          },
+          "default": {
+            "$ref": "#/components/responses/Erreur"
+          }
+        }
+      }
+    },
     "/v1/driver/score": {
       "get": {
         "operationId": "drive.score",
@@ -4098,6 +4117,133 @@
           "Quotidien"
         ],
         "summary": "Retire une dépense saisie par erreur.",
+        "description": "Accès : Compte chauffeur.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès"
+          },
+          "default": {
+            "$ref": "#/components/responses/Erreur"
+          }
+        }
+      }
+    },
+    "/v1/driver/elsewhere": {
+      "get": {
+        "operationId": "life.elsewhere",
+        "tags": [
+          "Quotidien"
+        ],
+        "summary": "Relevés saisis pour d’autres plateformes, les plus récents d’abord.",
+        "description": "Accès : Compte chauffeur.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Succès"
+          },
+          "default": {
+            "$ref": "#/components/responses/Erreur"
+          }
+        }
+      },
+      "post": {
+        "operationId": "life.elsewhereAdd",
+        "tags": [
+          "Quotidien"
+        ],
+        "summary": "Recopie le relevé d’une autre plateforme : prix payés, prélèvement, heures et kilomètres. Seul le chauffeur le voit.",
+        "description": "Accès : Compte chauffeur.",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "platform": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "from": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "to": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "fares": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 10000000
+                  },
+                  "fees": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 10000000
+                  },
+                  "onlineS": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2678400
+                  },
+                  "meters": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 30000000
+                  },
+                  "rides": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2000
+                  }
+                },
+                "required": [
+                  "platform",
+                  "from",
+                  "to",
+                  "fares",
+                  "fees",
+                  "onlineS",
+                  "meters",
+                  "rides"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Succès"
+          },
+          "default": {
+            "$ref": "#/components/responses/Erreur"
+          }
+        }
+      }
+    },
+    "/v1/driver/elsewhere/{id}": {
+      "delete": {
+        "operationId": "life.elsewhereRemove",
+        "tags": [
+          "Quotidien"
+        ],
+        "summary": "Retire un relevé saisi par erreur.",
         "description": "Accès : Compte chauffeur.",
         "parameters": [
           {

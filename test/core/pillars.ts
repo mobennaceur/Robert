@@ -281,7 +281,7 @@ export function pillars(makeStore: () => Promise<Store>) {
     // Vingt centimes le kWh, consommation par catégorie, sur cent kilomètres.
     assert.equal(full.profit.energy, Math.round((100 * 20 * full.costs.per100) / 100));
     assert.equal(full.profit.fixed, 1_000, 'un jour d’assurance');
-    assert.equal(full.profit.social, Math.round(full.activity.fares * 0.2));
+    assert.equal(full.profit.social, Math.round(full.profit.income * 0.2));
     assert.equal(
       full.profit.net,
       full.profit.income - full.profit.fees - full.profit.energy - full.profit.fixed - full.profit.social,
@@ -295,6 +295,81 @@ export function pillars(makeStore: () => Promise<Store>) {
     const { list } = await w.call(karim.id, 'life.expenses');
     await w.call(karim.id, 'life.expenseRemove', { id: list[0].id });
     assert.equal((await w.call(karim.id, 'life.expenses')).list.length, 1);
+  });
+
+  test('quotidien : les relevés d’autres plateformes entrent dans le résultat, et chacune se compare à coûts égaux', async () => {
+    const w = await world();
+    const karim = await w.driver('Karim');
+    const claire = await w.client('Claire', { invitedBy: karim.slug });
+    const ride = await w.book(claire, { date: WED, hour: 10, driverId: karim.id });
+    await w.accept(karim.id);
+    const done = await w.drive(karim.id, ride.id);
+    await w.store.tx((tx) =>
+      tx.insert('shift', {
+        id: 'x1',
+        driverId: karim.id,
+        startedAt: iso(ms(w.at) - 4 * 3_600_000),
+        endedAt: w.at,
+        onlineS: 14_400,
+        paidM: 30_000,
+        emptyM: 10_000,
+        rides: 1,
+      }),
+    );
+    await w.call(karim.id, 'life.settings', { socialRate: 0.2 });
+    await w.call(karim.id, 'life.expense', { kind: 'energy', amount: 1_000, on: WED, quantity: 50 });
+    const period = { from: WED, to: WED };
+    const alone = await w.call(karim.id, 'life.overview', period);
+    assert.equal(alone.platforms.length, 1);
+    // Un relevé de deux jours : la moitié tombe dans la période regardée.
+    const week = { from: '2027-04-06', to: WED, fares: 40_000, fees: 10_000, onlineS: 57_600, meters: 400_000, rides: 20 };
+    const added = await w.call(karim.id, 'life.elsewhereAdd', { platform: ' Plateforme A ', ...week });
+    const all = await w.call(karim.id, 'life.overview', period);
+    assert.equal(all.activity.fares, alone.activity.fares + 20_000);
+    assert.equal(all.activity.onlineS, alone.activity.onlineS + 28_800);
+    const km = (m: number) => (m / 1000) * all.costs.perKm;
+    const there = all.platforms.find((p) => !p.mine);
+    assert.equal(there?.name, 'Plateforme A');
+    assert.equal(there?.taken, 0.25);
+    // Vingt mille encaissés, un quart prélevé, deux cents kilomètres, un cinquième de cotisations, en huit heures.
+    assert.ok(Math.abs((there?.perHour ?? 0) - (20_000 - 5_000 - km(200_000) - 4_000) / 8) < 3);
+    const here = all.platforms.find((p) => p.mine);
+    const gained = done.split.driverNet + done.waitingFee;
+    assert.ok(Math.abs((here?.perHour ?? 0) - (gained - km(40_000) - (ride.price + done.waitingFee) * 0.2) / 4) < 3);
+    assert.equal(all.profit.floorKm, alone.profit.floorKm, 'le prix plancher d’ici ne paie pas les kilomètres d’ailleurs');
+    assert.deepEqual(all.turnover, { since: '2027-04-01', amount: ride.price + done.waitingFee + 40_000 });
+    // Un relevé impossible n'entre pas, et chacun ne voit que les siens.
+    for (const wrong of [{ fees: 50_000 }, { to: '2027-04-30' }, { from: '2027-02-01' }, { onlineS: 200_000 }])
+      await assert.rejects(w.call(karim.id, 'life.elsewhereAdd', { platform: 'B', ...week, ...wrong }), refuses('invalid'));
+    const sonia = await w.driver('Sonia');
+    assert.equal((await w.call(sonia.id, 'life.elsewhere')).length, 0);
+    await assert.rejects(w.call(sonia.id, 'life.elsewhereRemove', { id: added.id }), refuses('not_found'));
+    await w.call(karim.id, 'life.elsewhereRemove', { id: added.id });
+    assert.equal((await w.call(karim.id, 'life.elsewhere')).length, 0);
+  });
+
+  test('quotidien : un entretien et une déclaration sont rappelés une fois, deux semaines avant', async () => {
+    const w = await world();
+    const karim = await w.driver('Karim');
+    const due = async () =>
+      (await w.store.tx((tx) => tx.find('notice', { accountId: karim.id, kind: 'due' })))
+        .map((n) => `${n.data.label}, ${n.data.inDays} jours`)
+        .sort();
+    await w.store.tx((tx) => tx.update('driver', karim.id, { legalForm: 'micro' }));
+    const { upkeep } = await w.call(karim.id, 'life.upkeep', {});
+    const brakes = upkeep.find((u) => u.label === 'Liquide de frein');
+    // Deux ans après le 17 avril 2025 : dans onze jours.
+    await w.call(karim.id, 'life.upkeep', { id: brakes?.id, lastOn: '2025-04-17' });
+    await w.tick();
+    await w.tick();
+    assert.deepEqual(await due(), ['Liquide de frein, 11 jours']);
+    // Le lendemain, rien de nouveau. À deux semaines de la fin du mois, la déclaration du trimestre s'ajoute.
+    w.at = '2027-04-08T08:00:00.000Z';
+    await w.tick();
+    assert.equal((await due()).length, 1);
+    w.at = '2027-04-17T08:00:00.000Z';
+    await w.tick();
+    assert.deepEqual(await due(), ['Déclaration de chiffre d’affaires, Urssaf, 13 jours', 'Liquide de frein, 11 jours']);
   });
 
   test('quotidien : pleins et recharges mesurent la consommation réelle, donc les émissions', async () => {

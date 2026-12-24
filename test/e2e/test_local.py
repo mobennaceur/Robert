@@ -53,7 +53,7 @@ class Local(Case):
         p.page.locator('.bloc', has_text='Claire').get_by_role('button', name='Aller 20 min avant le départ').last.click()
         p.go(f'course/{ride}').tap('Je pars chercher le client').tap('Je suis arrivé').tap('Le client est à bord').tap('Terminer la course').confirm('Terminer la course')
         p.see('Course terminée').tap('Facture').at('facture/').see('TVA')
-        self.role(p, 'Claire').go(f'trajet/{ride}').see('Course terminée').see('ajoutés à votre compteur')
+        self.role(p, 'Claire').go(f'trajet/{ride}').see('Course terminée').see('points ajoutés à votre portefeuille')
 
     def test_sheet_stays_above_the_keyboard(self):
         p = self.demo()

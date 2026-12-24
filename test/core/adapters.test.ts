@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
+import { openEnergy } from '../../core/adapters/energie.ts';
 import { makeGeo, orRough } from '../../core/adapters/geoplateforme.ts';
+import { openOutings } from '../../core/adapters/sorties.ts';
+import { makeValhalla } from '../../core/adapters/valhalla.ts';
 import { makeWikipedia } from '../../core/adapters/wikipedia.ts';
 
 /** Réponses relevées sur les vrais services le 23 décembre 2026, réduites à ce que le code lit. */
@@ -139,5 +142,124 @@ test('lieux à voir : gares et rues écartées, un lieu sans texte aussi', async
   assert.deepEqual(
     found.map((f) => f.title),
     ['Opéra Bastille'],
+  );
+});
+
+const CONCORDE = { lat: 48.8656, lon: 2.3212 };
+test('recharge : les bornes d’une station sont réunies, une borne en panne ne compte pas, une station pleine passe après', async () => {
+  const pdc = (adresse_station: string, statut_pdc: string, lon: number, last_updated = '2026-12-24T20:00:00+00:00') => ({
+    adresse_station,
+    statut_pdc,
+    last_updated,
+    coordonneesxy: { lat: 48.866, lon },
+  });
+  const asked = answers({
+    results: [
+      pdc('1 rue Royale 75008 Paris', 'Occupé (en charge)', 2.3225),
+      pdc('1 rue Royale 75008 Paris', 'En maintenance', 2.3225),
+      pdc('8 rue de Rivoli 75004 Paris', 'Disponible', 2.335),
+      pdc('8 rue de Rivoli 75004 Paris', 'Occupé (en charge)', 2.335, '2026-12-24T20:05:00+00:00'),
+      { statut_pdc: 'Disponible' },
+    ],
+  });
+  const spots = await openEnergy('http://paris').around(CONCORDE, 'electricity');
+  assert.deepEqual(
+    spots.map((s) => [s.name, s.free, s.total]),
+    [
+      ['8 rue de Rivoli 75004 Paris', 1, 2],
+      ['1 rue Royale 75008 Paris', 0, 1],
+    ],
+  );
+  assert.equal(spots[0].updated, '2026-12-24T20:05:00+00:00');
+  // Un point arrondi suffit : la position exacte du chauffeur ne part pas.
+  assert.match(decodeURIComponent(asked[0].replaceAll('+', ' ')), /POINT\(2\.321 48\.866\)/);
+});
+
+test('carburant : le moins cher à deux pas passe devant, un prix absurde est écarté', async () => {
+  const station = (id: number, gazole_prix: number, lon: number) => ({
+    id,
+    adresse: `${id} quai d’essai`,
+    ville: 'Paris',
+    gazole_prix,
+    gazole_maj: '2026-12-24T08:00:00+00:00',
+    geom: { lat: 48.866, lon },
+  });
+  const asked = answers({
+    results: [station(1, 1.62, 2.322), station(2, 1.6, 2.38), station(3, 0.001, 2.321), station(4, 1.79, 2.3215)],
+  });
+  const spots = await openEnergy('http://paris', 'http://economie').around(CONCORDE, 'diesel');
+  assert.deepEqual(
+    spots.map((s) => s.id),
+    ['1', '2', '4'],
+  );
+  assert.match(asked[0], /^http:\/\/economie\/api\/explore\/v2\.1\/catalog\/datasets\/prix-des-carburants/);
+  assert.deepEqual(
+    await openEnergy('http://paris')
+      .around(CONCORDE, 'lpg')
+      .then((x) => x.length),
+    0,
+  );
+});
+
+test('sorties : la prochaine fin de séance est retenue, une exposition d’un jour ne l’est pas, l’affluence reste inconnue', async () => {
+  const now = Date.parse('2026-12-24T20:30:00+01:00');
+  answers({
+    results: [
+      {
+        id: 7,
+        title: 'Concert d’essai',
+        address_name: 'Salle bleue',
+        lat_lon: { lat: 48.87, lon: 2.33 },
+        occurrences: '2026-12-23T20:00:00+01:00_2026-12-23T22:00:00+01:00;2026-12-24T20:00:00+01:00_2026-12-24T22:00:00+01:00',
+      },
+      {
+        id: 8,
+        title: 'Exposition',
+        lat_lon: { lat: 48.87, lon: 2.33 },
+        occurrences: '2026-12-24T10:00:00+01:00_2026-12-24T22:00:00+01:00',
+      },
+      { id: 9, title: 'Sans lieu', occurrences: '2026-12-24T20:00:00+01:00_2026-12-24T21:00:00+01:00' },
+    ],
+  });
+  const [one, ...rest] = await openOutings('http://paris').around(CONCORDE, now);
+  assert.equal(rest.length, 0);
+  assert.equal(one.name, 'Concert d’essai, Salle bleue');
+  assert.equal(one.from, Date.parse('2026-12-24T22:00:00+01:00'));
+  assert.equal(one.people, null);
+});
+
+test('limitations : une rue sans valeur, un point mal recalé ou illimité restent sans limitation', async () => {
+  const sent: any[] = [];
+  globalThis.fetch = (async (_: string, init: RequestInit) => {
+    sent.push(JSON.parse(String(init.body)));
+    return new Response(
+      JSON.stringify({
+        edges: [{ speed_limit: 30 }, {}, { speed_limit: 'unlimited' }, { speed_limit: 50 }],
+        matched_points: [
+          { type: 'matched', edge_index: 0, distance_from_trace_point: 2 },
+          { type: 'interpolated', edge_index: 1, distance_from_trace_point: 1 },
+          { type: 'matched', edge_index: 2, distance_from_trace_point: 1 },
+          { type: 'matched', edge_index: 3, distance_from_trace_point: 40 },
+          { type: 'unmatched', edge_index: 18_446_744_073_709_552_000 },
+          { type: 'matched', edge_index: 3, distance_from_trace_point: 3 },
+        ],
+      }),
+    );
+  }) as typeof fetch;
+  const line = Array.from({ length: 6 }, (_, i): [number, number] => [2.35 + i / 1000, 48.86]);
+  const got = await makeValhalla('http://rues').along(line);
+  assert.deepEqual(
+    got.map((l) => l?.kmh ?? null),
+    [30, null, null, null, null, 50],
+  );
+  assert.ok(got.every((l) => l === null || l.sure === 'documented'));
+  assert.equal(sent[0].shape.length, 6);
+  // Un très long trajet part en plusieurs morceaux, sans perdre ni doubler un point.
+  sent.length = 0;
+  const long = Array.from({ length: 4_500 }, (_, i): [number, number] => [2 + i / 1e4, 48.86]);
+  assert.equal((await makeValhalla('http://rues').along(long)).length, 4_500);
+  assert.deepEqual(
+    sent.map((s) => s.shape.length),
+    [2_000, 2_001, 501],
   );
 });

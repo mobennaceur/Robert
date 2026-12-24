@@ -83,7 +83,7 @@ async function forgetDriver(ctx: Ctx, id: string) {
     await tx.remove('scan', d.id);
     await tx.remove('document', d.id);
   }
-  for (const t of ['vehicle', 'motion', 'trip', 'expense', 'upkeep', 'shift', 'interest'] as const)
+  for (const t of ['vehicle', 'motion', 'trip', 'expense', 'upkeep', 'shift', 'elsewhere', 'interest'] as const)
     for (const r of await tx.find(t, { driverId: id }, { only: ['id'] })) await tx.remove(t, r.id);
   const name = 'Chauffeur parti';
   await tx.update('driver', id, {

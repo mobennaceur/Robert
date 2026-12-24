@@ -9,6 +9,7 @@ import type { Cast } from '../../../core/local/past.ts';
 import { pocket } from '../../platform/storage.ts';
 import { CitySim, streets } from './city-sim.ts';
 import { follow, gps, keepAwake, locate } from './gps.ts';
+import { allowMotion, measure } from './recorder.ts';
 import { guestPipe, RoomHost } from './room.ts';
 import { makeKey, Session } from './session.ts';
 import { socketPipe } from './socket.ts';
@@ -42,10 +43,18 @@ const load = <T>(key: string, empty: T): T => {
     return empty;
   }
 };
-export type Settings = { role: Role; pace: number; display: Display; light: 'auto' | 'jour' | 'nuit'; sound: boolean };
+export type Settings = {
+  role: Role;
+  pace: number;
+  display: Display;
+  light: 'auto' | 'jour' | 'nuit';
+  sound: boolean;
+  /** Demander le capteur de mouvement à la mise en ligne. */
+  motion: boolean;
+};
 export const mine = signal<Mine>(load('moi', BLANK));
 export const settings = signal<Settings>(
-  load('reglages', { role: 'client', pace: 6, display: 'network', light: 'auto', sound: true }),
+  load('reglages', { role: 'client', pace: 6, display: 'network', light: 'auto', sound: true, motion: false }),
 );
 effect(() => pocket.set('moi', JSON.stringify(mine.value)));
 effect(() => pocket.set('reglages', JSON.stringify(settings.value)));
@@ -205,15 +214,23 @@ function closeCity() {
   city.value = null;
 }
 
+/** Change quand une conduite vient d'être enregistrée : les tableaux ouverts se relisent. */
+export const measured = signal(0);
 /** Suit une session réelle avec le GPS du téléphone, écran allumé tant que le chauffeur est en service. */
 export function attach(s: Session) {
   session.value = s;
+  const drive = measure(s, () => measured.value++);
   leave.push(
-    follow(s, ([lon, lat]) => {
-      const old = here.peek();
-      if (!old || Math.abs(old.lon - lon) > 4e-5 || Math.abs(old.lat - lat) > 3e-5)
-        here.value = { label: old?.label ?? 'Ma position', lon, lat };
-    }),
+    drive.stop,
+    follow(
+      s,
+      ([lon, lat]) => {
+        const old = here.peek();
+        if (!old || Math.abs(old.lon - lon) > 4e-5 || Math.abs(old.lat - lat) > 3e-5)
+          here.value = { label: old?.label ?? 'Ma position', lon, lat };
+      },
+      drive.fix,
+    ),
   );
   let awake: (() => void) | null = null;
   leave.push(
@@ -290,6 +307,8 @@ export const joined = (i: Invitation) => !!pocket.get(`salon.${i.room}`);
 /** Met un chauffeur en ligne. Hors simulation, sa position doit d'abord être trouvée. */
 export async function goOnline(order: Order = { kind: 'online' }): Promise<boolean> {
   if (world.value === 'real') {
+    // Le geste qui met en ligne permet aussi de demander le capteur de mouvement, si la personne l'a voulu.
+    if (settings.value.motion) void allowMotion();
     const p = await findMe();
     if (!p) {
       say(
