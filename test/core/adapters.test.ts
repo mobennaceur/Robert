@@ -43,7 +43,7 @@ test('adresses : lieux et rues dans une même liste, sans doublon, l’entrée d
     ],
   );
   assert.match(asked[0], /^http:\/\/service\/geocodage\/search\?q=gare%20de%20lyon&index=address,poi/);
-  assert.match(asked[0], /lat=48\.8500&lon=2\.3500/);
+  assert.match(asked[0], /lat=48\.85&lon=2\.35$/);
 });
 
 test('adresses : un lieu nommé en entier passe avant une rue mieux notée', async () => {

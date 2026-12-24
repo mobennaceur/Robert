@@ -62,7 +62,8 @@ export function toAddress(feature: any): (Address & { rank: number; key: string 
 /** `base` permet de viser une autre installation du même service, ou une imitation pendant les essais. */
 export const makeGeo = (base = PUBLIC): Geo => ({
   async search(text, near) {
-    const bias = near ? `&lat=${near.lat.toFixed(4)}&lon=${near.lon.toFixed(4)}` : '';
+    // Un point arrondi au kilomètre suffit à classer les résultats : la position de la personne n'est pas envoyée.
+    const bias = near ? `&lat=${near.lat.toFixed(2)}&lon=${near.lon.toFixed(2)}` : '';
     const found = await ask(`${base}/geocodage/search?q=${encodeURIComponent(text)}&index=address,poi&limit=10${bias}`);
     const out = new Map<string, ReturnType<typeof toAddress> & object>();
     for (const f of found.features ?? []) {

@@ -24,7 +24,7 @@ export const makePhoton = (base = PUBLIC) => {
   };
   return {
     async search(text: string, near?: Point): Promise<Address[]> {
-      const bias = near ? `&lat=${near.lat.toFixed(3)}&lon=${near.lon.toFixed(3)}` : '';
+      const bias = near ? `&lat=${near.lat.toFixed(2)}&lon=${near.lon.toFixed(2)}` : '';
       const found: any[] = await ask(`/api/?q=${encodeURIComponent(text)}&limit=8&lang=fr${bias}`);
       const out = found.map(readPhoton).filter((a): a is Address => !!a && inFrance(a));
       return out.filter((a, i) => out.findIndex((b) => b.label === a.label) === i).slice(0, 6);
