@@ -4,6 +4,7 @@ import { distanceM, type Point } from '../../../core/domain/geo.ts';
 import type { RideView } from '../../../core/live/protocol.ts';
 import { Track } from '../../../core/live/track.ts';
 import type { Sight } from '../../../core/ports.ts';
+import { euros } from '../ui/words.ts';
 
 type Stop = Sight & { meters: number; right: boolean };
 const cache = new Map<string, Promise<Stop[]>>();
@@ -56,7 +57,12 @@ export function Story({ ride }: { ride: RideView }) {
   }, [ride.id]);
   const m = ride.car?.meters ?? 0;
   const next = list.find((s) => s.meters > m - 60) ?? null;
-  if (!next) return <p class="doux">{ride.other.name} vous conduit. Le trajet se met à jour tout seul.</p>;
+  if (!next)
+    return (
+      <p class="doux">
+        {ride.other.name} vous conduit. {euros(ride.clientPays)} à régler à l’arrivée.
+      </p>
+    );
   const away = Math.max(0, next.meters - m);
   const near = away < 260 && ride.car && distanceM({ lon: ride.car.at[0], lat: ride.car.at[1] }, next) < 420;
   const listen = () => {

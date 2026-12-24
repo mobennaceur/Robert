@@ -6,7 +6,7 @@
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { serveSite } from '../site.mjs';
+import { FILES, SCRIPTS, serveSite, withScript } from '../site.mjs';
 import { pickPhone, sh } from './simulator.mjs';
 
 const [app, out] = process.argv.slice(2);
@@ -16,12 +16,13 @@ const shots = `${out}/captures`;
 for (const d of [copy, shots]) rmSync(d, { recursive: true, force: true });
 mkdirSync(shots, { recursive: true });
 cpSync(app, copy, { recursive: true });
-cpSync('test/ios/selfcheck.js', `${copy}/public/selfcheck.js`);
-// La copie d'essai s'ouvre sur « Mon activité », que ce fichier parcourt.
-const page = `${copy}/public/index.html`;
-const html = readFileSync(`${copy}/public/activite.html`, 'utf8').replace('</body>', '<script type="module" src="selfcheck.js"></script>\n</body>');
-if (!html.includes('selfcheck.js')) throw new Error('la page d’essai n’a pas pu être préparée');
-writeFileSync(page, html);
+for (const f of FILES) cpSync(`test/ios/${f}`, `${copy}/public/${f}`);
+for (const [page, script] of Object.entries(SCRIPTS)) {
+  const path = `${copy}/public/${page}`;
+  const html = withScript(readFileSync(path, 'utf8'), script);
+  if (!html.includes(script)) throw new Error(`la page ${page} n’a pas pu être préparée`);
+  writeFileSync(path, html);
+}
 // Seule la copie d'essai a le droit de parler au Mac en http.
 execFileSync('plutil', ['-replace', 'NSAppTransportSecurity', '-json', '{"NSAllowsLocalNetworking":true}', `${copy}/Info.plist`]);
 
@@ -78,16 +79,19 @@ const run = async (title, seconds, launch) => {
 const open = () => sh('simctl', 'launch', phone.id, appId);
 
 sh('simctl', 'install', phone.id, copy);
-await run('Première ouverture', 600, open);
+await run('Carte vivante', 900, open);
+// La carte ouvre elle-même « Mon activité » à la fin de sa série.
+await run('Mon activité, première ouverture', 600, () => undefined);
 sh('simctl', 'terminate', phone.id, appId);
 await new Promise((ok) => setTimeout(ok, 2_000));
 // La personne agrandit le texte dans les réglages de son iPhone avant de rouvrir l'application.
 sh('simctl', 'ui', phone.id, 'content_size', 'accessibility-large');
-await run('Seconde ouverture, texte agrandi', 180, open);
+await run('Carte vivante, texte agrandi', 120, open);
+await run('Mon activité, seconde ouverture, texte agrandi', 180, () => undefined);
 sh('simctl', 'terminate', phone.id, appId);
 sh('simctl', 'ui', phone.id, 'content_size', 'large');
 
-const site = serveSite(9100, { name: 'selfcheck.js', file: 'test/ios/selfcheck.js', page: 'activite.html' });
+const site = serveSite(9100, true);
 await run('Site ouvert dans Safari', 300, () => sh('simctl', 'openurl', phone.id, 'http://localhost:9100/activite.html'));
 site.close();
 server.close();

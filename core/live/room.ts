@@ -25,10 +25,10 @@ export const toBytes = (t: string): Bytes => {
 
 /** Relais publics d'essai, dans l'ordre où ils sont tentés. Aucun compte, aucune garantie : ils ne conviennent pas à un service. */
 export const RELAYS = [
-  // Port 443 : le seul que laissent passer certains réseaux d'entreprise ou d'hôtel.
-  'wss://mqtt.eclipseprojects.io/mqtt',
   'wss://broker.emqx.io:8084/mqtt',
   'wss://broker.hivemq.com:8884/mqtt',
+  // Port 443 : le seul que laissent passer certains réseaux d'entreprise ou d'hôtel.
+  'wss://mqtt.eclipseprojects.io/mqtt',
   'wss://test.mosquitto.org:8081/mqtt',
 ] as const;
 

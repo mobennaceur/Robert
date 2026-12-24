@@ -24,6 +24,7 @@ import { initial } from '../ui/words.ts';
 import { ClientDock, clientBack } from './client.tsx';
 import { DaySheet, DriverDock, ReturnSheet } from './driver.tsx';
 import { Gate } from './gate.tsx';
+import { InstallSheet } from './install.tsx';
 import { ProfileSheet } from './profile.tsx';
 import { Join, RoomSheet } from './room.tsx';
 import { Meeting } from './signal.tsx';
@@ -61,6 +62,7 @@ function Panel() {
   if (v?.name === 'return') return <ReturnSheet />;
   if (v?.name === 'day') return <DaySheet />;
   if (v?.name === 'room') return <RoomSheet />;
+  if (v?.name === 'install') return <InstallSheet />;
   if (pending.value) return <Join to={pending.value} />;
   if (stranger.value || link.value === 'closed') return <Gate />;
   return role.value === 'client' ? <ClientDock /> : <DriverDock />;

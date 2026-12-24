@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { type LngLat, tilesIn } from '../../../core/live/grid.ts';
 import type { City } from '../map/city.ts';
 import { at, client, driver, here, network, role, searchRide, session, show, theme, view } from '../state/app.ts';
+import { dockSize } from '../ui/dock.tsx';
 import { carNow, clientPicture, clientTags, driverPicture, driverTags, openRequest, type Tag, waysSeen } from './picture.ts';
 
 export let map: City | null = null;
@@ -13,14 +14,13 @@ const hold = (on: boolean) => {
   held = on;
   for (const w of watchers) w(on);
 };
-const dockHeight = () => Number.parseFloat(document.documentElement.style.getPropertyValue('--panneau')) || 240;
 
 /** Cadre la carte sur ce qui compte dans la situation en cours. */
 export function look(ms = 1000) {
   const c = map;
   if (!c || view.value?.name === 'pick') return;
   hold(false);
-  const room = { top: 124, bottom: Math.min(dockHeight() + 34, innerHeight * 0.68), left: 48, right: 64 };
+  const room = { top: 124, bottom: Math.min(dockSize.value + 34, innerHeight * 0.68), left: 48, right: 64 };
   const v = view.value?.name;
   const ride = client.value?.ride ?? driver.value?.ride;
   const mine = here.value ? at(here.value) : null;
@@ -69,7 +69,7 @@ function follow(ms: number) {
   if (!car || !map) return;
   const [a, b] = [car.at, car.ahead];
   const bearing = (Math.atan2((b[0] - a[0]) * 0.658, b[1] - a[1]) * 180) / Math.PI;
-  map.go(a, { zoom: 15.6, pitch: 56, bearing, room: { bottom: dockHeight() - 20 }, ms, steady: ms < 1200 });
+  map.go(a, { zoom: 15.6, pitch: 56, bearing, room: { bottom: dockSize.value - 20 }, ms, steady: ms < 1200 });
 }
 
 /** Tuiles visibles, demandées au monde quand la carte s'arrête. */
@@ -101,7 +101,7 @@ function Tags({ city }: { city: City }) {
     const place = () => {
       const taken: [number, number, number, number][] = [];
       const width = document.documentElement.clientWidth;
-      const floor = innerHeight - dockHeight() - 8;
+      const floor = innerHeight - dockSize.value - 8;
       let ways = 0;
       /** Dernière partie visible d'un ruban, en laissant la place d'écrire. */
       const along = (line: Tag['line']) => {
@@ -183,6 +183,7 @@ function animate(c: City, el: HTMLElement, setAway: (away: boolean) => void) {
   el.addEventListener('wheel', () => hold(true), { passive: true });
   watchers.add(setAway);
   let last = '';
+  let framed = dockSize.peek();
   const stops = [
     effect(() => c.setTheme(theme.value)),
     watchFrame(c),
@@ -204,6 +205,13 @@ function animate(c: City, el: HTMLElement, setAway: (away: boolean) => void) {
       if (key === last) return;
       last = key;
       setTimeout(() => look(), 40);
+    }),
+    // Le panneau grandit ou rétrécit : ce qui comptait à l'écran ne doit pas passer dessous.
+    effect(() => {
+      const h = dockSize.value;
+      if (Math.abs(h - framed) < 24 || h > innerHeight * 0.7) return;
+      framed = h;
+      if (!held) setTimeout(() => !held && look(600), 60);
     }),
   ];
   let beats = 0;

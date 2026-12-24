@@ -64,7 +64,7 @@ export const theme = computed(() => {
 export type View =
   | { name: 'where'; field: 'from' | 'to' | 'home' | 'spot'; spot?: string }
   | { name: 'pick'; field: 'from' | 'to' | 'home' | 'me' }
-  | { name: 'world' | 'me' | 'trips' | 'return' | 'day' | 'room' }
+  | { name: 'world' | 'me' | 'trips' | 'return' | 'day' | 'room' | 'install' }
   | { name: 'request'; id: string };
 /** Écran demandé par la personne. Vide, le panneau suit la situation. */
 export const view = signal<View | null>(null);

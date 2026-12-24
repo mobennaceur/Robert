@@ -134,7 +134,7 @@ function ridePicture(ride: RideView, letter: string, green: boolean, side: 'clie
       ribbons: [
         { id: 'trajet', line: ride.route.line, tone: 'chaud', width: 11 },
         ...(r && ride.state === 'approach'
-          ? [{ id: 'approche', line: r.line, tone: 'froid' as const, from: r.m / r.track.meters, width: 12 }]
+          ? [{ id: 'approche', line: r.line, tone: 'froid' as const, from: r.m / r.track.meters, start: seen?.at, width: 12 }]
           : []),
       ],
       heads: head,
@@ -145,7 +145,15 @@ function ridePicture(ride: RideView, letter: string, green: boolean, side: 'clie
   return {
     ...NONE,
     ribbons: [
-      { id: 'trajet', line: ride.route.line, tone: 'union', from: r && !done ? r.m / r.track.meters : 0, width: 15, still: done },
+      {
+        id: 'trajet',
+        line: ride.route.line,
+        tone: 'union',
+        from: r && !done ? r.m / r.track.meters : 0,
+        start: done ? undefined : seen?.at,
+        width: 15,
+        still: done,
+      },
     ],
     heads: head,
     dots,

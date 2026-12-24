@@ -1,8 +1,11 @@
+import { signal } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { RAMP, type Tone } from '../map/overlay.ts';
 
 const R = 44;
+/** Hauteur du panneau en place : la carte se cadre au-dessus. */
+export const dockSize = signal(240);
 
 /**
  * Panneau unique de l'application. Son bord est un ruban : départ franc à gauche, grand virage à droite, comme le monogramme.
@@ -29,6 +32,7 @@ export function Dock({
     const measure = () => {
       setSize([el.offsetWidth, el.offsetHeight]);
       document.documentElement.style.setProperty('--panneau', `${el.offsetHeight}px`);
+      dockSize.value = el.offsetHeight;
     };
     measure();
     const eye = new ResizeObserver(measure);

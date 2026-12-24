@@ -13,6 +13,7 @@
 }
 :root {
   --encre: #0b0f24;
+  --fondu: #0b0f24;
   --papier: #fff;
   --texte: #fff;
   --texte-2: #b9bdda;
@@ -30,6 +31,7 @@
   --texte: #10142e;
   --texte-2: #51567f;
   --panneau-fond: #fff;
+  --fondu: #ebeaf6;
   --eteint: #cfcde6;
   --leger: rgba(16, 20, 46, 0.06);
   color-scheme: light;
@@ -105,6 +107,13 @@ p {
 .calque {
   pointer-events: none;
 }
+/* Plan de secours : dessiné à la densité de l'écran, affiché à sa taille. */
+.plan {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
 /* Les commandes du moteur de carte restent sous le panneau. */
 .ville {
   isolation: isolate;
@@ -162,14 +171,16 @@ p {
   font-size: 1.0625rem;
   font-weight: 500;
   line-height: 1.3;
-  text-shadow:
-    0 1px 10px var(--encre),
-    0 0 3px var(--encre);
+  isolation: isolate;
 }
-:root[data-lumiere="jour"] .phrase {
-  text-shadow:
-    0 0 8px #fff,
-    0 0 3px #fff;
+/* Un fondu sous la phrase : les rubans passent derrière sans la brouiller. */
+.phrase::before {
+  content: "";
+  position: absolute;
+  inset: -34px -60px -40px -22px;
+  z-index: -1;
+  background: linear-gradient(transparent, color-mix(in srgb, var(--fondu) 88%, transparent) 46%);
+  pointer-events: none;
 }
 .phrase b {
   font-weight: 700;
@@ -970,6 +981,29 @@ input[type="search"]::-webkit-search-cancel-button {
   display: block;
   border-radius: 6px 26px 26px 6px;
   max-width: 100%;
+}
+
+/* Marche à suivre, une ligne par geste. */
+.pas {
+  list-style: none;
+  counter-reset: pas;
+  padding: 0;
+  display: grid;
+  gap: 20px;
+}
+.pas li {
+  counter-increment: pas;
+  display: grid;
+  grid-template-columns: 34px 1fr;
+  align-items: baseline;
+  font-size: 1.0625rem;
+  line-height: 1.4;
+}
+.pas li::before {
+  content: counter(pas);
+  font:
+    600 1.5rem / 1 "Red Hat Display",
+    sans-serif;
 }
 
 /* Champ de passage pour le clavier. Seize points : en dessous, l'iPhone agrandit la page. */

@@ -50,8 +50,8 @@ export function WorldSheet() {
         value={display}
         options={[
           ['directions', 'Directions'],
-          ['network', 'Voitures en différé'],
-          ['exact', 'Position exacte'],
+          ['network', 'En différé'],
+          ['exact', 'Exacte'],
         ]}
         onChange={setDisplay}
       />

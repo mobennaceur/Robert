@@ -1,3 +1,5 @@
+import type { Line } from '../../../core/domain/geo.ts';
+
 /** Géométrie à l'écran. Les virages suivent des arcs réguliers, comme les rubans du monogramme. */
 export type XY = [number, number];
 
@@ -45,6 +47,30 @@ export function cut(p: XY[], from: number, to: number): XY[] {
     if (done >= b) break;
   }
   return out;
+}
+
+/**
+ * Reste du trajet à partir de la voiture. La découpe se fait sur la carte et non à l'écran, où la perspective fausse les longueurs.
+ * `near` indique où chercher sur le tracé : une route peut repasser deux fois au même endroit.
+ */
+export function since(line: Line, p: readonly [number, number], near = 0): Line {
+  if (line.length < 2) return line;
+  const kx = Math.cos((p[1] * Math.PI) / 180);
+  const lengths = line.slice(1).map((v, i) => Math.hypot((v[0] - line[i][0]) * kx, v[1] - line[i][1]));
+  const total = lengths.reduce((a, b) => a + b, 0) || 1;
+  let best = { score: Number.POSITIVE_INFINITY, i: 0 };
+  let done = 0;
+  for (const [i, l] of lengths.entries()) {
+    const [ax, ay] = line[i];
+    const dx = (line[i + 1][0] - ax) * kx;
+    const dy = line[i + 1][1] - ay;
+    const k = l ? Math.max(0, Math.min(1, ((p[0] - ax) * kx * dx + (p[1] - ay) * dy) / (l * l))) : 0;
+    const off = Math.hypot((p[0] - ax) * kx - dx * k, p[1] - ay - dy * k);
+    const score = off + Math.abs((done + l * k) / total - near) * total * 0.2;
+    if (score < best.score) best = { score, i };
+    done += l;
+  }
+  return [[p[0], p[1]], ...line.slice(best.i + 1)];
 }
 
 /** Trace le chemin, chaque sommet remplacé par un arc du plus grand rayon possible. */

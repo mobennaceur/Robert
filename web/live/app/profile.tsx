@@ -3,6 +3,7 @@ import { forgetPlaces, split } from '../state/where.ts';
 import { Dock } from '../ui/dock.tsx';
 import { Choice, Head, Switch, Text } from '../ui/parts.tsx';
 import { car } from '../ui/words.ts';
+import { InstallLine } from './install.tsx';
 import { askWhere } from './where.tsx';
 
 /** La personne : son nom, sa voiture si elle conduit, et l'accès à ses trajets. */
@@ -79,6 +80,7 @@ export function ProfileSheet() {
         onChange={(light) => set({ light })}
       />
       <div class="actions colonne">
+        <InstallLine />
         <button type="button" class="calme" onClick={() => show({ name: role.value === 'client' ? 'trips' : 'day' })}>
           {role.value === 'client' ? 'Mes trajets' : 'Ma journée'}
         </button>

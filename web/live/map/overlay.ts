@@ -1,5 +1,5 @@
 import { type Line, simplify } from '../../../core/domain/geo.ts';
-import { cut, offset, trace, type XY } from './path.ts';
+import { cut, offset, since, trace, type XY } from './path.ts';
 
 /** Ce que le calque attend d'une carte, quelle que soit la façon dont elle est dessinée. */
 export type Ground = {
@@ -18,8 +18,10 @@ export type Ribbon = {
   tone: Tone;
   width?: number;
   alpha?: number;
-  /** Partie du trajet encore à faire. */
+  /** Part du trajet déjà faite. */
   from?: number;
+  /** Voiture qui parcourt ce ruban : il commence exactement sous elle. */
+  start?: [number, number];
   /** Départ estompé : la direction est connue, la position ne l'est pas. */
   fuzzy?: boolean;
   /** Décalage latéral, en largeurs de ruban. */
@@ -175,10 +177,10 @@ export class Overlay {
       s.cache = { step: zoom, line: simplify(s.line, metersPerPixel * (zoom > 15 ? 2.2 : 5)) };
     }
     const w = s.width ?? 9;
-    let pts = s.cache.line.map((q) => this.at(q));
+    let pts = (s.start ? since(s.cache.line, s.start, s.from) : s.cache.line).map((q) => this.at(q));
     pts = offset(pts, (s.side ?? 0) * (w + 3));
     const ease = 1 - (1 - s.grown) ** 3;
-    pts = cut(pts, s.from ?? 0, ease);
+    pts = cut(pts, s.start ? 0 : (s.from ?? 0), ease);
     if (pts.length < 2) return;
     const a = pts[0];
     const b = pts[pts.length - 1];

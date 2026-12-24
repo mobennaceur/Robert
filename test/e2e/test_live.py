@@ -38,8 +38,7 @@ class Live(Case):
         back, direct = [t for t in text if 'sur sa route' in t], [t for t in text if 'vient exprès' in t]
         if back and direct:
             self.assertLess(price(back[0]), price(direct[0]))
-        name = re.search(r'(\S+) (est|vient)', text[0]).group(1)
-        self.tap(p, f'Monter avec {name}')
+        self.tap(p, 'Monter avec')
         # Un chauffeur peut passer : la personne choisit alors une autre voiture.
         for _ in range(4):
             seen = p.page.locator('.panneau[aria-label="Votre chauffeur arrive"], .panneau[aria-label="Propositions"]')

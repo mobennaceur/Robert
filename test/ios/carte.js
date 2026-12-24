@@ -1,0 +1,151 @@
+/*
+ * La carte vivante s'essaie elle-même sur un iPhone simulé : une course entière côté client, puis une autre côté chauffeur.
+ * La ville est celle de la simulation, avec le vrai moteur. Le temps y passe quatorze fois plus vite pendant les trajets seulement.
+ */
+import { over, see, shell, shot, step, tap, until, wait } from './outils.js';
+
+const panel = (name, ms = 20_000) => until(`le panneau « ${name} »`, () => document.querySelector(`.panneau[aria-label="${name}"]`), ms);
+const type = (field, text) => {
+  field.value = text;
+  field.dispatchEvent(new Event('input', { bubbles: true }));
+};
+/** Rien ne dépasse de l'écran, en largeur comme sous le bord du bas. */
+const fits = () => {
+  const extra = document.documentElement.scrollWidth - document.documentElement.clientWidth;
+  if (extra > 0) throw new Error(`l’écran déborde de ${extra} px en largeur`);
+  for (const b of document.querySelectorAll('.panneau .agir')) {
+    const { bottom } = b.getBoundingClientRect();
+    const box = b.closest('.defile');
+    if (!box && bottom > innerHeight) throw new Error(`le bouton « ${b.innerText} » sort de l’écran`);
+  }
+};
+/** Images par seconde pendant que la ville bouge. */
+const pace = () =>
+  new Promise((ok) => {
+    let n = 0;
+    const began = performance.now();
+    const tick = () => {
+      n++;
+      if (performance.now() - began < 3_000) requestAnimationFrame(tick);
+      else ok(Math.round(n / 3));
+    };
+    requestAnimationFrame(tick);
+  });
+
+async function client() {
+  await step('la carte s’ouvre sur une ville qui bouge', async () => {
+    await panel('Destination', 40_000);
+    await see('Où allez-vous', 20_000);
+    await until('des retours ouverts', () => /rentre(nt)? à vide/.test(document.querySelector('.phrase')?.innerText ?? ''), 30_000);
+    await wait(2_000);
+    await shot('40-carte');
+    fits();
+    return { phrase: document.querySelector('.phrase').innerText.replace(/\s+/g, ' '), images: await pace() };
+  });
+  await step('une destination donne des prix fermes', async () => {
+    await tap('Où allez-vous');
+    const field = await until('le champ', () => document.querySelector('.panneau input[aria-label="Arrivée"]'));
+    type(field, 'bastille');
+    const found = await until('Place de la Bastille', () => [...document.querySelectorAll('.resultats button')].find((b) => b.innerText.includes('Bastille')));
+    await shot('41-recherche');
+    found.click();
+    await panel('Propositions');
+    await until('des voitures', () => document.querySelector('.offre'));
+    await wait(1_500);
+    await shot('42-propositions');
+    fits();
+    return [...document.querySelectorAll('.offre')].map((o) => o.innerText.replace(/\s+/g, ' ').slice(0, 60));
+  });
+  await step('le chauffeur accepte et approche', async () => {
+    // Un chauffeur peut passer : la personne choisit alors une autre voiture.
+    const answer = () => document.querySelector('.panneau[aria-label="Votre chauffeur arrive"]') ?? document.querySelector('.panneau[aria-label="Propositions"] .agir');
+    for (let i = 0; i < 5; i++) {
+      const next = await until('une réponse', answer, 60_000);
+      if (next.matches('.panneau')) break;
+      next.click();
+      await wait(900);
+    }
+    await panel('Votre chauffeur arrive', 1_000);
+    await wait(2_000);
+    await shot('43-approche');
+    fits();
+  });
+  await step('le signal de rencontre s’affiche, puis la course va jusqu’à la porte', async () => {
+    await until('le signal', () => document.querySelector('[role=dialog]'), 90_000);
+    await shot('44-signal');
+    await tap('Je suis à bord');
+    await panel('À bord');
+    await wait(3_000);
+    await shot('45-a-bord');
+    await panel('Arrivée', 200_000);
+    await shot('46-porte');
+    await tap('Je suis à l’intérieur');
+    await panel('Course terminée');
+    await shot('47-bilan');
+    await tap('Terminer');
+    await panel('Destination');
+  });
+}
+
+async function driver() {
+  await step('le chauffeur voit la demande, sans la confondre avec la présence', async () => {
+    await tap('Simulation');
+    await shot('48-simulation');
+    await tap('Nadia');
+    await tap('Me mettre en ligne');
+    await see('connectés', 20_000);
+    await see('cherchent');
+    await wait(2_500);
+    await shot('49-chauffeur');
+    fits();
+  });
+  await step('il ouvre son retour et prend une demande', async () => {
+    await tap('Je rentre');
+    await wait(600);
+    await shot('50-retour');
+    await tap('Ouvrir mon retour');
+    const take = await until('une demande', () => [...document.querySelectorAll('.agir')].find((b) => b.innerText.startsWith('Prendre')), 150_000);
+    await wait(1_200);
+    await shot('51-demande');
+    const offer = take.closest('.panneau').innerText.replace(/\s+/g, ' ').slice(0, 140);
+    take.click();
+    await see('Je suis sur place', 20_000);
+    await wait(1_500);
+    await shot('52-vers-le-client');
+    fits();
+    return offer;
+  });
+}
+
+async function large() {
+  await step('la carte suit la taille de texte choisie dans les réglages', async () => {
+    await panel(document.querySelector('.panneau[aria-label="Destination"]') ? 'Destination' : 'Activité', 40_000).catch(() => undefined);
+    await wait(3_000);
+    await shot('60-grand-texte');
+    fits();
+    const size = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+    if (size < 20) throw new Error(`taille lue : ${size} px`);
+    return { taille: `${size} px au lieu de 16` };
+  });
+}
+
+if (shell) {
+  const again = localStorage.getItem('robert.essai-carte') === '1';
+  localStorage.setItem('robert.essai-carte', '1');
+  if (!again) {
+    // Les trajets passent vite, les décisions gardent leur rythme.
+    localStorage.setItem('robert.reglages', JSON.stringify({ role: 'client', pace: 14, display: 'network', light: 'nuit' }));
+    if (sessionStorage.getItem('robert.pret') !== '1') {
+      sessionStorage.setItem('robert.pret', '1');
+      localStorage.removeItem('robert.essai-carte');
+      location.reload();
+      await new Promise(() => undefined);
+    }
+    await client();
+    await driver();
+  } else await large();
+  await over();
+  await wait(1_500);
+  // « Mon activité » s'essaie ensuite, dans la même application.
+  location.href = 'activite.html';
+}

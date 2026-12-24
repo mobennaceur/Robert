@@ -86,8 +86,6 @@ function Home() {
   );
 }
 
-/** « Hyundai Ioniq 5 » se lit « Ioniq 5 » dans une liste : la marque revient dans le détail. */
-const model = (text: string) => text.split(' ').slice(1).join(' ') || text;
 const Offer = ({ p, on }: { p: Proposal; on: boolean }) => (
   <li>
     <button
@@ -99,12 +97,9 @@ const Offer = ({ p, on }: { p: Proposal; on: boolean }) => (
       }}
     >
       <Face letter={initial(p.name)} tone={p.kind === 'return' ? 'froid' : 'sobre'} electric={p.car.electric} />
-      <span class="fort">{p.kind === 'return' ? `${p.name} est sur sa route` : `${p.name} vient exprès`}</span>
+      <span class="fort">{p.name}</span>
       <span class="prix">{euros(p.price)}</span>
-      <small>
-        {p.toward ? `rentre à ${short(p.toward)}, ` : p.known ? 'vous a déjà conduit, ' : ''}
-        {model(p.car.model)}
-      </small>
+      <small>{p.toward ? `sur sa route vers ${short(p.toward)}` : p.known ? 'vient exprès, vous connaît' : 'vient exprès'}</small>
       <small>dans {p.waitMin} min</small>
       {on && <small class="detail">{[car(p.car), `${p.car.seats} places`, p.note].filter(Boolean).join(', ')}</small>}
     </button>
