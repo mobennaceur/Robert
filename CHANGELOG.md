@@ -2,6 +2,33 @@
 
 Les versions suivent [SemVer](https://semver.org/lang/fr/). Tant que le premier chiffre est 0, une version peut changer l'API.
 
+## [0.4.0] - 2026-12-25
+
+Cinq piliers deviennent des parcours complets, sur la carte. Chacun utilise les opérations de la plateforme, dans la simulation comme sur un serveur. L'écart avec la version précédente est mesuré dans [docs/GAP_ANALYSIS.md](docs/GAP_ANALYSIS.md).
+
+### Ajouté
+
+- **Green.** Bilan carbone de chaque course, émissions directes et amont séparées, kilomètres à vide compris, calcul affiché. Émissions mesurées sur les pleins. Quatre niveaux qui ne s'achètent pas, bilans et exports.
+- **Safe.** Veille du trajet, question avant toute alerte, lien de suivi chiffré pour un proche, bouclier sur tous les écrans, code sous contrainte, onze catégories d'incident avec leurs étapes.
+- **Driver Score.** Conduite analysée dans le téléphone, note avec sa fourchette, freinage d'urgence épargné, conseil chiffré, contestation à effet immédiat. Aucune sanction automatique.
+- **Driver Life.** Ce qui reste par heure une fois tout payé, conseil de position jugé sur l'attente constatée, dépenses, carnet, échéances, achats groupés.
+- **Rewards.** Un livre de points pour le client et pour le chauffeur, une ligne par raison, et une cagnotte qui paie les avantages avant de les remettre.
+- **Essais guidés.** Quatre parcours à faire soi-même, validés par ce qui s'est réellement passé.
+- Une page pour le proche, sans compte ni installation.
+
+### Changé
+
+- Les propositions se trient par prix, par émissions ou par conduite.
+- Les kilomètres de fidélité deviennent des points, un pour un. La base et les téléphones sont convertis à l'ouverture.
+- Le lien de la carte porte aussi les opérations des piliers. Les comptes, la réservation et le pilotage gardent l'API.
+
+### Limites connues
+
+- Aucune équipe ne répond aux alertes ni aux dossiers.
+- La vitesse n'est comparée à la limitation que dans la simulation : le service de limitations n'est pas relié.
+- Aucun partenaire n'a signé ; aucune offre n'est montrée hors de la simulation.
+- Le suivi s'arrête quand l'écran s'éteint.
+
 ## [0.3.0] - 2026-12-24
 
 Refonte du produit et de l'expérience. La page d'accueil est une carte vivante, l'usage principal devient le départ immédiat. La vision est dans [docs/VISION_ROBERT_V2.md](docs/VISION_ROBERT_V2.md), l'état de chaque fonction dans [docs/ETAT_DES_FONCTIONS.md](docs/ETAT_DES_FONCTIONS.md).

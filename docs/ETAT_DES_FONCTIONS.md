@@ -1,6 +1,6 @@
 # État des fonctions
 
-Version 0.3.0, 24 décembre 2026. Chaque fonction porte un seul des cinq états ci-dessous. Une fonction passe à « opérationnelle » quand un essai automatique la prouve sur des données réelles.
+Version 0.4.0, 25 décembre 2026. Chaque fonction porte un seul des cinq états ci-dessous. Une fonction passe à « opérationnelle » quand un essai automatique la prouve sur des données réelles.
 
 | État | Sens |
 |---|---|
@@ -11,6 +11,63 @@ Version 0.3.0, 24 décembre 2026. Chaque fonction porte un seul des cinq états 
 | **API externe** | Demande un service tiers ; la colonne dit s'il est relié |
 
 **Où l'essayer.** Le site public n'a pas de serveur. On y trouve la simulation, le salon d'essai entre vrais téléphones et « Mon activité » en mode autonome. Le monde réel avec comptes et factures demande votre serveur, qui s'installe avec [DEPLOYMENT.md](DEPLOYMENT.md).
+
+## Les cinq piliers
+
+Ils utilisent les mêmes opérations dans la simulation, dans un salon et sur un serveur. Dans la simulation, les données sont fictives et le calcul est le vrai.
+
+### Green
+
+| Fonction | État | Preuve, ou ce qui manque |
+|---|---|---|
+| Bilan d'une course : direct, amont, à vide compris, avec sa marge | Opérationnelle | `pillars.test.ts`, `test_an_electric_ride_earns_a_receipt_and_points`. Le bilan de l'écran est celui de la base (`test/server/live.test.ts`) |
+| Calcul affiché ligne par ligne | Opérationnelle | Même essai |
+| Émissions mesurées sur les pleins et les recharges | Opérationnelle | À partir de trois achats et de 300 km |
+| Niveaux Starter à Elite | Partielle | Calculés et vérifiés. Le contrôle de la carte grise demande une personne |
+| Tri des propositions par émissions | Opérationnelle | `live.test.ts` |
+| Missions, défi collectif, historique | Opérationnelle | `town.test.ts` |
+| Bilan par chauffeur, véhicule, énergie, période, entreprise, avec un fichier CSV | Opérationnelle | `pillars.test.ts`. Le portail d'entreprise n'a pas d'écran propre |
+
+### Safe
+
+| Fonction | État | Preuve, ou ce qui manque |
+|---|---|---|
+| Veille du trajet : arrêt, détour, absence de progression, silence, descente ailleurs | Opérationnelle | `safe.test.ts`, `live.test.ts`. Les seuils sont des points de départ |
+| Question au passager et au chauffeur, rappel, puis proche | Opérationnelle | `test_a_long_stop_is_questioned_then_help_is_asked` |
+| Lien de suivi, page du proche, coupure | Opérationnelle | `test_together.py`, avec un serveur et par relais chiffré |
+| Envoi par SMS ou WhatsApp | Partielle | La messagerie s'ouvre avec le texte prêt ; la personne envoie. L'envoi automatique demande un prestataire |
+| Alerte, code d'arrêt, code sous contrainte | Opérationnelle | L'alerte est inscrite en base avec sa position (`test/server/live.test.ts`) |
+| Appel des secours | Partielle | Les numéros officiels se composent depuis le téléphone. **Aucune équipe ne suit les courses** |
+| Dossiers d'incident, pièces, mise à l'écart | Partielle | Tout fonctionne. Les réponses demandent une équipe ; dans la simulation, elles sont jouées |
+
+### Driver Score
+
+| Fonction | État | Preuve, ou ce qui manque |
+|---|---|---|
+| Analyse d'une trace : freinages, démarrages, virages, régularité, attention | Opérationnelle | `drive.test.ts` |
+| Note, fourchette, classes, évolution, conseil, contestation | Opérationnelle | `pillars.test.ts`, `test_a_driver_measures_contests_and_spends` |
+| Enregistrement d'une vraie conduite par le téléphone | Maquette | Le moteur et l'opération existent. Le branchement du GPS et du capteur de mouvement suit cette version |
+| Vitesse comparée à la limitation | API externe, non reliée | Port `SpeedLimits`. Dans la simulation, les limitations viennent du plan embarqué |
+
+### Driver Life
+
+| Fonction | État | Preuve, ou ce qui manque |
+|---|---|---|
+| Ce qui reste par heure et par kilomètre, coût du vide, seuil | Opérationnelle | `pillars.test.ts` |
+| Dépenses, carnet de bord, échéances, entretien | Opérationnelle | Même fichier, `test_a_driver_measures_contests_and_spends` |
+| Conseil de position chiffré, puis jugé sur l'attente | Opérationnelle | `live.test.ts`. Les taux sont des hypothèses |
+| Sorties de spectacles et arrivées de trains | Simulation | Événements inventés. Sources ouvertes identifiées |
+| Achats groupés | Opérationnelle | L'intérêt des chauffeurs est compté |
+| Offres de partenaires | Partielle | Aucun contrat signé : aucune offre n'est montrée hors de la simulation |
+
+### Rewards
+
+| Fonction | État | Preuve, ou ce qui manque |
+|---|---|---|
+| Points par course, ligne par ligne, client et chauffeur | Opérationnelle | `pillars.test.ts`, `test/server/live.test.ts` |
+| Missions, niveaux, défi, historique | Opérationnelle | `town.test.ts` |
+| Échange contre un avantage payé par la cagnotte | Opérationnelle | Refusé si la cagnotte ne le couvre pas |
+| Avantages payés par un partenaire | Partielle | Fermés tant qu'aucun partenaire n'a signé |
 
 ## Carte vivante, côté client
 
@@ -26,7 +83,6 @@ Version 0.3.0, 24 décembre 2026. Chaque fonction porte un seul des cinq états 
 | Suivre l'approche, puis son propre trajet | Opérationnelle | `test_together.py` |
 | Signal de rencontre commun aux deux téléphones | Opérationnelle | `test_live.py` |
 | Chauffeur qui attend que la porte se ferme | Opérationnelle | L'absence de réponse prévient le chauffeur |
-| Prévenir un proche | Partielle | Texte prêt à envoyer depuis le téléphone. L'envoi automatique demande un service de SMS, non relié |
 | Récit de route | API externe, reliée | Wikipédia, sans clé |
 | Lieu qui paie une partie du trajet | Partielle | Montré, déduit du prix et inscrit sur la course. La somme n'est pas encore facturée au commerce. Sur le site public, les lieux sont inventés |
 
@@ -37,8 +93,7 @@ Version 0.3.0, 24 décembre 2026. Chaque fonction porte un seul des cinq états 
 | Quatre situations séparées : connectés, cherchent, demandent, en route | Opérationnelle | `live.test.ts`. Les simples connectés sont comptés à partir de cinq par secteur |
 | Isoler une situation sur la carte | Opérationnelle | `test_driver_sells_the_way_home` |
 | Voir les demandes, les prendre, les passer, rendre une course | Opérationnelle | `live.test.ts`, `live.test.ts` du serveur |
-| Gain réel : net, trajets à vide, effet sur l'heure | Opérationnelle | Le coût de 18 centimes par kilomètre est une hypothèse |
-| Suggestion de secteur, selon la demande et les confrères déjà sur place ; elle déconseille un trajet à vide inutile | Opérationnelle | `live.test.ts`. Le seuil est une hypothèse |
+| Gain réel : net, trajets à vide, effet sur l'heure, ce qui reste tout payé | Opérationnelle | Le coût au kilomètre vient des dépenses notées ; 18 centimes à défaut |
 | Ouvrir son retour, avec remise et détour choisis | Opérationnelle | `live.test.ts` |
 | Parkings du secteur | Partielle | Ouvre une recherche dans Plans. Aucune information sur les places libres |
 | Être suivi pendant un guidage Waze, ou écran éteint | Partielle | iOS suspend une application web. Le suivi reprend au retour ; il demanderait un composant natif et un compte Apple Developer |
@@ -64,10 +119,12 @@ Version 0.3.0, 24 décembre 2026. Chaque fonction porte un seul des cinq états 
 | Paiement en ligne | API externe, non reliée | Prestataire agréé à choisir, après création de la société |
 | Vérification du téléphone et de l'e-mail | API externe, non reliée | Service d'envoi à choisir |
 | Événements et arrivées de trains | API externe, non reliée | Données ouvertes de Paris et de la SNCF, identifiées seulement |
+| Limitations de vitesse | API externe, non reliée | Valhalla, sur les données d'OpenStreetMap |
+| Envoi automatique de SMS | API externe, non reliée | Prestataire à choisir, port `SmsPort` |
 
 ## « Mon activité »
 
-Réservation à l'avance, agenda, clientèle, tarif, factures, dossier et pilotage viennent de la version 0.2. Ils restent opérationnels et n'ont pas changé. Les kilomètres, les missions et les avantages y sont conservés, hors de la carte : voir l'[ADR 0011](adr/0011-carte-comme-entree-unique.md).
+Réservation à l'avance, agenda, clientèle, tarif, factures, dossier et pilotage viennent de la version 0.2. Ils restent opérationnels et n'ont pas changé. Les kilomètres de fidélité sont devenus des points, un pour un : voir l'[ADR 0015](adr/0015-des-kilometres-aux-points.md).
 
 ## Dessiné ou décrit, sans code
 

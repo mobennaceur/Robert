@@ -1,6 +1,6 @@
 # ADR 0011 : la carte est la seule entrée, « Mon activité » garde le reste
 
-- Statut : accepté
+- Statut : accepté. Depuis la version 0.4, les points, les missions et les avantages reviennent sur la carte ([ADR 0015](0015-des-kilometres-aux-points.md))
 - Date : 24 décembre 2026
 
 ## Contexte

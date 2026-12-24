@@ -4,7 +4,8 @@ Chaque étape se termine par une décision. La suivante ne commence que si les c
 
 | Étape | Contenu | Décision à la fin |
 |---|---|---|
-| **Version 0.3, aujourd'hui** | Carte vivante, temps réel, simulation, salon d'essai ; « Mon activité » inchangée | Prête pour des essais entre proches |
+| **Version 0.4, aujourd'hui** | Carte vivante et cinq piliers : Green, Safe, Driver Score, Driver Life, Rewards | Prête pour des essais entre proches |
+| **Version 0.4.x** | Mesure d'une vraie conduite par le téléphone, limitations de vitesse, données ouvertes de Paris | La note se confirme-t-elle sur route ? |
 | **Essai à quelques téléphones, 2 semaines** | Salon, puis serveur, avec deux ou trois chauffeurs connus | La carte se comprend-elle sans explication ? |
 | **Test terrain, 8 semaines** | Une direction, l'est parisien par exemple, et les chauffeurs qui l'empruntent | Une demande sur deux trouve-t-elle un retour ? |
 | **Version 0.5** | Position écran éteint, comptes vérifiés, paiement en ligne | Prête pour des inconnus |
@@ -32,6 +33,8 @@ L'ordre dépendra de ce que diront les dix chauffeurs. À ce jour :
 | 3 | Paiement en ligne | Garantir le chauffeur en cas d'absence du client | Société, contrat avec un prestataire agréé |
 | 4 | Facturer aux lieux la part qu'ils prennent en charge | La somme est déjà déduite et inscrite sur la course | Conditions à écrire avec les premiers lieux |
 | 5 | Alerter un proche sans geste | Le message part aujourd'hui de la main du client | Service de SMS |
+| 5 bis | Astreinte pour les alertes et les dossiers graves | Safe prévient les proches ; personne ne répond au nom du service | Recrutement ou prestataire, procédures relues par un avocat |
+| 5 ter | Première offre partenaire pour les chauffeurs | Les achats groupés comptent les intéressés | Un contrat signé |
 | 6 | Cotisations sociales des indépendants | Obligation des plateformes à partir de 2027 | Modalités à suivre avec l'Urssaf |
 | 7 | Durées de trajet calées sur les courses réelles | Les coefficients de circulation sont des hypothèses | Données du test |
 
@@ -39,8 +42,9 @@ L'ordre dépendra de ce que diront les dix chauffeurs. À ce jour :
 
 | Idée | Raison |
 |---|---|
-| Points et niveaux sur la carte | Ils récompensent l'usage sans améliorer le trajet. Ils restent dans « Mon activité » |
-| Notes des chauffeurs | Contraires au positionnement, sources de contestations |
+| Notes données par les passagers | Une impression, sans fait vérifiable. La conduite est mesurée, avec sa marge |
+| Suspension automatique d'un chauffeur | Une décision sur un revenu appartient à une personne |
+| Enregistrement sonore à bord | Il touche deux personnes et des lieux privés ; à étudier avec un juriste |
 | Mise aux enchères des courses | Tire les prix vers le bas, contre l'intérêt des chauffeurs |
 | Abonnement payant pour les clients | Aucun besoin exprimé ; à réexaminer avec les données de fidélité |
 | Assistant conversationnel | N'améliore ni la réservation ni la conduite |

@@ -18,6 +18,10 @@ Les choix structurants ont chacun une fiche, un ADR, qui donne le contexte, les 
 | Temps réel | Un moteur, trois hôtes, WebSocket sur le serveur | Acceptée | [0012](adr/0012-un-moteur-trois-hotes.md) |
 | Visibilité des voitures | Différée et sans disponibilité avant une réservation | À confirmer par un avocat | [0013](adr/0013-ce-que-montre-la-carte-avant-reservation.md) |
 | Essai sans serveur | Salon chiffré par relais public | Acceptée pour les essais | [0014](adr/0014-salon-d-essai-chiffre.md) |
+| Fidélité | Un seul livre de points, client et chauffeur ; un kilomètre acquis vaut un point | Acceptée | [0015](adr/0015-des-kilometres-aux-points.md) |
+| Suivi par un proche | Un lien sans compte, par jeton ou chiffré par relais | Acceptée | [0016](adr/0016-suivi-par-un-proche.md) |
+| Note de conduite | Calculée dans le téléphone, sans effet sur l'accès aux courses | Acceptée | [0017](adr/0017-la-note-de-conduite-informe.md) |
+| Données des tableaux de bord | Le contrat de l'API, par le lien de la carte | Acceptée | [0018](adr/0018-un-seul-contrat-pour-la-carte.md) |
 
 ## Décisions de moindre portée
 
@@ -25,7 +29,7 @@ Les choix structurants ont chacun une fiche, un ADR, qui donne le contexte, les 
 |---|---|---|
 | Une ou deux applications | Une seule, avec un espace client et un espace chauffeur | Un chauffeur est aussi un client, et une seule publication suffit |
 | Compte du passager | Facultatif | Le passager arrive par le code d'un chauffeur ; chaque champ demandé en fait perdre |
-| Notes et commentaires | Aucun | Une note pénalise sans expliquer. Un signalement est lu par une personne. |
+| Notes données par les passagers | Aucune | Une note pénalise sans expliquer. La conduite se mesure, avec sa marge ; un signalement est lu par une personne. |
 | Jour et nuit | La carte suit l'heure du soleil à Paris, ou le choix de la personne | L'image de référence est nocturne ; le chauffeur a besoin d'un écran lisible au soleil |
 | Services publics | Un second service part quand le premier tarde de plus de 1,2 seconde | Le 24 décembre 2026, le service d'adresses de l'IGN n'a pas répondu pendant un contrôle : la recherche était bloquée |
 | Deux types de cartes | MapLibre, et un plan dessiné par l'application quand l'accélération graphique manque | La carte est l'accueil : elle ne peut pas être vide |
