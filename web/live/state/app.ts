@@ -40,9 +40,11 @@ const load = <T>(key: string, empty: T): T => {
     return empty;
   }
 };
-export type Settings = { role: Role; pace: number; display: Display; light: 'auto' | 'jour' | 'nuit' };
+export type Settings = { role: Role; pace: number; display: Display; light: 'auto' | 'jour' | 'nuit'; sound: boolean };
 export const mine = signal<Mine>(load('moi', BLANK));
-export const settings = signal<Settings>(load('reglages', { role: 'client', pace: 6, display: 'network', light: 'auto' }));
+export const settings = signal<Settings>(
+  load('reglages', { role: 'client', pace: 6, display: 'network', light: 'auto', sound: true }),
+);
 effect(() => pocket.set('moi', JSON.stringify(mine.value)));
 effect(() => pocket.set('reglages', JSON.stringify(settings.value)));
 export const set = (change: Partial<Settings>) => {

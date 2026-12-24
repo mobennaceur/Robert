@@ -20,6 +20,7 @@ import {
   toast,
   view,
 } from '../state/app.ts';
+import { chime } from '../ui/chime.ts';
 import { Face } from '../ui/dock.tsx';
 import { initial } from '../ui/words.ts';
 import { ClientDock, clientBack } from './client.tsx';
@@ -46,7 +47,16 @@ effect(() => {
   if (!notice || notice.id === told) return;
   told = notice.id;
   say(notice.text);
+  chime('nouvelle');
   navigator.vibrate?.(16);
+});
+// Une demande qui arrive s'entend : le chauffeur n'a que trente secondes, et les yeux sur la route.
+let asked = new Set<string>();
+effect(() => {
+  const list = driver.value?.requests ?? [];
+  const fresh = list.some((r) => !asked.has(r.id));
+  asked = new Set(list.map((r) => r.id));
+  if (fresh) chime('demande');
 });
 // Le signal de rencontre se ferme avec l'étape qui l'a ouvert.
 effect(() => {

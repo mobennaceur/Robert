@@ -79,6 +79,16 @@ export function ProfileSheet() {
         ]}
         onChange={(light) => set({ light })}
       />
+      <Switch
+        label="Sons"
+        note={
+          role.value === 'client'
+            ? 'Quand votre chauffeur accepte, puis arrive.'
+            : 'À chaque demande, et à chaque nouvelle du client.'
+        }
+        on={settings.value.sound}
+        onChange={(sound) => set({ sound })}
+      />
       <div class="actions colonne">
         <InstallLine />
         <button type="button" class="calme" onClick={() => show({ name: role.value === 'client' ? 'trips' : 'day' })}>

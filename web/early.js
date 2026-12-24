@@ -6,7 +6,7 @@ try {
   document.documentElement.dataset.espace = localStorage.getItem('robert.space') === 'driver' ? 'chauffeur' : 'client';
   // La carte reprend la lumière de la dernière visite ; l'heure du soleil la corrige ensuite.
   if (document.documentElement.dataset.lumiere)
-    document.documentElement.dataset.lumiere = JSON.parse(localStorage.getItem('robert.lumiere')) || 'nuit';
+    document.documentElement.dataset.lumiere = localStorage.getItem('robert.lumiere') || 'nuit';
 } catch (_) {
   document.documentElement.dataset.theme = 'nuit';
 }
