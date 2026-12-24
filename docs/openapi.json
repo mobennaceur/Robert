@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "API ROBERT",
-    "version": "0.3.0",
+    "version": "0.4.0",
     "description": "Montants en centimes d’euro TTC. Dates en ISO 8601, UTC. Fichier produit à partir du contrat core/api."
   },
   "servers": [
@@ -41,7 +41,22 @@
       "name": "Commerces"
     },
     {
+      "name": "Écologie"
+    },
+    {
       "name": "Pilotage"
+    },
+    {
+      "name": "Protection"
+    },
+    {
+      "name": "Conduite"
+    },
+    {
+      "name": "Quotidien"
+    },
+    {
+      "name": "Points"
     }
   ],
   "paths": {
@@ -2726,67 +2741,6 @@
         }
       }
     },
-    "/v1/loyalty": {
-      "get": {
-        "operationId": "loyalty",
-        "tags": [
-          "Avantages"
-        ],
-        "summary": "Kilomètres, niveau, missions du mois, bons et CO2 évité.",
-        "description": "Accès : Compte client.",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "Succès"
-          },
-          "default": {
-            "$ref": "#/components/responses/Erreur"
-          }
-        }
-      }
-    },
-    "/v1/vouchers": {
-      "post": {
-        "operationId": "vouchers.create",
-        "tags": [
-          "Avantages"
-        ],
-        "summary": "Échange des kilomètres contre un bon, si la cagnotte commune peut le payer.",
-        "description": "Accès : Compte client.",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "kind": {
-                    "type": "string",
-                    "enum": [
-                      "waiting",
-                      "cancellation"
-                    ]
-                  }
-                },
-                "required": [
-                  "kind"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Succès"
-          },
-          "default": {
-            "$ref": "#/components/responses/Erreur"
-          }
-        }
-      }
-    },
     "/v1/rides/{id}/offers": {
       "get": {
         "operationId": "offers.forRide",
@@ -2940,6 +2894,1523 @@
                 "required": [
                   "pin",
                   "code"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Succès"
+          },
+          "default": {
+            "$ref": "#/components/responses/Erreur"
+          }
+        }
+      }
+    },
+    "/v1/driver/green": {
+      "get": {
+        "operationId": "green.driver",
+        "tags": [
+          "Écologie"
+        ],
+        "summary": "Tableau de bord carbone du chauffeur : semaine, mois, cumul, évolution, niveau, rang et émissions mesurées.",
+        "description": "Accès : Compte chauffeur.",
+        "parameters": [
+          {
+            "name": "step",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "day",
+                "week",
+                "month"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès"
+          },
+          "default": {
+            "$ref": "#/components/responses/Erreur"
+          }
+        }
+      }
+    },
+    "/v1/green": {
+      "get": {
+        "operationId": "green.client",
+        "tags": [
+          "Écologie"
+        ],
+        "summary": "Empreinte des trajets d’un client : mois, année, évolution, part sans échappement et défi collectif.",
+        "description": "Accès : Compte client.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Succès"
+          },
+          "default": {
+            "$ref": "#/components/responses/Erreur"
+          }
+        }
+      }
+    },
+    "/v1/rides/{id}/carbon": {
+      "get": {
+        "operationId": "green.ride",
+        "tags": [
+          "Écologie"
+        ],
+        "summary": "Bilan carbone d’une course, avec chaque étape du calcul et ses sources.",
+        "description": "Accès : Compte connecté.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès"
+          },
+          "default": {
+            "$ref": "#/components/responses/Erreur"
+          }
+        }
+      }
+    },
+    "/v1/green/report": {
+      "get": {
+        "operationId": "green.report",
+        "tags": [
+          "Écologie"
+        ],
+        "summary": "Bilan d’une période : par voyageur, véhicule, énergie et mois, avec un export pour le bilan d’émissions d’une entreprise.",
+        "description": "Accès : Compte connecté.",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès"
+          },
+          "default": {
+            "$ref": "#/components/responses/Erreur"
+          }
+        }
+      }
+    },
+    "/v1/driver/vehicle/energy": {
+      "put": {
+        "operationId": "green.vehicle",
+        "tags": [
+          "Écologie"
+        ],
+        "summary": "Carburant, consommation homologuée et compteur du véhicule. Ces valeurs entrent dans chaque bilan carbone.",
+        "description": "Accès : Compte chauffeur.",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "fuel": {
+                    "type": "string",
+                    "enum": [
+                      "electricity",
+                      "e10",
+                      "petrol",
+                      "e85",
+                      "diesel",
+                      "lpg"
+                    ]
+                  },
+                  "per100": {
+                    "type": "number",
+                    "minimum": 1,
+                    "maximum": 60
+                  },
+                  "odometer": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2000000
+                  }
+                },
+                "required": [
+                  "fuel",
+                  "per100"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Succès"
+          },
+          "default": {
+            "$ref": "#/components/responses/Erreur"
+          }
+        }
+      }
+    },
+    "/v1/ops/green": {
+      "get": {
+        "operationId": "ops.green",
+        "tags": [
+          "Pilotage"
+        ],
+        "summary": "Bilan carbone de toute la plateforme sur une période.",
+        "description": "Accès : Équipe ROBERT.",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès"
+          },
+          "default": {
+            "$ref": "#/components/responses/Erreur"
+          }
+        }
+      }
+    },
+    "/v1/ops/drivers/{id}/vehicle-check": {
+      "post": {
+        "operationId": "ops.vehicle",
+        "tags": [
+          "Pilotage"
+        ],
+        "summary": "Confirme l’énergie d’un véhicule après lecture de sa carte grise. Sans ce contrôle, aucun niveau écologique n’est attribué.",
+        "description": "Accès : Équipe ROBERT.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès"
+          },
+          "default": {
+            "$ref": "#/components/responses/Erreur"
+          }
+        }
+      }
+    },
+    "/v1/rides/{id}/shares": {
+      "post": {
+        "operationId": "safe.share",
+        "tags": [
+          "Protection"
+        ],
+        "summary": "Crée un lien de suivi pour un proche. Il montre la course en cours, puis s’éteint trente minutes après l’arrivée.",
+        "description": "Accès : Compte connecté.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Succès"
+          },
+          "default": {
+            "$ref": "#/components/responses/Erreur"
+          }
+        }
+      }
+    },
+    "/v1/shares/{id}": {
+      "delete": {
+        "operationId": "safe.unshare",
+        "tags": [
+          "Protection"
+        ],
+        "summary": "Coupe un partage. Le lien ne montre plus rien.",
+        "description": "Accès : Compte connecté.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès"
+          },
+          "default": {
+            "$ref": "#/components/responses/Erreur"
+          }
+        }
+      }
+    },
+    "/v1/public/shares/{id}": {
+      "get": {
+        "operationId": "safe.watch",
+        "tags": [
+          "Protection"
+        ],
+        "summary": "Course partagée, vue par un proche : trajet, voiture, prénom du chauffeur, progression et heure d’arrivée.",
+        "description": "Accès : Ouvert à tous.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 40,
+              "maxLength": 80
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès"
+          },
+          "default": {
+            "$ref": "#/components/responses/Erreur"
+          }
+        }
+      }
+    },
+    "/v1/public/shares/{id}/seen": {
+      "post": {
+        "operationId": "safe.seen",
+        "tags": [
+          "Protection"
+        ],
+        "summary": "Le proche a ouvert le suivi, ou vu l’alerte. La personne à bord le sait aussitôt.",
+        "description": "Accès : Ouvert à tous.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 40,
+              "maxLength": 80
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès"
+          },
+          "default": {
+            "$ref": "#/components/responses/Erreur"
+          }
+        }
+      }
+    },
+    "/v1/safe": {
+      "get": {
+        "operationId": "safe.overview",
+        "tags": [
+          "Protection"
+        ],
+        "summary": "Partages de la course en cours, alertes passées et dossiers ouverts par la personne.",
+        "description": "Accès : Compte connecté.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Succès"
+          },
+          "default": {
+            "$ref": "#/components/responses/Erreur"
+          }
+        }
+      }
+    },
+    "/v1/incidents": {
+      "post": {
+        "operationId": "incidents.create",
+        "tags": [
+          "Protection"
+        ],
+        "summary": "Déclare un incident. La course, ses horaires et ses vérifications sont joints ; une mise à l’écart prend effet aussitôt si la situation l’exige.",
+        "description": "Accès : Compte connecté.",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "category": {
+                    "type": "string",
+                    "enum": [
+                      "assault",
+                      "accident",
+                      "driving",
+                      "behaviour",
+                      "aggressive",
+                      "damage",
+                      "unpaid",
+                      "vehicle",
+                      "lost",
+                      "price",
+                      "other"
+                    ]
+                  },
+                  "rideId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 2000
+                  }
+                },
+                "required": [
+                  "category",
+                  "text"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Succès"
+          },
+          "default": {
+            "$ref": "#/components/responses/Erreur"
+          }
+        }
+      }
+    },
+    "/v1/incidents/{id}/notes": {
+      "post": {
+        "operationId": "incidents.add",
+        "tags": [
+          "Protection"
+        ],
+        "summary": "Ajoute un message ou une pièce à un dossier : photo ou PDF, 1,5 Mo au maximum, cinq pièces.",
+        "description": "Accès : Compte connecté.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  },
+                  "proof": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "content": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 2100000,
+                        "pattern": "^data:(image\\/(jpeg|png|webp)|application\\/pdf);base64,"
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "content"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Succès"
+          },
+          "default": {
+            "$ref": "#/components/responses/Erreur"
+          }
+        }
+      }
+    },
+    "/v1/ops/incidents": {
+      "get": {
+        "operationId": "ops.incidents",
+        "tags": [
+          "Pilotage"
+        ],
+        "summary": "Dossiers de sécurité, les plus graves et les plus urgents d’abord.",
+        "description": "Accès : Équipe ROBERT.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Succès"
+          },
+          "default": {
+            "$ref": "#/components/responses/Erreur"
+          }
+        }
+      }
+    },
+    "/v1/ops/incidents/{id}": {
+      "post": {
+        "operationId": "ops.incident",
+        "tags": [
+          "Pilotage"
+        ],
+        "summary": "Fait avancer un dossier : étude, question à la personne, clôture motivée. Chaque passage est daté et conservé.",
+        "description": "Accès : Équipe ROBERT.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "review",
+                      "waiting",
+                      "closed"
+                    ]
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  },
+                  "reunite": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "status",
+                  "text"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Succès"
+          },
+          "default": {
+            "$ref": "#/components/responses/Erreur"
+          }
+        }
+      }
+    },
+    "/v1/driver/trips": {
+      "post": {
+        "operationId": "drive.record",
+        "tags": [
+          "Conduite"
+        ],
+        "summary": "Enregistre une conduite analysée par le téléphone : distances, durées et événements. Le tracé GPS n’est pas envoyé.",
+        "description": "Accès : Compte chauffeur.",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "rideId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "startedAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "endedAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "exposure": {
+                    "type": "object",
+                    "properties": {
+                      "meters": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1500000
+                      },
+                      "movingS": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 90000
+                      },
+                      "knownS": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 90000
+                      },
+                      "surge": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 10000000
+                      },
+                      "touches": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 5000
+                      },
+                      "trips": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 1
+                      }
+                    },
+                    "required": [
+                      "meters",
+                      "movingS",
+                      "knownS",
+                      "surge",
+                      "touches",
+                      "trips"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "events": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "brake",
+                            "start",
+                            "turn",
+                            "speed"
+                          ]
+                        },
+                        "t": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 100000000000000
+                        },
+                        "lon": {
+                          "type": "number",
+                          "minimum": -180,
+                          "maximum": 180
+                        },
+                        "lat": {
+                          "type": "number",
+                          "minimum": -90,
+                          "maximum": 90
+                        },
+                        "peak": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 200
+                        },
+                        "seconds": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 20000
+                        },
+                        "weight": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 100000
+                        },
+                        "from": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 300
+                        },
+                        "limit": {
+                          "anyOf": [
+                            {
+                              "type": "number",
+                              "minimum": 5,
+                              "maximum": 130
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "sure": {
+                          "type": "boolean"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "counted",
+                            "spared"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "t",
+                        "lon",
+                        "lat",
+                        "peak",
+                        "seconds",
+                        "weight",
+                        "from",
+                        "limit",
+                        "sure",
+                        "status"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 400
+                  }
+                },
+                "required": [
+                  "startedAt",
+                  "endedAt",
+                  "exposure",
+                  "events"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Succès"
+          },
+          "default": {
+            "$ref": "#/components/responses/Erreur"
+          }
+        }
+      }
+    },
+    "/v1/driver/score": {
+      "get": {
+        "operationId": "drive.score",
+        "tags": [
+          "Conduite"
+        ],
+        "summary": "Score de conduite, fourchette, détail, évolution, événements et conseil chiffré.",
+        "description": "Accès : Compte chauffeur.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Succès"
+          },
+          "default": {
+            "$ref": "#/components/responses/Erreur"
+          }
+        }
+      }
+    },
+    "/v1/driver/events/{id}/contest": {
+      "post": {
+        "operationId": "drive.contest",
+        "tags": [
+          "Conduite"
+        ],
+        "summary": "Conteste un événement de conduite. Il cesse aussitôt de compter ; une personne répond ensuite.",
+        "description": "Accès : Compte chauffeur.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "enum": [
+                      "danger",
+                      "passenger",
+                      "phone",
+                      "limit",
+                      "gps",
+                      "other"
+                    ]
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 400
+                  }
+                },
+                "required": [
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Succès"
+          },
+          "default": {
+            "$ref": "#/components/responses/Erreur"
+          }
+        }
+      }
+    },
+    "/v1/ops/contests": {
+      "get": {
+        "operationId": "ops.contests",
+        "tags": [
+          "Pilotage"
+        ],
+        "summary": "Événements de conduite contestés, en attente d’une réponse.",
+        "description": "Accès : Équipe ROBERT.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Succès"
+          },
+          "default": {
+            "$ref": "#/components/responses/Erreur"
+          }
+        }
+      }
+    },
+    "/v1/ops/contests/{id}": {
+      "post": {
+        "operationId": "ops.contest",
+        "tags": [
+          "Pilotage"
+        ],
+        "summary": "Répond à une contestation : retire l’événement ou le maintient, avec une explication.",
+        "description": "Accès : Équipe ROBERT.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "keep": {
+                    "type": "boolean"
+                  },
+                  "answer": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 400
+                  }
+                },
+                "required": [
+                  "keep",
+                  "answer"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Succès"
+          },
+          "default": {
+            "$ref": "#/components/responses/Erreur"
+          }
+        }
+      }
+    },
+    "/v1/driver/life": {
+      "get": {
+        "operationId": "life.overview",
+        "tags": [
+          "Quotidien"
+        ],
+        "summary": "Rentabilité réelle d’une période : ce qui reste par heure et par kilomètre, coût du vide, seuil de rentabilité, échéances.",
+        "description": "Accès : Compte chauffeur.",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès"
+          },
+          "default": {
+            "$ref": "#/components/responses/Erreur"
+          }
+        }
+      },
+      "put": {
+        "operationId": "life.settings",
+        "tags": [
+          "Quotidien"
+        ],
+        "summary": "Part du chiffre d’affaires mise de côté pour les cotisations. Pour un micro-entrepreneur, elle est connue.",
+        "description": "Accès : Compte chauffeur.",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "socialRate": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 0.6
+                  }
+                },
+                "required": [
+                  "socialRate"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Succès"
+          },
+          "default": {
+            "$ref": "#/components/responses/Erreur"
+          }
+        }
+      }
+    },
+    "/v1/driver/logbook": {
+      "get": {
+        "operationId": "life.days",
+        "tags": [
+          "Quotidien"
+        ],
+        "summary": "Carnet de bord : services, heures, kilomètres avec et sans client, avec un export.",
+        "description": "Accès : Compte chauffeur.",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès"
+          },
+          "default": {
+            "$ref": "#/components/responses/Erreur"
+          }
+        }
+      }
+    },
+    "/v1/driver/expenses": {
+      "get": {
+        "operationId": "life.expenses",
+        "tags": [
+          "Quotidien"
+        ],
+        "summary": "Dépenses professionnelles, les plus récentes d’abord.",
+        "description": "Accès : Compte chauffeur.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Succès"
+          },
+          "default": {
+            "$ref": "#/components/responses/Erreur"
+          }
+        }
+      },
+      "post": {
+        "operationId": "life.expense",
+        "tags": [
+          "Quotidien"
+        ],
+        "summary": "Note une dépense. Un plein ou une recharge porte sa quantité : il sert aussi à mesurer les émissions.",
+        "description": "Accès : Compte chauffeur.",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "energy",
+                      "upkeep",
+                      "cleaning",
+                      "parking",
+                      "insurance",
+                      "car",
+                      "phone",
+                      "accounting",
+                      "fees",
+                      "other"
+                    ]
+                  },
+                  "amount": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10000000
+                  },
+                  "on": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "every": {
+                    "type": "boolean"
+                  },
+                  "quantity": {
+                    "type": "number",
+                    "minimum": 0.1,
+                    "maximum": 500
+                  },
+                  "carrier": {
+                    "type": "string",
+                    "enum": [
+                      "electricity",
+                      "e10",
+                      "petrol",
+                      "e85",
+                      "diesel",
+                      "lpg"
+                    ]
+                  },
+                  "odometer": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2000000
+                  },
+                  "note": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "kind",
+                  "amount",
+                  "on"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Succès"
+          },
+          "default": {
+            "$ref": "#/components/responses/Erreur"
+          }
+        }
+      }
+    },
+    "/v1/driver/expenses/{id}": {
+      "delete": {
+        "operationId": "life.expenseRemove",
+        "tags": [
+          "Quotidien"
+        ],
+        "summary": "Retire une dépense saisie par erreur.",
+        "description": "Accès : Compte chauffeur.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès"
+          },
+          "default": {
+            "$ref": "#/components/responses/Erreur"
+          }
+        }
+      }
+    },
+    "/v1/driver/upkeep": {
+      "put": {
+        "operationId": "life.upkeep",
+        "tags": [
+          "Quotidien"
+        ],
+        "summary": "Ajoute ou met à jour un entretien : intervalle, dernier passage. Sans intervalle donné, la liste usuelle est proposée.",
+        "description": "Accès : Compte chauffeur.",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60
+                  },
+                  "everyKm": {
+                    "type": "integer",
+                    "minimum": 1000,
+                    "maximum": 200000
+                  },
+                  "everyMonths": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 120
+                  },
+                  "lastKm": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2000000
+                  },
+                  "lastOn": {
+                    "type": "string",
+                    "format": "date"
+                  }
+                },
+                "required": [],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Succès"
+          },
+          "default": {
+            "$ref": "#/components/responses/Erreur"
+          }
+        }
+      }
+    },
+    "/v1/driver/benefits": {
+      "get": {
+        "operationId": "life.benefits",
+        "tags": [
+          "Quotidien"
+        ],
+        "summary": "Avantages signés avec des partenaires, et nombre de chauffeurs intéressés par famille d’achat.",
+        "description": "Accès : Compte chauffeur.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Succès"
+          },
+          "default": {
+            "$ref": "#/components/responses/Erreur"
+          }
+        }
+      }
+    },
+    "/v1/driver/benefits/interest": {
+      "post": {
+        "operationId": "life.interest",
+        "tags": [
+          "Quotidien"
+        ],
+        "summary": "Se joint à un achat groupé, ou s’en retire. Le nombre de chauffeurs sert d’argument à la négociation.",
+        "description": "Accès : Compte chauffeur.",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "category": {
+                    "type": "string",
+                    "enum": [
+                      "insurance",
+                      "tyres",
+                      "upkeep",
+                      "wash",
+                      "charge",
+                      "finance",
+                      "accounting"
+                    ]
+                  },
+                  "detail": {
+                    "type": "string",
+                    "minLength": 0,
+                    "maxLength": 120
+                  },
+                  "join": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "category",
+                  "join"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Succès"
+          },
+          "default": {
+            "$ref": "#/components/responses/Erreur"
+          }
+        }
+      }
+    },
+    "/v1/ops/benefits": {
+      "post": {
+        "operationId": "ops.benefit",
+        "tags": [
+          "Pilotage"
+        ],
+        "summary": "Enregistre une offre partenaire signée. Rien n’est montré aux chauffeurs sans contrat.",
+        "description": "Accès : Équipe ROBERT.",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "category": {
+                    "type": "string",
+                    "enum": [
+                      "insurance",
+                      "tyres",
+                      "upkeep",
+                      "wash",
+                      "charge",
+                      "finance",
+                      "accounting"
+                    ]
+                  },
+                  "partner": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "terms": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 400
+                  },
+                  "green": {
+                    "type": "string",
+                    "enum": [
+                      "silver",
+                      "gold",
+                      "elite"
+                    ]
+                  },
+                  "drive": {
+                    "type": "string",
+                    "enum": [
+                      "safe",
+                      "advanced",
+                      "expert",
+                      "elite"
+                    ]
+                  }
+                },
+                "required": [
+                  "category",
+                  "partner",
+                  "title",
+                  "terms"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Succès"
+          },
+          "default": {
+            "$ref": "#/components/responses/Erreur"
+          }
+        }
+      }
+    },
+    "/v1/points": {
+      "get": {
+        "operationId": "points.wallet",
+        "tags": [
+          "Points"
+        ],
+        "summary": "Portefeuille : solde, niveau, missions, défi collectif, avantages et historique. Un point n’est pas de l’argent.",
+        "description": "Accès : Compte connecté.",
+        "parameters": [
+          {
+            "name": "side",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "client",
+                "driver"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès"
+          },
+          "default": {
+            "$ref": "#/components/responses/Erreur"
+          }
+        }
+      }
+    },
+    "/v1/points/redeem": {
+      "post": {
+        "operationId": "points.redeem",
+        "tags": [
+          "Points"
+        ],
+        "summary": "Échange des points contre un avantage. La cagnotte doit déjà le couvrir : le programme ne promet jamais plus qu’elle ne contient.",
+        "description": "Accès : Compte connecté.",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "side": {
+                    "type": "string",
+                    "enum": [
+                      "client",
+                      "driver"
+                    ]
+                  },
+                  "id": {
+                    "type": "string",
+                    "enum": [
+                      "waiting",
+                      "ride",
+                      "cancellation",
+                      "commission",
+                      "charge",
+                      "wash",
+                      "checkup"
+                    ]
+                  }
+                },
+                "required": [
+                  "side",
+                  "id"
                 ],
                 "additionalProperties": false
               }
@@ -3685,7 +5156,7 @@
                         "driver_unavailable",
                         "driver_not_verified",
                         "documents_missing",
-                        "not_enough_km",
+                        "not_enough_points",
                         "fund_empty",
                         "bad_code",
                         "link_unreadable",

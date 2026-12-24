@@ -631,6 +631,24 @@ test('le client trie par prix, par émissions ou par conduite, et chaque proposi
   assert.ok(!JSON.stringify(w.c('c1')).includes('GK-482-RB'), 'la plaque attend la réservation');
 });
 
+test('la note de conduite ne change ni l’ordre par défaut, ni les demandes reçues, ni leur prix', () => {
+  const seen = (score: number | null) => {
+    const w = city();
+    w.client('c1');
+    w.driver('d1', { lat: 48.8785, lon: 2.341 }, greener('Noté', [0, 10], score));
+    w.driver('d2', { lat: 48.872, lon: 2.352 }, greener('Voisin', [0, 10], 80));
+    w.search('c1');
+    const order = w.c('c1').search?.proposals.map((p) => [p.name, p.price]);
+    w.ok('c1', { kind: 'request' });
+    return { order, received: w.d('d1').requests.map((r) => [r.price, r.net]) };
+  };
+  const good = seen(98);
+  assert.equal(good.received.length, 1);
+  // Une note basse, ou aucune note : même place, même demande, même prix.
+  assert.deepEqual(seen(12), good);
+  assert.deepEqual(seen(null), good);
+});
+
 /** Met Camille à bord de la voiture de Nadia, prête à rouler vers la place d'Italie. */
 function aboard(options: Partial<WorldOptions> = {}) {
   const w = city(options);

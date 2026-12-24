@@ -70,6 +70,7 @@ export const ROUTES: Record<string, readonly [string, string]> = {
   'ops.vehicle': ['POST', '/v1/ops/drivers/{id}/vehicle-check'],
   'safe.share': ['POST', '/v1/rides/{id}/shares'],
   'safe.unshare': ['DELETE', '/v1/shares/{id}'],
+  'safe.watch': ['GET', '/v1/public/shares/{id}'],
   'safe.seen': ['POST', '/v1/public/shares/{id}/seen'],
   'safe.overview': ['GET', '/v1/safe'],
   'incidents.create': ['POST', '/v1/incidents'],

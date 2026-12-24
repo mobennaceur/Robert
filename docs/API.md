@@ -194,8 +194,6 @@ Le nom, la voiture et les droits sont relus dans la base ; seul le rôle demand�
 
 | Requête | Opération | Accès | Rôle |
 |---|---|---|---|
-| `GET /v1/loyalty` | `loyalty` | client | Kilomètres, niveau, missions du mois, bons et CO2 évité. |
-| `POST /v1/vouchers` | `vouchers.create` | client | Échange des kilomètres contre un bon, si la cagnotte commune peut le payer. |
 | `GET /v1/rides/{id}/offers` | `offers.forRide` | client | Avantages des commerces proches de la destination, si le client a donné son accord. |
 | `POST /v1/rides/{id}/offers` | `offers.take` | client | Demande le code à présenter au commerce. |
 
@@ -206,10 +204,27 @@ Le nom, la voiture et les droits sont relus dans la base ; seul le rôle demand�
 | `GET /v1/public/partners/{id}` | `partner.public` | ouvert | Nom du commerce et avantage proposé, pour sa page de validation. |
 | `POST /v1/public/partners/{id}/validate` | `partner.validate` | ouvert | Le commerce constate la visite avec son code personnel et déduit lui-même l’avantage de l’addition. Le chauffeur reçoit la moitié des frais de visite. |
 
+### Écologie
+
+| Requête | Opération | Accès | Rôle |
+|---|---|---|---|
+| `GET /v1/driver/green` | `green.driver` | chauffeur | Tableau de bord carbone du chauffeur : semaine, mois, cumul, évolution, niveau, rang et émissions mesurées. |
+| `GET /v1/green` | `green.client` | client | Empreinte des trajets d’un client : mois, année, évolution, part sans échappement et défi collectif. |
+| `GET /v1/rides/{id}/carbon` | `green.ride` | compte | Bilan carbone d’une course, avec chaque étape du calcul et ses sources. |
+| `GET /v1/green/report` | `green.report` | compte | Bilan d’une période : par voyageur, véhicule, énergie et mois, avec un export pour le bilan d’émissions d’une entreprise. |
+| `PUT /v1/driver/vehicle/energy` | `green.vehicle` | chauffeur | Carburant, consommation homologuée et compteur du véhicule. Ces valeurs entrent dans chaque bilan carbone. |
+
 ### Pilotage
 
 | Requête | Opération | Accès | Rôle |
 |---|---|---|---|
+| `GET /v1/ops/green` | `ops.green` | équipe | Bilan carbone de toute la plateforme sur une période. |
+| `POST /v1/ops/drivers/{id}/vehicle-check` | `ops.vehicle` | équipe | Confirme l’énergie d’un véhicule après lecture de sa carte grise. Sans ce contrôle, aucun niveau écologique n’est attribué. |
+| `GET /v1/ops/incidents` | `ops.incidents` | équipe | Dossiers de sécurité, les plus graves et les plus urgents d’abord. |
+| `POST /v1/ops/incidents/{id}` | `ops.incident` | équipe | Fait avancer un dossier : étude, question à la personne, clôture motivée. Chaque passage est daté et conservé. |
+| `GET /v1/ops/contests` | `ops.contests` | équipe | Événements de conduite contestés, en attente d’une réponse. |
+| `POST /v1/ops/contests/{id}` | `ops.contest` | équipe | Répond à une contestation : retire l’événement ou le maintient, avec une explication. |
+| `POST /v1/ops/benefits` | `ops.benefit` | équipe | Enregistre une offre partenaire signée. Rien n’est montré aux chauffeurs sans contrat. |
 | `GET /v1/ops/overview` | `ops.overview` | équipe | Ce qui demande une action, l’avancement du test terrain et l’état de la cagnotte. |
 | `GET /v1/ops/drivers/{id}` | `ops.driver` | équipe | Dossier d’un chauffeur avec le contenu de ses pièces. Chaque consultation est tracée. |
 | `GET /v1/ops/rides/{id}` | `ops.ride` | équipe | Détail d’une course, avec les coordonnées des deux parties. |
@@ -225,5 +240,46 @@ Le nom, la voiture et les droits sont relus dans la base ; seul le rôle demand�
 | `POST /v1/ops/tickets/{id}` | `ops.ticket` | équipe | Répond à un signalement et le clôt. |
 | `PUT /v1/ops/flags` | `ops.flags` | équipe | Allume ou éteint la fidélité, les offres et les lieux à voir. |
 | `GET /v1/ops/exports/{table}` | `ops.export` | équipe | Lignes brutes d’une table, pour un tableur ou un comptable. |
+
+### Protection
+
+| Requête | Opération | Accès | Rôle |
+|---|---|---|---|
+| `POST /v1/rides/{id}/shares` | `safe.share` | compte | Crée un lien de suivi pour un proche. Il montre la course en cours, puis s’éteint trente minutes après l’arrivée. |
+| `DELETE /v1/shares/{id}` | `safe.unshare` | compte | Coupe un partage. Le lien ne montre plus rien. |
+| `GET /v1/public/shares/{id}` | `safe.watch` | ouvert | Course partagée, vue par un proche : trajet, voiture, prénom du chauffeur, progression et heure d’arrivée. |
+| `POST /v1/public/shares/{id}/seen` | `safe.seen` | ouvert | Le proche a ouvert le suivi, ou vu l’alerte. La personne à bord le sait aussitôt. |
+| `GET /v1/safe` | `safe.overview` | compte | Partages de la course en cours, alertes passées et dossiers ouverts par la personne. |
+| `POST /v1/incidents` | `incidents.create` | compte | Déclare un incident. La course, ses horaires et ses vérifications sont joints ; une mise à l’écart prend effet aussitôt si la situation l’exige. |
+| `POST /v1/incidents/{id}/notes` | `incidents.add` | compte | Ajoute un message ou une pièce à un dossier : photo ou PDF, 1,5 Mo au maximum, cinq pièces. |
+
+### Conduite
+
+| Requête | Opération | Accès | Rôle |
+|---|---|---|---|
+| `POST /v1/driver/trips` | `drive.record` | chauffeur | Enregistre une conduite analysée par le téléphone : distances, durées et événements. Le tracé GPS n’est pas envoyé. |
+| `GET /v1/driver/score` | `drive.score` | chauffeur | Score de conduite, fourchette, détail, évolution, événements et conseil chiffré. |
+| `POST /v1/driver/events/{id}/contest` | `drive.contest` | chauffeur | Conteste un événement de conduite. Il cesse aussitôt de compter ; une personne répond ensuite. |
+
+### Quotidien
+
+| Requête | Opération | Accès | Rôle |
+|---|---|---|---|
+| `GET /v1/driver/life` | `life.overview` | chauffeur | Rentabilité réelle d’une période : ce qui reste par heure et par kilomètre, coût du vide, seuil de rentabilité, échéances. |
+| `GET /v1/driver/logbook` | `life.days` | chauffeur | Carnet de bord : services, heures, kilomètres avec et sans client, avec un export. |
+| `GET /v1/driver/expenses` | `life.expenses` | chauffeur | Dépenses professionnelles, les plus récentes d’abord. |
+| `POST /v1/driver/expenses` | `life.expense` | chauffeur | Note une dépense. Un plein ou une recharge porte sa quantité : il sert aussi à mesurer les émissions. |
+| `DELETE /v1/driver/expenses/{id}` | `life.expenseRemove` | chauffeur | Retire une dépense saisie par erreur. |
+| `PUT /v1/driver/upkeep` | `life.upkeep` | chauffeur | Ajoute ou met à jour un entretien : intervalle, dernier passage. Sans intervalle donné, la liste usuelle est proposée. |
+| `PUT /v1/driver/life` | `life.settings` | chauffeur | Part du chiffre d’affaires mise de côté pour les cotisations. Pour un micro-entrepreneur, elle est connue. |
+| `GET /v1/driver/benefits` | `life.benefits` | chauffeur | Avantages signés avec des partenaires, et nombre de chauffeurs intéressés par famille d’achat. |
+| `POST /v1/driver/benefits/interest` | `life.interest` | chauffeur | Se joint à un achat groupé, ou s’en retire. Le nombre de chauffeurs sert d’argument à la négociation. |
+
+### Points
+
+| Requête | Opération | Accès | Rôle |
+|---|---|---|---|
+| `GET /v1/points` | `points.wallet` | compte | Portefeuille : solde, niveau, missions, défi collectif, avantages et historique. Un point n’est pas de l’argent. |
+| `POST /v1/points/redeem` | `points.redeem` | compte | Échange des points contre un avantage. La cagnotte doit déjà le couvrir : le programme ne promet jamais plus qu’elle ne contient. |
 
 <!-- fin des operations -->
