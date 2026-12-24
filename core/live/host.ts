@@ -2,6 +2,7 @@ import type { Line, Point } from '../domain/geo.ts';
 import { LineBook } from './lines.ts';
 import {
   type CityTile,
+  myself,
   type Order,
   PROTOCOL,
   type Profile,
@@ -30,13 +31,15 @@ export type HostOptions = {
   /** Enregistre les étapes d'une course, puis les alertes et les services terminés. Rien n'est annoncé avant. */
   save?: (steps: RideStep[], signals: Signal[]) => Promise<void>;
   /** Exécute une opération du contrat au nom de la personne. Le même lien sert ainsi à la carte et aux tableaux de bord. */
-  call?: (personId: string, name: string, input: unknown) => Promise<unknown>;
+  call?: (personId: string, name: string, input: unknown, session: string) => Promise<unknown>;
   log?: (level: 'info' | 'warn' | 'error', message: string, data?: Record<string, unknown>) => void;
 };
 export type Wire = { receive(m: ToServer): Promise<void>; close(): void };
 type Link = {
   peer: Peer;
   id: string | null;
+  /** Session présentée à l'accueil. Un serveur la vérifie à chaque opération : un compte déconnecté n'y a plus accès. */
+  session: string;
   role: Role;
   tiles: string[];
   /** Dernier texte envoyé, pour chaque tuile et pour la vue personnelle : rien ne repart sans avoir changé. */
@@ -78,6 +81,7 @@ export class Host {
     const link: Link = {
       peer,
       id: null,
+      session: '',
       role: 'client',
       tiles: [],
       told: new Map(),
@@ -132,6 +136,7 @@ export class Host {
     this.world.join(who.id, who.profile, now);
     if (m.at) this.world.position(who.id, { lon: m.at[0], lat: m.at[1] }, now);
     link.id = who.id;
+    link.session = m.session;
     link.me = '';
     link.lines.clear();
     // Une course en cours garde le rôle de la personne, même si le téléphone en demande un autre.
@@ -139,7 +144,8 @@ export class Host {
     const set = this.people.get(who.id) ?? new Set();
     set.add(link);
     this.people.set(who.id, set);
-    link.peer.send({ t: 'welcome', id: who.id, realm: this.world.options.realm, now, display: this.world.options.display });
+    const { realm, display } = this.world.options;
+    link.peer.send({ t: 'welcome', id: who.id, realm, now, display, you: myself(who.profile) });
     this.tell(who.id, [link], now);
     await this.flush();
   }
@@ -155,7 +161,7 @@ export class Host {
   private async call(link: Link, id: string, m: Extract<ToServer, { t: 'call' }>): Promise<void> {
     try {
       if (!this.options.call) throw Object.assign(new Error('Ce service n’est pas ouvert ici.'), { code: 'unavailable' });
-      link.peer.send({ t: 'result', n: m.n, value: await this.options.call(id, m.name, m.input) });
+      link.peer.send({ t: 'result', n: m.n, value: await this.options.call(id, m.name, m.input, link.session) });
     } catch (error) {
       const { code, message } = error as { code?: string; message?: string };
       // Le détail d'une panne reste dans les journaux ; un refus prévu est dit tel quel.

@@ -7,6 +7,7 @@ import {
   type CityTile,
   type Display,
   type Me,
+  type Myself,
   type Order,
   PROTOCOL,
   type Profile,
@@ -41,6 +42,8 @@ export class Session {
   readonly city = signal<ReadonlyMap<string, CityTile>>(new Map());
   readonly display = signal<Display>('network');
   readonly reason = signal<string | null>(null);
+  /** Nom et voiture connus de l'hôte. Sur un serveur, ils viennent du compte. */
+  readonly you = signal<Myself | null>(null);
   id = '';
   /** Vitesse de l'horloge du monde. Elle ne dépasse un que dans la simulation. */
   rate: () => number = () => 1;
@@ -104,6 +107,7 @@ export class Session {
     if ('lines' in m && m.lines) for (const [id, line] of Object.entries(m.lines)) this.lines.set(id, line);
     if (m.t === 'welcome') {
       this.id = m.id;
+      this.you.value = m.you;
       this.display.value = m.display;
       this.lines.clear();
       this.tries = 0;

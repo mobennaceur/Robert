@@ -101,7 +101,8 @@ export async function refreshStanding(ctx: Ctx, driverId: string): Promise<Stand
     score: s.provisional ? null : s.value,
     class: s.class,
     green: green.level,
-    grams: [Math.round(card.per100 * f.direct * 10), Math.round(card.per100 * f.upstream * 10)],
+    // Sans arrondi : le bilan montré à l'arrivée doit être, au gramme près, celui qui est enregistré.
+    grams: [card.per100 * f.direct * 10, card.per100 * f.upstream * 10],
     at: ctx.now,
   };
   await ctx.tx.update('driver', driverId, { standing });

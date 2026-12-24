@@ -281,6 +281,11 @@ export type DriverTile = {
 };
 export type CityTile = ClientTile | DriverTile;
 
+/** Ce que l'hôte sait de la personne : son nom et sa voiture viennent de lui quand il tient les comptes. */
+export type Myself = { name: string; car?: CarCard; home?: Address };
+export const myself = (p: Profile): Myself =>
+  p.role === 'driver' ? { name: p.name, car: p.car, home: p.home } : { name: p.name };
+
 export type ToServer =
   | { t: 'hello'; v: number; session: string; profile: Profile; at?: LngLat }
   | { t: 'position'; at: LngLat; heading?: number | null }
@@ -291,7 +296,7 @@ export type ToServer =
   /** Opération du contrat (docs/API.md), par le même lien que la carte. */
   | { t: 'call'; n: string; name: string; input: unknown };
 export type ToPhone =
-  | { t: 'welcome'; id: string; realm: Realm; now: number; display: Display }
+  | { t: 'welcome'; id: string; realm: Realm; now: number; display: Display; you: Myself }
   /** `lines` : tracés cités pour la première fois. Partout ailleurs, un tracé est remplacé par son numéro. */
   | { t: 'city'; tiles: CityTile[]; now: number; lines?: Record<string, Line> }
   | { t: 'me'; me: Me; now: number; lines?: Record<string, Line> }

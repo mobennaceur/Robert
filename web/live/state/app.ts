@@ -143,20 +143,21 @@ const CAST: Cast = {
 export const profile = computed<Profile>(() => {
   if (world.value === 'simulation') return PERSONA[role.value];
   const m = mine.value;
-  // Sur un serveur, le nom vient du compte. Ailleurs, l'écran d'entrée l'a déjà demandé.
-  const common = { name: m.name.trim() || 'Invité', phone: m.phone || undefined };
+  // Sur un serveur, le nom et la voiture viennent du compte. Ailleurs, l'écran d'entrée les a déjà demandés.
+  const you = kind.value === 'server' ? session.value?.you.value : null;
+  const common = { name: you?.name ?? (m.name.trim() || 'Invité'), phone: m.phone || undefined };
   return role.value === 'client'
     ? { ...common, role: 'client', doorCheck: m.doorCheck }
     : {
         ...common,
         role: 'driver',
-        car: {
+        car: you?.car ?? {
           ...m.car,
           model: m.car.model || 'Voiture',
           color: m.car.color || 'de couleur à préciser',
           plate: m.car.plate || 'sans plaque',
         },
-        home: m.home ?? undefined,
+        home: you?.home ?? m.home ?? undefined,
         note: m.note || undefined,
       };
 });

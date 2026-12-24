@@ -6,7 +6,7 @@ const RULES: [RegExp, Rule][] = [
   [/^(session\.open|account\.register|me\.password)$/, { count: 10, seconds: 900 }],
   [/^partner\.validate$/, { count: 20, seconds: 600 }],
   [/^public\.book$/, { count: 12, seconds: 3_600 }],
-  [/^rides\.report$/, { count: 20, seconds: 3_600 }],
+  [/^(rides\.report|incidents\.create)$/, { count: 20, seconds: 3_600 }],
   [/^geo\./, { count: 90, seconds: 60 }],
   [/^quotes\.create$/, { count: 60, seconds: 60 }],
   [/./, { count: 400, seconds: 60 }],

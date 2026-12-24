@@ -25,6 +25,12 @@ let answer: (m: FromRelative) => void = () => undefined;
 const me = 'Votre proche';
 
 const take = (s: Snapshot) => {
+  if (s.over?.state === 'cut') {
+    // Plus rien de la course ne reste à l'écran.
+    shot.value = null;
+    trouble.value = `${s.who} a arrêté le partage.`;
+    return;
+  }
   // Une alerte nouvelle demande une nouvelle confirmation.
   if (s.alarm && s.alarm.at !== shot.peek()?.alarm?.at) seen.value = false;
   if (s.alarm && !shot.peek()?.alarm) navigator.vibrate?.([200, 100, 200]);
@@ -68,12 +74,18 @@ function served(token: string, server: string) {
     try {
       const r = await fetch(base);
       if (r.status === 404) {
+        shot.value = null;
         trouble.value = 'Ce partage est terminé.';
         return;
       }
       const body = (await r.json()) as { now: Snapshot | null; ended: string | null; who: string };
       if (body.now) take(body.now);
-      else if (body.ended) trouble.value = `Le trajet de ${body.who} est terminé.`;
+      else if (body.ended) {
+        const old = shot.peek();
+        if (old)
+          take({ ...old, check: null, over: { state: body.ended === 'completed' ? 'done' : 'cancelled', at: Date.now() } });
+        else trouble.value = `Le trajet de ${body.who} est terminé.`;
+      }
     } catch {
       if (!shot.peek()) trouble.value = 'Connexion impossible. Nouvel essai…';
     }

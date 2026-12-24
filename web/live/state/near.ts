@@ -1,7 +1,7 @@
 import { effect, signal } from '@preact/signals';
 import { RELAYS } from '../../../core/live/room.ts';
 import { forRelative, forRescue, forSharing, type Situation, smsLink, whatsappLink } from '../../../core/safe/alarm.ts';
-import { type Beacon, beaconText, beaconTopics, newBeacon, Seal } from '../../../core/safe/beacon.ts';
+import { type Beacon, beaconText, beaconTopics, newBeacon, readBeacon, Seal } from '../../../core/safe/beacon.ts';
 import { type FromRelative, snapshotOf } from '../../../core/safe/share.ts';
 import { pocket } from '../../platform/storage.ts';
 import { clock } from '../ui/words.ts';
@@ -103,13 +103,25 @@ async function publish() {
   if (last && seal && beacon && relay) relay.publish(beaconTopics(beacon.room).view, await seal.close(last, 'view'));
 }
 
-/** Ouvre le suivi chez le premier relais qui répond. Vide si aucun ne répond : le message part alors sans lien. */
-function openRelay(address: string): Promise<boolean> {
+/**
+ * Suivi ouvert, gardé le temps de la course : une page rouverte reprend le même lien au lieu de laisser le proche sans nouvelles.
+ * La clé reste dans ce téléphone et s'efface avec le partage. La ville de simulation, elle, repart de zéro : rien n'y est repris.
+ */
+const kept = {
+  read(rideId: string): Beacon | null {
+    if (kind.value === 'simulation') return null;
+    const [ride, text] = (pocket.get('suivi') ?? '').split(' ');
+    return ride === rideId && text ? readBeacon(text) : null;
+  },
+  write: (rideId: string, b: Beacon) => kind.value !== 'simulation' && pocket.set('suivi', `${rideId} ${beaconText(b)}`),
+  clear: () => pocket.set('suivi', null),
+};
+
+/** Ouvre le suivi sur un relais. Faux s'il ne répond pas : le message part alors sans lien. */
+function openRelay(b: Beacon): Promise<boolean> {
   return new Promise((ok) => {
-    const b = newBeacon(address);
     const s = new Seal(b);
-    const { back } = beaconTopics(b.room);
-    const mine = openMqtt(address, back, {
+    const mine = openMqtt(b.relay, beaconTopics(b.room).back, {
       open: () => {
         [relay, seal, beacon] = [mine, s, b];
         ok(true);
@@ -138,6 +150,35 @@ function again(b: Beacon, s: Seal) {
   }, 2_500);
 }
 const page = (rest: string) => new URL(`proche.html#${rest}`, document.baseURI).href;
+const RELATIVE = 'Votre proche';
+
+/** Lien tenu par le serveur. Le même sert pour toute la course. */
+async function served(rideId: string): Promise<string | null> {
+  const now = await act('safe.overview', {});
+  const token = now?.shares.find((x) => x.rideId === rideId)?.id ?? (await act('safe.share', { id: rideId, name: RELATIVE }))?.id;
+  if (!token) return null;
+  // Le serveur sait qui a ouvert le lien : le téléphone le relit, puisque le proche ne lui parle pas directement.
+  const look = async () => {
+    const o = await session.value?.call('safe.overview', {}).catch(() => null);
+    for (const x of o?.shares ?? []) if (x.rideId === rideId && x.seenAt) heard({ t: 'hello', name: x.name });
+  };
+  timer = setInterval(() => void look(), 5_000);
+  void look();
+  return page(`/t/${token}${server && server !== location.origin ? `@${encodeURIComponent(server)}` : ''}`);
+}
+async function relayed(rideId: string): Promise<string | null> {
+  const old = kept.read(rideId);
+  const mine = ownRelay.value ? [ownRelay.value] : RELAYS;
+  for (const b of old ? [old, ...mine.map(newBeacon)] : mine.map(newBeacon)) {
+    if (!(await openRelay(b))) continue;
+    if (sharing.value?.rideId !== rideId) return null;
+    kept.write(rideId, b);
+    void publish();
+    timer = setInterval(() => void publish(), SEND_MS);
+    return page(`/s/${beaconText(b)}`);
+  }
+  return null;
+}
 
 /** Prépare le lien de la course en cours, une seule fois par course. `reach` : ouvrir vraiment un chemin vers un autre téléphone. */
 export async function openSharing(reach = true): Promise<void> {
@@ -145,28 +186,15 @@ export async function openSharing(reach = true): Promise<void> {
   if (!ride) return;
   const old = sharing.value?.rideId === ride.id ? sharing.value : null;
   if (old && (!reach || old.state === 'opening' || old.state === 'ready')) return;
-  if (!old) closeSharing();
-  const followers = old?.followers ?? [];
-  sharing.value = { rideId: ride.id, link: null, followers, state: reach ? 'opening' : 'local' };
+  if (!old) forget();
+  sharing.value = { rideId: ride.id, link: null, followers: old?.followers ?? [], state: reach ? 'opening' : 'local' };
   if (!reach) return;
-  let link: string | null = null;
-  if (kind.value === 'server') {
-    const made = await act('safe.share', { id: ride.id, name: 'Proche' });
-    link = made && page(`/t/${made.id}${server && server !== location.origin ? `@${encodeURIComponent(server)}` : ''}`);
-  } else
-    for (const address of ownRelay.value ? [ownRelay.value] : RELAYS)
-      if (await openRelay(address)) {
-        link = page(`/s/${beaconText(beacon as Beacon)}`);
-        break;
-      }
+  const link = await (kind.value === 'server' ? served(ride.id) : relayed(ride.id));
   if (sharing.value?.rideId !== ride.id) return;
   sharing.value = { ...sharing.value, link, state: link ? 'ready' : 'failed' };
-  if (link && beacon) {
-    void publish();
-    timer = setInterval(() => void publish(), SEND_MS);
-  }
 }
-export function closeSharing() {
+/** Oublie le partage dans ce téléphone. */
+function forget() {
   clearInterval(timer);
   relay?.close();
   relay = null;
@@ -176,6 +204,21 @@ export function closeSharing() {
   forced = null;
   sharing.value = null;
 }
+/** Coupe le partage : le lien cesse de montrer quoi que ce soit, sur le serveur comme sur le relais. */
+export async function closeSharing(): Promise<void> {
+  const s = sharing.value;
+  if (!s) return;
+  kept.clear();
+  const [r, k, b, shot] = [relay, seal, beacon, last];
+  if (kind.value === 'server') {
+    const o = await act('safe.overview', {});
+    for (const x of o?.shares ?? []) if (x.rideId === s.rideId) await act('safe.unshare', { id: x.id });
+  } else if (r && k && b && shot) {
+    const end = { ...shot, car: null, plan: [], guide: null, check: null, over: { state: 'cut' as const, at: Date.now() } };
+    r.publish(beaconTopics(b.room).view, await k.close(end, 'view'));
+  }
+  if (sharing.value?.rideId === s.rideId) forget();
+}
 // Trente minutes après l'arrivée, le lien ne montre plus rien.
 let ending: ReturnType<typeof setTimeout> | undefined;
 effect(() => {
@@ -183,8 +226,11 @@ effect(() => {
   const s = sharing.value;
   clearTimeout(ending);
   if (!s) return;
-  if (ride && ride.id !== s.rideId) return closeSharing();
-  if (!ride) ending = setTimeout(closeSharing, 30 * 60_000);
+  if (ride && ride.id !== s.rideId) {
+    kept.clear();
+    return forget();
+  }
+  if (!ride) ending = setTimeout(() => void closeSharing(), 30 * 60_000);
 });
 // Un changement d'étape ou une alerte part tout de suite, sans attendre le prochain envoi.
 effect(() => {
@@ -215,10 +261,14 @@ effect(() => {
 // Le partage automatique part dès que la voiture se met en route.
 let offered = '';
 effect(() => {
-  const ride = client.value?.ride;
-  if (!ride || offered === ride.id || !guard().auto || !guard().relatives.length) return;
+  const ride = (client.value ?? driver.value)?.ride;
+  if (!ride || offered === ride.id) return;
+  const wanted = !!client.value && guard().auto && guard().relatives.length > 0;
+  // Un lien déjà envoyé pour cette course repart, même après une page rouverte.
+  const resumed = kind.value !== 'server' && !!kept.read(ride.id);
+  if (!wanted && !resumed) return;
   offered = ride.id;
-  void openSharing(kind.value !== 'simulation');
+  void openSharing(resumed || kind.value !== 'simulation');
 });
 
 // Textes

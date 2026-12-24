@@ -312,8 +312,9 @@ export function ShareSheet() {
           <button
             type="button"
             class="calme"
-            onClick={() => {
-              closeSharing();
+            onClick={async () => {
+              await closeSharing();
+              if (sharing.value) return;
               show(null);
               say('Le lien ne montre plus rien.');
             }}

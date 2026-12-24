@@ -34,6 +34,9 @@ export const OPS = {
   ...opsOps,
 };
 export type OpName = keyof typeof OPS;
+/** Opérations ouvertes au lien de la carte : celles des cinq piliers. Les autres gardent leur porte, avec ses propres limites. */
+export const onMap = (name: string): name is OpName =>
+  Object.hasOwn(OPS, name) && /^(green|safe|drive|life|points|incidents)\./.test(name);
 export type Input<N extends OpName> = Parameters<(typeof OPS)[N]['run']>[1];
 export type Output<N extends OpName> = Awaited<ReturnType<(typeof OPS)[N]['run']>>;
 

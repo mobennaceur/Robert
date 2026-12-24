@@ -31,6 +31,8 @@ const ROUTES: Route[] = (Object.entries(OPS) as [OpName, Op][])
 
 const SMALL = 64 * 1024;
 const LARGE = 2_300_000;
+/** Opérations qui reçoivent une photo ou un PDF. */
+const FILES = new Set<string>(['driver.document', 'incidents.add']);
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -188,7 +190,7 @@ export function makeServer(deps: {
         const values =
           method === 'GET' || method === 'DELETE'
             ? typed(r.op, { ...Object.fromEntries(url.searchParams), ...fromPath })
-            : { ...((await body(request, r.name === 'driver.document' ? LARGE : SMALL)) as object), ...typed(r.op, fromPath) };
+            : { ...((await body(request, FILES.has(r.name) ? LARGE : SMALL)) as object), ...typed(r.op, fromPath) };
         return send(response, 200, await platform.run(r.name, values as never, { token }));
       }
       label = 'fichier';

@@ -312,7 +312,7 @@ export class Simulation {
     const emptyM = paidM * this.between(0.3, 0.85);
     const all = paidM + emptyM;
     return {
-      grams: [Math.round(g.direct), Math.round(g.upstream)],
+      grams: [g.direct, g.upstream],
       score: drive.provisional ? null : drive.value,
       class: drive.class,
       green: greenStanding({

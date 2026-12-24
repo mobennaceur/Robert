@@ -17,12 +17,29 @@ export function ProfileSheet() {
   const tone = role.value === 'client' ? 'chaud' : 'froid';
   return (
     <Dock tone={tone} lit={0.35} label="Mon espace" tall>
-      <Head title={played ? p.name : m.name || 'Mon espace'} onClose={() => show(null)} />
+      <Head title={played || kind.value === 'server' ? p.name : m.name || 'Mon espace'} onClose={() => show(null)} />
       {played ? (
         <p class="doux">
           Personnage de simulation{p.role === 'driver' ? `. ${car(p.car)}, ${p.car.plate}` : ''}. Vos vraies coordonnées ne sont
           pas demandées ici.
         </p>
+      ) : kind.value === 'server' ? (
+        <>
+          <p class="doux">
+            {p.role === 'driver'
+              ? `Votre nom et votre voiture viennent de votre dossier : ${car(p.car)}, ${p.car.plate}.`
+              : 'Votre nom et votre téléphone viennent de votre compte.'}{' '}
+            Ils se changent dans « Mon activité ».
+          </p>
+          {p.role === 'client' && (
+            <Switch
+              label="Attendre que ma porte se ferme"
+              note="Le chauffeur reste jusqu’à votre confirmation, deux minutes au plus."
+              on={m.doorCheck}
+              onChange={(doorCheck) => change({ doorCheck })}
+            />
+          )}
+        </>
       ) : (
         <>
           <Text label="Prénom" value={m.name} complete="given-name" onChange={(name) => change({ name })} />

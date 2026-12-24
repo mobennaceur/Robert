@@ -220,9 +220,11 @@ export const driveOps = {
   }),
 };
 
-/** Efface les événements de plus de six mois : ils ne comptent plus depuis longtemps. */
+/** Efface les conduites de plus de six mois, avec leurs événements : elles ne comptent plus depuis longtemps. */
 export async function forgetDrives(ctx: Ctx) {
   const before = iso(ms(ctx.now) - KEEP_DAYS * DAY);
-  for (const e of await ctx.tx.find('motion', { at: { lt: before } }, { only: ['id'], limit: 500 }))
-    await ctx.tx.remove('motion', e.id);
+  for (const t of await ctx.tx.find('trip', { endedAt: { lt: before } }, { only: ['id'], limit: 200 })) {
+    for (const e of await ctx.tx.find('motion', { tripId: t.id }, { only: ['id'] })) await ctx.tx.remove('motion', e.id);
+    await ctx.tx.remove('trip', t.id);
+  }
 }

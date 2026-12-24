@@ -31,8 +31,8 @@ export type Snapshot = {
   plate: string;
   check: { kind: Anomaly; stage: CheckStage; minutes: number; driver: Reason | null } | null;
   alarm: { level: Level; at: number; duress: boolean } | null;
-  /** Course terminée : la page le dit, puis cesse de suivre. */
-  over: { state: 'done' | 'cancelled'; at: number } | null;
+  /** Course terminée, ou partage coupé par la personne : la page le dit, puis cesse de suivre. */
+  over: { state: 'done' | 'cancelled' | 'cut'; at: number } | null;
 };
 const short = (label: string) => label.split(',')[0];
 /** Photographie d'une course pour un proche. Le téléphone et le serveur la prennent de la même façon. */

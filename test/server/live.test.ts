@@ -130,8 +130,11 @@ describe('Monde réel par WebSocket', { skip }, () => {
     await p.until(() => p.driver.ride?.state === to, `l’étape ${to}`);
   };
 
+  /** Client et chauffeur des premiers essais : le serveur limite les inscriptions venues d'une même adresse. */
+  let regulars: { accountId: string; token: string }[] = [];
   test('une course prise sur la carte va jusqu’à la facture', async () => {
-    const [camille, nadia] = [await signup('Camille'), await newDriver('Nadia')];
+    regulars = [await signup('Camille'), await newDriver('Nadia')];
+    const [camille, nadia] = regulars;
     const c = await phone().hello(camille.token, client, at(EST));
     const d = await phone().hello(nadia.token, driver, at(NORD));
     await good(d.order({ kind: 'openReturn', to: IVRY, discount: 0.3, maxDetourMin: 15 }));
@@ -179,6 +182,80 @@ describe('Monde réel par WebSocket', { skip }, () => {
       null,
     );
     assert.equal(logs.join('').includes('48.8'), false, 'aucune position dans les journaux');
+    c.close();
+    d.close();
+  });
+
+  test('partage, alerte, points et bilan passent par le lien de la carte et sa base', async () => {
+    const [camille, nadia] = regulars;
+    // Le temps d'un retour à la gare : l'horloge de contrôle de vitesse est remise à zéro.
+    for (const p of app.live.world.people.values()) p.fixT = 0;
+    const c = await phone().hello(camille.token, client, at(EST));
+    const d = await phone().hello(nadia.token, driver, at(NORD));
+    await good(d.order({ kind: 'offline' }));
+    await good(d.order({ kind: 'online' }));
+    await good(c.order({ kind: 'search', from: EST, to: ITALIE }));
+    await good(c.order({ kind: 'request' }));
+    await d.until(() => d.driver.requests.length, 'la demande');
+    await good(d.order({ kind: 'take', requestId: d.driver.requests[0].id }));
+    await c.until(() => c.client.ride?.state === 'approach', 'l’approche');
+    const id = c.client.ride?.id as string;
+
+    // Partage : le proche lit la course sans compte, avec ce qu'il doit savoir et rien de plus.
+    const share = await c.call('safe.share', { id, name: 'Lina' });
+    const page = `/v1/public/shares/${share.id}`;
+    const seen = await http('GET', page);
+    assert.equal(seen.who, 'Camille');
+    assert.equal(seen.now.plate, 'AB-123-CD');
+    assert.equal(JSON.stringify(seen).includes('06000000'), false, 'aucun numéro de téléphone');
+    assert.equal(/price|clientPays|net"/.test(JSON.stringify(seen)), false, 'aucun prix');
+    assert.equal((await c.call('safe.overview', {})).shares[0].seenAt, null);
+    await http('POST', `${page}/seen`);
+    assert.ok((await c.call('safe.overview', {})).shares[0].seenAt);
+    // Un inconnu ne partage pas la course d'un autre.
+    await assert.rejects(d.call('safe.unshare', { id: share.id }), { code: 'not_found' });
+
+    // Alerte : enregistrée avec sa position, vue par le proche, absente de l'écran du chauffeur.
+    await good(c.order({ kind: 'alarm', level: 'danger' }));
+    const row = async () => (await app.pool.query('SELECT * FROM "alarm" WHERE "account_id" = $1', [camille.accountId])).rows[0];
+    assert.equal((await row()).level, 'danger');
+    assert.ok((await row()).place, 'la position accompagne l’alerte');
+    assert.equal((await http('GET', page)).now.alarm.level, 'danger');
+    await http('POST', `${page}/seen`);
+    await c.until(() => c.client.alarm?.seen.length, 'la réponse du proche');
+    assert.equal(c.client.alarm?.seen[0].name, 'Lina');
+    assert.equal(d.raw.join('').includes('"danger"'), false, 'le chauffeur n’en sait rien');
+    await good(c.order({ kind: 'calm', how: 'safe' }));
+    assert.equal((await row()).closing, 'safe');
+
+    // Coupé, le lien ne montre plus rien.
+    await c.call('safe.unshare', { id: share.id });
+    assert.equal((await fetch(base + page)).status, 404);
+
+    await drive(d, d.driver.ride?.approach?.line as [number, number][], 'arrived');
+    await good(c.order({ kind: 'aboard' }));
+    await d.until(() => d.driver.ride?.state === 'onboard', 'la montée à bord');
+    await drive(d, d.driver.ride?.route.line as [number, number][], 'door');
+    await good(c.order({ kind: 'home' }));
+    await d.until(() => d.driver.last?.state === 'done', 'la fin');
+
+    // Le bilan annoncé sur l'écran est celui de la base, et ses points aussi.
+    const print = await c.call('green.ride', { id });
+    assert.equal(print.direct, 0);
+    assert.equal(Math.round(print.direct + print.upstream), Math.round(c.client.last?.carbon?.total ?? -1));
+    const wallet = await c.call('points.wallet', { side: 'client' });
+    const told = c.client.last?.points.reduce((t, p) => t + p.points, 0) as number;
+    assert.equal(
+      wallet.history.filter((h) => h.rideId === id && h.kind !== 'mission').reduce((t, h) => t + h.points, 0),
+      told,
+    );
+    await assert.rejects(c.call('points.wallet', { side: 'driver' }), { code: 'forbidden' });
+    // Le pilotage et les mots de passe restent hors de ce lien, avec leurs propres limites.
+    await assert.rejects(c.call('ops.incidents', {}), { code: 'not_found' });
+    await assert.rejects(c.call('session.open', { email: 'a@b.fr', password: 'x', device: 'essai' }), { code: 'not_found' });
+    // Une session fermée n'a plus accès à rien, même si la connexion est encore ouverte.
+    await http('POST', '/v1/sessions/close', camille.token, {});
+    await assert.rejects(c.call('points.wallet', { side: 'client' }), { code: 'auth_required' });
     c.close();
     d.close();
   });

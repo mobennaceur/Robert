@@ -58,7 +58,7 @@ Une course ajoute les points de distance, d'émissions et de conduite, ligne par
 
 ## Opérations
 
-`drive.record`, `drive.score`, `drive.contest`, `ops.motions`, `ops.motion`. Détail : [API.md](API.md).
+`drive.record`, `drive.score`, `drive.contest`, `ops.contests`, `ops.contest`. Détail : [API.md](API.md).
 
 ## Contestation
 

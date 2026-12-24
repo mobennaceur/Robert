@@ -3,6 +3,7 @@ import json
 import re
 import subprocess
 import unittest
+import urllib.error
 import urllib.request
 
 from harness import DATABASE, ROOT, Case, Server, expect
@@ -36,8 +37,8 @@ class Together(Case):
     def tap(self, p, name):
         p.page.get_by_role('button', name=name).first.click()
 
-    def ride(self, client, driver, driver_name):
-        """Une course entière, chaque téléphone faisant sa part."""
+    def ride(self, client, driver, driver_name, aboard=None):
+        """Une course entière, chaque téléphone faisant sa part. `aboard` : ce qui se passe pendant le trajet."""
         self.tap(driver, 'Me mettre en ligne')
         self.panel(driver, 'Autour de moi')
         self.tap(client, 'Où allez-vous')
@@ -61,12 +62,33 @@ class Together(Case):
         client.page.get_by_role('dialog').get_by_role('button', name='Je suis à bord').click()
         self.panel(driver, 'Client à bord')
         self.panel(client, 'À bord')
+        if aboard:
+            aboard()
         self.tap(driver, 'Terminer la course')
         self.panel(client, 'Arrivée')
         self.panel(driver, 'Votre client rentre')
         self.tap(client, 'Je suis à l’intérieur')
         self.panel(driver, 'Course terminée')
+        # La voiture n'a pas roulé jusqu'à la gare : la question de la descente se pose, puis le bilan s'affiche.
+        self.panel(client, 'Descente loin de la destination')
+        self.tap(client, 'Oui, je l’ai demandé')
         self.panel(client, 'Course terminée')
+        expect(client.page.locator('.panneau')).to_contain_text('CO2e de ce trajet, estimé')
+
+    def shared(self, client):
+        """Partage le trajet depuis l'écran de bord. Rend le lien, puis le téléphone du proche déjà ouvert dessus."""
+        self.tap(client, 'Partager')
+        expect(client.page.locator('.defile')).to_contain_text('Le lien est prêt', timeout=20_000)
+        self.tap(client, 'Envoyer à quelqu’un')
+        link = re.search(r'https?://\S+/proche\.html#/\S+', client.shared()['text']).group(0)
+        other = self.phone(service_workers='block')
+        other.page.goto(link)
+        follow = other.page.locator('.panneau[aria-label="Suivi du trajet"]')
+        expect(follow).to_contain_text('Camille est en route vers Gare de Lyon', timeout=30_000)
+        expect(follow).to_contain_text('AB-123-CD')
+        self.assertNotIn('€', follow.inner_text(), 'le prix ne regarde pas le proche')
+        expect(client.page.locator('.defile')).to_contain_text('suit votre trajet', timeout=20_000)
+        return link, other
 
     @unittest.skipUnless(DATABASE, 'TEST_DATABASE_URL absente')
     def test_two_accounts_on_a_real_server(self):
@@ -93,7 +115,33 @@ class Together(Case):
         self.panel(c, 'Destination')
         self.panel(d, 'Hors ligne')
         expect(c.page.locator('.monde')).to_have_count(0)
-        self.ride(c, d, 'Nadia')
+
+        def aboard():
+            link, other = self.shared(c)
+            self.assertIn('/proche.html#/t/', link, 'sur un serveur, le lien porte un jeton')
+            # Le lien coupé ne montre plus rien, sur le serveur lui-même.
+            self.tap(c, 'Couper')
+            expect(other.page.locator('.phrase')).to_contain_text('Ce partage est terminé', timeout=15_000)
+            with self.assertRaises(urllib.error.HTTPError) as gone:
+                api('GET', f"/v1/public/shares/{link.split('/t/')[1]}")
+            self.assertEqual(gone.exception.code, 404)
+            # Une alerte rejoint le dossier de la personne ; le chauffeur n'en voit rien.
+            self.tap(c, 'Ça ne va pas')
+            self.tap(c, 'Je ne suis pas à l’aise')
+            expect(c.page.get_by_role('heading', name='Vos proches veillent')).to_be_visible()
+            self.assertNotIn('alerte', d.page.locator('.scene, main').first.inner_text().lower())
+            self.assertEqual(c.page.locator('a[href="tel:17"]').count(), 1, 'dans le monde réel, le numéro se compose')
+            self.tap(c, 'Je n’ai plus besoin d’aide')
+            self.tap(c, 'Je suis en sécurité')
+            self.panel(c, 'À bord')
+        self.ride(c, d, 'Nadia', aboard)
+        alarms = api('GET', '/v1/safe', camille['token'])['alarms']
+        self.assertEqual([a['closing'] for a in alarms], ['safe'])
+        # Points et bilan viennent du serveur, par le lien de la carte.
+        c.page.locator('.rail').get_by_role('button', name='Rewards').click()
+        expect(c.page.locator('.rangs').last).to_contain_text('Sans échappement', timeout=20_000)
+        d.page.locator('.rail').get_by_role('button', name='Green').click()
+        expect(d.page.locator('.defile')).to_contain_text('STARTER', timeout=20_000, ignore_case=True)
         # La course figure dans les trajets du client et dans les revenus du chauffeur.
         c.page.goto(c.root + 'activite.html#/trajets')
         expect(c.page.locator('body')).to_contain_text('Gare de Lyon')
@@ -139,7 +187,14 @@ class Together(Case):
         expect(host.page.locator('.monde')).to_have_text('Essai à 2')
         self.tap(host, 'Fermer')
         self.panel(host, 'Destination')
-        self.ride(host, guest, 'Karim')
+
+        def aboard():
+            link, other = self.shared(host)
+            self.assertIn('/proche.html#/s/', link, 'sans serveur, le lien porte sa clé après le dièse')
+            self.tap(host, 'Couper')
+            expect(other.page.locator('.phrase')).to_contain_text('Camille a arrêté le partage', timeout=15_000)
+            self.panel(host, 'À bord')
+        self.ride(host, guest, 'Karim', aboard)
 
         # Un invité qui rouvre la page retrouve sa place sans se présenter à nouveau.
         self.tap(guest, 'Continuer')

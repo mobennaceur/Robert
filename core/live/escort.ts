@@ -14,7 +14,7 @@ export function factsOf(p: Extract<Profile, { role: 'driver' }>): DriverFacts {
   const energy = p.car.energy ?? (p.car.electric ? 'electric' : 'thermal');
   const g = gramsPerKm(energyCard({ energy }));
   return {
-    grams: [Math.round(g.direct), Math.round(g.upstream)],
+    grams: [g.direct, g.upstream],
     score: null,
     class: null,
     green: 'starter',
@@ -30,7 +30,7 @@ export function forecast(f: DriverFacts, paidM: number, emptyM: number) {
   const km = (paidM + emptyM) / 1000;
   return {
     direct: Math.round(f.grams[0] * km),
-    total: Math.round((f.grams[0] + f.grams[1]) * km),
+    total: Math.round(f.grams[0] * km) + Math.round(f.grams[1] * km),
     reference: Math.round(REFERENCE_KM * km),
   };
 }

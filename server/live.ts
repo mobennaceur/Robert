@@ -2,7 +2,7 @@ import type { IncomingMessage, Server } from 'node:http';
 import type { Socket } from 'node:net';
 import { type WebSocket, WebSocketServer } from 'ws';
 import { AppError } from '../core/api/errors.ts';
-import type { Platform } from '../core/api/index.ts';
+import { OPS, onMap, type Platform } from '../core/api/index.ts';
 import { livePerson, livePlaces, metBefore, openSteps, recordSignal, recordStep } from '../core/api/live.ts';
 import { apartFrom } from '../core/api/operations/safe.ts';
 import type { Point, Route } from '../core/domain/geo.ts';
@@ -64,7 +64,7 @@ export async function openLive(deps: { server: Server; platform: Platform; confi
         }));
         if (typeof person === 'string') return person;
         for (const pair of met) world.met.add(pair);
-        for (const pair of apart) world.apart.add(pair);
+        keepApart(id, apart);
         return { id, profile: person };
       } catch (error) {
         if (error instanceof AppError && error.code === 'auth_required') return 'Votre session a expiré. Reconnectez-vous.';
@@ -72,8 +72,31 @@ export async function openLive(deps: { server: Server; platform: Platform; confi
         return 'Le service ne peut pas vous reconnaître pour l’instant. Réessayez dans une minute.';
       }
     },
+    call: async (id, name, input, session) => {
+      if (!onMap(name)) throw new AppError('not_found');
+      if (!limits.take(name, id)) throw new AppError('rate_limited');
+      const out = await platform.run(name, input as never, { token: session });
+      if (OPS[name].method !== 'GET') await learn(id);
+      return out;
+    },
     log: (level, message, data) => log(level, message, data),
   });
+  /** Personnes séparées par un incident. Une séparation levée par le pilotage disparaît aussi de la carte. */
+  const keepApart = (id: string, pairs: string[]) => {
+    for (const pair of world.apart) if (pair.split('|').includes(id)) world.apart.delete(pair);
+    for (const pair of pairs) world.apart.add(pair);
+  };
+  /** Un incident sépare deux personnes, une fiche de véhicule change les émissions annoncées : la carte l'apprend aussitôt. */
+  const learn = async (id: string) => {
+    const p = world.people.get(id);
+    if (!p) return;
+    const [person, apart] = await platform.work(
+      id,
+      async (ctx) => [await livePerson(ctx, p.profile), await apartFrom(ctx, id)] as const,
+    );
+    keepApart(id, apart);
+    if (typeof person !== 'string' && person.role === p.role) p.profile = person;
+  };
 
   // Le lien remis à un proche lit la course ici, en mémoire : aucune position n'est écrite en base.
   platform.ports.live = {

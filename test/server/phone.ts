@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { WebSocket } from 'ws';
+import type { Input, OpName, Output } from '../../core/api/index.ts';
 import type { Line } from '../../core/domain/geo.ts';
 import { unpack } from '../../core/live/lines.ts';
 import {
@@ -25,6 +26,7 @@ export class TestPhone {
   closed: number | null = null;
   private lines = new Map<string, Line>();
   private waiting = new Map<string, (r: Reply) => void>();
+  private asked = new Map<string, { ok: (v: any) => void; no: (e: Error) => void }>();
   private count = 0;
 
   constructor(url: string, headers: Record<string, string> = {}) {
@@ -43,6 +45,11 @@ export class TestPhone {
     if (m.t === 'me') this.me = unpack(m.me, this.lines);
     if (m.t === 'city') for (const t of m.tiles) this.tiles.set(t.tile, unpack(t, this.lines));
     if (m.t === 'reply') this.waiting.get(m.n)?.(m.reply);
+    if (m.t === 'result') {
+      const w = this.asked.get(m.n);
+      if (m.error) w?.no(Object.assign(new Error(m.error.message), { code: m.error.code }));
+      else w?.ok(m.value);
+    }
   }
   open = () =>
     new Promise<void>((ok, no) => {
@@ -62,6 +69,14 @@ export class TestPhone {
     return new Promise((ok) => {
       this.waiting.set(n, ok);
       this.send({ t: 'order', n, order });
+    });
+  }
+  /** Opération du service demandée par le lien de la carte. */
+  call<N extends OpName>(name: N, input: Input<N>): Promise<Output<N>> {
+    return new Promise((ok, no) => {
+      const n = `c${++this.count}`;
+      this.asked.set(n, { ok, no });
+      this.send({ t: 'call', n, name, input });
     });
   }
   get client() {

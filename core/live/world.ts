@@ -823,7 +823,7 @@ export class World implements State {
       clientPays: Math.max(0, ride.price - (ride.sponsor?.amount ?? 0)),
       net,
       sponsor: ride.sponsor,
-      carbon: done ? receipt(d.profile.car, facts, ride.route.meters, ride.emptyM) : null,
+      carbon: done ? receipt(d.profile.car, facts, Math.round(ride.route.meters), Math.round(ride.emptyM)) : null,
       points: done ? pointsFor(side, facts, ride.route.meters, ride.kind === 'return') : [],
       awayM: awayOf(ride, d ?? null),
       checks: ride.watch?.facts.filter((f) => f.what === 'asked').length ?? 0,

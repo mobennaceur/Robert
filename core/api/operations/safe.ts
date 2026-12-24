@@ -25,7 +25,13 @@ const contextOf = (r: Ride) => ({
   safety: r.safety ?? null,
 });
 
-const publicShare = (sh: Row<'share'>) => ({ id: sh.id, name: sh.name, seenAt: sh.seenAt, createdAt: sh.createdAt });
+const publicShare = (sh: Row<'share'>) => ({
+  id: sh.id,
+  rideId: sh.rideId,
+  name: sh.name,
+  seenAt: sh.seenAt,
+  createdAt: sh.createdAt,
+});
 async function openShare(ctx: Ctx, token: string) {
   const share = await ctx.tx.get('share', token);
   if (!share || share.revoked || share.expiresAt <= ctx.now) return fail('not_found', { message: 'Ce partage est terminé.' });
