@@ -1,11 +1,11 @@
 name: Services publics
-# Vérifie chaque semaine que l'IGN, OpenFreeMap et Wikipédia répondent toujours dans la forme attendue, et que la vraie carte s'affiche.
+# Vérifie chaque semaine que l'IGN, OpenFreeMap, Wikipédia, les services de secours et les relais d'essai répondent toujours dans la forme attendue, et que la vraie carte s'affiche.
 on:
   schedule:
     - cron: "41 6 * * 3"
   push:
     branches: [main, essai]
-    paths: ["core/adapters/**", "test/live/**", "web/design/map*", ".github/workflows/services.yml"]
+    paths: ["core/adapters/**", "core/live/room.ts", "web/live/state/mqtt.ts", "test/live/**", "web/design/map*", ".github/workflows/services.yml"]
   workflow_dispatch:
 permissions: { contents: read }
 jobs:

@@ -5,6 +5,8 @@ import { osrm } from '../../core/adapters/osrm.ts';
 import { photon } from '../../core/adapters/photon.ts';
 import { makeWikipedia } from '../../core/adapters/wikipedia.ts';
 import { distanceM } from '../../core/domain/geo.ts';
+import { RELAYS } from '../../core/live/room.ts';
+import { openMqtt } from '../../web/live/state/mqtt.ts';
 
 /**
  * Vrais services publics, sans imitation. Ces essais tournent une fois par semaine sur GitHub : ils avertissent si l'un d'eux
@@ -45,6 +47,45 @@ test('OSRM : le service d’itinéraires de secours répond', async () => {
   const r = await osrm.route(VINCENNES, DEFENSE);
   assert.ok(r.distanceM > 15_000 && r.distanceM < 30_000, String(r.distanceM));
   assert.ok(r.line.length > 10);
+});
+
+/** Un message part d'un téléphone et arrive à l'autre, à travers un relais public. Rend le délai, ou rien. */
+function relayed(url: string): Promise<number | null> {
+  return new Promise((ok) => {
+    const topic = `robert/essai/${crypto.randomUUID()}`;
+    const data = crypto.getRandomValues(new Uint8Array(200));
+    let began = 0;
+    const links: { close(): void }[] = [];
+    const end = (v: number | null) => {
+      clearTimeout(timer);
+      for (const l of links) l.close();
+      ok(v);
+    };
+    const timer = setTimeout(() => end(null), 15_000);
+    const lost = () => end(null);
+    links.push(
+      openMqtt(url, topic, {
+        open: () => {
+          const other = openMqtt(url, `${topic}/retour`, {
+            open: () => {
+              began = performance.now();
+              other.publish(topic, data);
+            },
+            message: () => undefined,
+            lost,
+          });
+          links.push(other);
+        },
+        message: (_, got) => end(got.every((b, i) => b === data[i]) ? Math.round(performance.now() - began) : null),
+        lost,
+      }),
+    );
+  });
+}
+test('salon : au moins un relais public transmet un message d’un téléphone à l’autre', async () => {
+  const delays = await Promise.all(RELAYS.map(relayed));
+  for (const [i, url] of RELAYS.entries()) console.log(`${url} : ${delays[i] === null ? 'aucune réponse' : `${delays[i]} ms`}`);
+  assert.ok(delays.some((d) => d !== null));
 });
 
 /** Le site publié, puis l'application iPhone, dont les pages ont une adresse à elles. */

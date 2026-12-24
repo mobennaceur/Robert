@@ -51,10 +51,13 @@ function Who() {
   );
 }
 
+/** La dernière ouverture a échoué : le champ du relais personnel est montré d'emblée. */
+let failed = false;
+
 /** Salon à plusieurs téléphones : ouverture, invitation et fermeture. */
 export function RoomSheet() {
   const [busy, setBusy] = useState(false);
-  const [more, setMore] = useState(!!ownRelay.value);
+  const [more, setMore] = useState(!!ownRelay.value || failed);
   const r = room.value;
   const guest = invited.value;
   const tone = role.value === 'client' ? 'chaud' : 'froid';
@@ -116,10 +119,12 @@ export function RoomSheet() {
         held={!mine.value.name.trim() || busy}
         onClick={async () => {
           setBusy(true);
-          const ok = await openRoom();
-          if (ok) return show({ name: 'room' });
-          await enterSimulation();
-          say('Aucun relais ne répond. Vérifiez votre connexion, puis réessayez.');
+          failed = !(await openRoom());
+          if (failed) {
+            await enterSimulation();
+            say('Aucun relais ne répond depuis ce réseau. Essayez en 4G ou en 5G, ou indiquez votre propre relais.');
+          }
+          show({ name: 'room' });
         }}
       >
         {busy ? 'Ouverture…' : 'Ouvrir un salon'}

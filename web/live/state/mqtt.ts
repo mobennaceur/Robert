@@ -57,6 +57,8 @@ export function openMqtt(
       if (body[1] !== 0) return ws.close();
       ws.send(sized(0x82, Uint8Array.from([...word(1), ...phrase(topic), 0])));
     } else if (kind === 9) {
+      // 128 : le relais refuse ce sujet.
+      if (body[2] === 128) return ws.close();
       clearTimeout(late);
       hear.open();
       ping = setInterval(() => {
