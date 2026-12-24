@@ -88,7 +88,13 @@ jobs:
       - name: Déploiement complet, comme sur un serveur
         run: |
           printf 'ROBERT_DOMAIN=localhost\nPOSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 24)" > .env
-          docker compose up -d --build --wait --wait-timeout 180 base robert https
+          # Le port 443 d'une machine de GitHub est parfois déjà pris au démarrage : trois essais, et le nom de l'occupant dans le journal.
+          for i in 1 2 3; do
+            docker compose up -d --build --wait --wait-timeout 180 base robert https && break
+            sudo ss -ltnp 'sport = :443' || true
+            [ "$i" = 3 ] && exit 1
+            sleep 15
+          done
           docker compose exec -T robert node -e "fetch('http://127.0.0.1:8080/v1/health').then((r) => r.json()).then(console.log)"
           curl -fsSk https://localhost/v1/health
           curl -fsSk https://localhost/ | grep -q 'name="robert-api" content="self"'

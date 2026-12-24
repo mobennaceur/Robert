@@ -30,8 +30,9 @@ missing = []
 with sync_playwright() as playwright:
     for name in ('chromium', 'webkit'):
         # Les machines de GitHub n'ont pas de carte graphique : Chromium dessine alors avec le processeur.
-        flags = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] if name == 'chromium' else []
-        browser = getattr(playwright, name).launch(args=flags)
+        # Il faut la version complète du navigateur : la version réduite, prise par défaut, ne rend jamais l'image d'une carte qui bouge.
+        full = {'channel': 'chromium', 'args': ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']}
+        browser = getattr(playwright, name).launch(**(full if name == 'chromium' else {}))
         page = browser.new_page(viewport={'width': 402, 'height': 874}, device_scale_factor=2, locale='fr-FR')
         page.goto(f'http://localhost:{server.server_port}/activite.html')
         page.get_by_role('button', name='Essai avec données fictives').click()
