@@ -106,6 +106,8 @@ class Live(Case):
             self.panel(p, panel)
             self.tap(p, 'Fermer' if panel != 'Choisir sur la carte' else 'Retour')
             self.panel(p, 'Destination')
+        # Choisir un point approche la carte de la rue : revenue à l'accueil, elle montre de nouveau les retours alentour.
+        expect(p.page.locator('.phrase')).to_contain_text('à vide', timeout=10_000)
         # Un appui long sur la carte vaut une destination.
         p.page.mouse.move(260, 300)
         p.page.mouse.down()
@@ -115,6 +117,8 @@ class Live(Case):
         self.tap(p, 'Retour')
         self.panel(p, 'Destination')
         self.tap(p, 'Mon espace')
+        p.page.get_by_role('switch', name='Sons').click()
+        self.assertFalse(json.loads(p.page.evaluate("localStorage.getItem('robert.reglages')"))['sound'])
         self.tap(p, 'Jour')
         expect(p.page.locator('html')).to_have_attribute('data-lumiere', 'jour')
         self.tap(p, 'Nuit')

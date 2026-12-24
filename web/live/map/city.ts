@@ -20,12 +20,14 @@ export class City {
   private deep: MapView | null = null;
   private flat: FlatMap | null = null;
   private ground = document.createElement('div');
+  private host: HTMLElement;
   private network: Network | null;
   private online = true;
   private theme: Theme;
   private watchers = new Set<() => void>();
 
   constructor(host: HTMLElement, start: Start) {
+    this.host = host;
     this.network = start.network;
     this.theme = start.theme;
     this.ground.className = 'sol';
@@ -104,12 +106,16 @@ export class City {
     map.once('load', done);
     let tiles = 0;
     map.on('data', (e: any) => {
-      if (e.sourceId === 'base' && e.tile?.state === 'loaded') tiles++;
+      if (e.sourceId !== 'base' || e.tile?.state !== 'loaded') return;
+      tiles++;
+      // Origine du fond, lue par les essais : tuiles en ligne, rues embarquées ou plan sans relief.
+      this.host.dataset.fond = 'tuiles';
     });
     // Aucune tuile reçue : le réseau embarqué dessine la ville à la place.
     map.on('error', () => {
       if (!this.online || tiles) return;
       this.online = false;
+      this.host.dataset.fond = 'rues';
       map.setStyle(cityStyle(this.theme, this.network, false));
     });
     // Le téléphone reprend sa carte graphique, souvent au retour d'une autre application : la carte à plat continue.
@@ -138,6 +144,7 @@ export class City {
   }
   private flatten(view: Start) {
     this.ground.replaceChildren();
+    this.host.dataset.fond = 'plan';
     this.flat = new FlatMap(this.ground, this.network, this.theme, view);
   }
 
@@ -162,11 +169,12 @@ export class City {
     this.deep?.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
     this.deep?.fitBounds(box, { padding, pitch: view.pitch ?? 0, bearing: view.bearing ?? 0, maxZoom, duration: ms });
   }
+  /** `ahead` : hauteur gardée devant une voiture suivie. Une carte à plat ne tourne pas, la route peut y partir vers le bas : elle l'ignore. */
   go(
     center: [number, number],
-    view: { zoom: number; pitch?: number; bearing?: number; room?: Room; ms?: number; steady?: boolean },
+    view: { zoom: number; pitch?: number; bearing?: number; room?: Room; ms?: number; steady?: boolean; ahead?: number },
   ) {
-    const padding = { top: 0, bottom: 0, left: 0, right: 0, ...view.room };
+    const padding = { top: this.flat ? 0 : (view.ahead ?? 0), bottom: 0, left: 0, right: 0, ...view.room };
     const move = { center, zoom: view.zoom, padding, duration: calm() ? 0 : (view.ms ?? 1100) };
     this.flat?.easeTo(move);
     // Pour suivre une voiture, le mouvement garde la même allure d'un pas à l'autre.

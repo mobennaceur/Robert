@@ -16,6 +16,19 @@ OUTSIDE = """() => {
     .concat(rolls && getComputedStyle(document.documentElement).fontSize === '16px' && innerHeight > 800 ? ['le panneau doit défiler au lieu de tenir à l’écran'] : []);
 }"""
 
+# Une étiquette de la carte qui passe sur l'en-tête, même le temps d'un fondu, ou deux étiquettes posées l'une sur l'autre.
+LABELS = """() => {
+  const all = [...document.querySelectorAll('.etiquettes .etiquette')], look = getComputedStyle;
+  const box = (e) => e.getBoundingClientRect(), text = (e) => `« ${e.innerText.replace(/\\s+/g, ' ')} »`;
+  const meet = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+  const head = [...document.querySelectorAll('.haut > *')].map(box);
+  const placed = all.filter((e) => e.style.visibility === 'visible');
+  return [
+    ...all.filter((e) => look(e).visibility === 'visible' && look(e).opacity > 0 && head.some((h) => meet(h, box(e)))).map((e) => `étiquette ${text(e)} sur l’en-tête`),
+    ...placed.flatMap((e, i) => placed.slice(i + 1).filter((o) => meet(box(o), box(e))).map((o) => `étiquettes ${text(e)} et ${text(o)} l’une sur l’autre`)),
+  ];
+}"""
+
 
 class LiveScreens(Case):
     def city(self, role, light, text=16, **options):
@@ -25,6 +38,12 @@ class LiveScreens(Case):
         kept = json.dumps({'role': role, 'pace': 14, 'display': 'network', 'light': light})
         p.context.add_init_script(f"localStorage.getItem('robert.reglages') || localStorage.setItem('robert.reglages', {json.dumps(kept)})")
         p.context.add_init_script(f"addEventListener('DOMContentLoaded', () => {{ document.documentElement.style.fontSize = '{text}px' }})")
+        # Le contraste se mesure sur une étiquette posée, sans attendre par hasard la fin de son apparition.
+        p.context.add_init_script("""addEventListener('DOMContentLoaded', () => {
+          const still = new CSSStyleSheet();
+          still.replaceSync('.etiquettes .etiquette { transition: none }');
+          document.adoptedStyleSheets = [still];
+        })""")
         p.page.goto(p.root)
         expect(p.page.locator('.panneau')).to_be_visible(timeout=30_000)
         self.problems, self.name = [], f'{role}-{light}-{text}'
@@ -36,6 +55,7 @@ class LiveScreens(Case):
           .violations.flatMap((v) => v.nodes.map((n) => `${v.id} : ${n.target.join(' ')} ${n.any[0]?.message ?? ''}`))""")
         self.problems += [f'{name}, {f}' for f in found]
         self.problems += [f'{name}, sort de l’écran ou coupé : {f}' for f in p.page.evaluate(OUTSIDE)]
+        self.problems += [f'{name}, {f}' for f in p.page.evaluate(LABELS)]
         extra = p.page.evaluate(WIDE)
         if extra > 0:
             self.problems.append(f'{name}, déborde de {extra} px en largeur')

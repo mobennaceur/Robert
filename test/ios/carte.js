@@ -19,6 +19,18 @@ const fits = () => {
   for (const b of document.querySelectorAll('.corps .agir'))
     if (!rolls && b.getBoundingClientRect().bottom > innerHeight) throw new Error(`le bouton « ${b.innerText} » sort de l’écran`);
 };
+/** Le sol de la carte de secours garde la couleur du thème. Il virait au noir quand le système reprenait la mémoire graphique. */
+const ground = () => {
+  const plan = document.querySelector('.plan');
+  if (!plan) return;
+  const small = Object.assign(document.createElement('canvas'), { width: 40, height: 80 });
+  const ctx = small.getContext('2d');
+  ctx.drawImage(plan, 0, 0, 40, 80);
+  const dots = ctx.getImageData(0, 0, 40, 80).data;
+  let black = 0;
+  for (let i = 0; i < dots.length; i += 4) if (dots[i + 3] > 250 && dots[i] + dots[i + 1] + dots[i + 2] < 6) black++;
+  if (black > 160) throw new Error(`le sol de la carte est noir en ${black} points sur 3 200`);
+};
 /** Images par seconde pendant que la ville bouge. */
 const pace = () =>
   new Promise((ok) => {
@@ -72,16 +84,18 @@ async function client() {
   });
   await step('le signal de rencontre s’affiche, puis la course va jusqu’à la porte', async () => {
     await until('le signal', () => document.querySelector('[role=dialog]'), 90_000);
+    await wait(1_200);
     await shot('44-signal');
     await tap('Je suis à bord');
     await panel('À bord');
-    await wait(3_000);
+    await wait(1_000);
     await shot('45-a-bord');
     await panel('Arrivée', 200_000);
     await shot('46-porte');
     await tap('Je suis à l’intérieur');
     await panel('Course terminée');
     await shot('47-bilan');
+    ground();
     await tap('Terminer');
     await panel('Destination');
   });
@@ -98,6 +112,7 @@ async function driver() {
     await wait(2_500);
     await shot('49-chauffeur');
     fits();
+    ground();
   });
   await step('il ouvre son retour et prend une demande', async () => {
     // Une demande peut arriver avant qu'il ait ouvert son retour : il la passe, sans conséquence.

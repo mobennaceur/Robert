@@ -41,7 +41,7 @@ function Home() {
             vous prendre en chemin.
           </>
         ) : (
-          <>Aucun retour ouvert près de vous pour l’instant. Un chauffeur peut venir exprès.</>
+          <>Aucun retour ouvert sur cette partie de la ville. Un chauffeur peut venir exprès.</>
         )}
       </p>
       <Dock tone="chaud" lit={0.1} label="Destination">

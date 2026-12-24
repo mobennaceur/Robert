@@ -113,6 +113,7 @@ p {
   inset: 0;
   width: 100%;
   height: 100%;
+  background: var(--fondu);
 }
 /* Les commandes du moteur de carte restent sous le panneau. */
 .ville {
@@ -138,6 +139,7 @@ p {
   justify-content: space-between;
   gap: 12px;
   pointer-events: none;
+  isolation: isolate;
 }
 .haut > * {
   pointer-events: auto;
@@ -717,7 +719,11 @@ input[type="search"]::-webkit-search-cancel-button {
   overflow: hidden;
   pointer-events: none;
 }
-.etiquette {
+/* Invisible tant que sa place n'est pas trouvée : une étiquette neuve ne passe jamais par le coin de l'écran.
+   Celle qui part disparaît d'un coup, pour ne pas couvrir celle qui la remplace. */
+.etiquettes .etiquette {
+  opacity: 0;
+  visibility: hidden;
   transition: opacity 0.2s;
 }
 

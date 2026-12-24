@@ -235,8 +235,8 @@ export class FlatMap {
     const w = this.host.clientWidth;
     const h = this.host.clientHeight;
     ctx.setTransform(this.ratio, 0, 0, this.ratio, 0, 0);
-    ctx.fillStyle = c.land;
-    ctx.fillRect(0, 0, w, h);
+    // Le sol est la couleur de fond de l'élément. Peint ici, il virait au noir sur iPhone quand le système reprenait la mémoire graphique.
+    ctx.clearRect(0, 0, w, h);
     const a = this.unproject([-20, h + 20]);
     const b = this.unproject([w + 20, -20]);
     const path = (line: readonly (readonly number[])[]) => {

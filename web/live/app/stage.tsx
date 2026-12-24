@@ -17,12 +17,16 @@ const hold = (on: boolean) => {
   for (const w of watchers) w(on);
 };
 
+/** Premier point libre sous l'en-tête, qui descend plus bas sur un iPhone à cause de l'encoche. */
+const roof = () => (document.querySelector('.haut')?.getBoundingClientRect().bottom ?? 58) + 10;
+
 /** Cadre la carte sur ce qui compte dans la situation en cours. */
 export function look(ms = 1000) {
   const c = map;
   if (!c || view.value?.name === 'pick') return;
   hold(false);
-  const room = { top: 124, bottom: Math.min(dockSize.value + 34, innerHeight * 0.68), left: 48, right: 64 };
+  const top = roof();
+  const room = { top: top + 56, bottom: Math.min(dockSize.value + 34, innerHeight * 0.68), left: 48, right: 64 };
   const v = view.value?.name;
   const ride = client.value?.ride ?? driver.value?.ride;
   const mine = here.value ? at(here.value) : null;
@@ -33,7 +37,7 @@ export function look(ms = 1000) {
       const left = car ? since(ride.approach.line, car) : ride.approach.line;
       return c.frame(
         [...(left as LngLat[]), at(ride.from)],
-        { ...room, top: 170, left: 84, right: 84 },
+        { ...room, top: top + 102, left: 84, right: 84 },
         { pitch: 42, maxZoom: 15.6, ms },
       );
     }
@@ -61,7 +65,7 @@ export function look(ms = 1000) {
       zoom: role.value === 'driver' ? 12.4 : 12.5,
       pitch: 36,
       bearing: role.value === 'driver' ? 0 : -10,
-      room: { top: 60, bottom: room.bottom },
+      room: { top: top - 8, bottom: room.bottom },
       ms,
     });
 }
@@ -72,7 +76,9 @@ function follow(ms: number) {
   if (!car || !map) return;
   const [a, b] = [car.at, car.ahead];
   const bearing = (Math.atan2((b[0] - a[0]) * 0.658, b[1] - a[1]) * 180) / Math.PI;
-  map.go(a, { zoom: 15.6, pitch: 56, bearing, room: { bottom: dockSize.value - 20 }, ms, steady: ms < 1200 });
+  // La voiture se tient dans le bas de la partie visible : la route devant elle occupe le reste.
+  const ahead = (innerHeight - dockSize.value) * 0.42;
+  map.go(a, { zoom: 15.6, pitch: 56, bearing, room: { bottom: dockSize.value - 20 }, ahead, ms, steady: ms < 1200 });
 }
 
 /** Tuiles visibles, demandées au monde quand la carte s'arrête. */
@@ -131,6 +137,10 @@ function Tags({ city }: { city: City }) {
     const place = () => {
       const taken: [number, number, number, number][] = [];
       const width = document.documentElement.clientWidth;
+      // Les étiquettes commencent sous l'en-tête et laissent le « i » des sources à découvert.
+      const top = roof();
+      const sources = document.querySelector('.maplibregl-ctrl-attrib')?.getBoundingClientRect();
+      if (sources?.width) taken.push([sources.left, sources.top, sources.width, sources.height]);
       // La phrase d'accueil occupe le bas de la carte : aucune étiquette ne passe dessous.
       const talk = document.querySelector('.phrase')?.getBoundingClientRect().top;
       const floor = talk ? talk - 50 : innerHeight - dockSize.value - 74;
@@ -141,7 +151,7 @@ function Tags({ city }: { city: City }) {
         const step = Math.max(1, Math.floor(line.length / 40));
         for (let i = line.length - 1; i >= 0; i -= step) {
           const p = city.project(line[i] as LngLat);
-          if (p.x > 14 && p.x < width - 40 && p.y > 112 && p.y < floor) return p;
+          if (p.x > 14 && p.x < width - 40 && p.y > top + 18 && p.y < floor) return p;
         }
         return null;
       };
@@ -152,19 +162,19 @@ function Tags({ city }: { city: City }) {
         if (!p) {
           kept.delete(t.id);
           el.style.opacity = '0';
-          el.style.pointerEvents = 'none';
+          el.style.visibility = 'hidden';
           continue;
         }
         if (t.line) ways++;
         const w = el.offsetWidth;
         const h = el.offsetHeight;
-        const inside = p.x > -10 && p.x < width + 10 && p.y > 60 && p.y < floor + 60;
+        const inside = p.x > -10 && p.x < width + 10 && p.y > top - 10 && p.y < floor + 60;
         const right = t.anchor !== 'gauche' && p.x + 16 + w < width - 8;
         const x = t.anchor === 'haut' ? p.x - w / 2 : right ? p.x + 16 : p.x - w - 16;
         const y = t.anchor === 'haut' ? p.y - 54 : p.y - h / 2;
         const box: [number, number, number, number] = [
           Math.max(8, x),
-          Math.min(floor + (talk ? 12 : 66) - h, Math.max(92, y)),
+          Math.min(floor + (talk ? 12 : 66) - h, Math.max(top, y)),
           w,
           h,
         ];
@@ -178,7 +188,8 @@ function Tags({ city }: { city: City }) {
         else kept.delete(t.id);
         el.style.transform = `translate(${Math.round(box[0])}px, ${Math.round(box[1])}px)`;
         el.style.opacity = show ? '1' : '0';
-        el.style.pointerEvents = show && t.onClick ? 'auto' : 'none';
+        el.style.visibility = show ? 'visible' : 'hidden';
+        el.style.pointerEvents = t.onClick ? 'auto' : 'none';
       }
       // Avant la première image de la ville, rien n'est annoncé.
       const known = !!session.value?.city.value.size;
@@ -224,6 +235,7 @@ function animate(c: City, el: HTMLElement, setAway: (away: boolean) => void) {
   onHold(el, (point) => void aimAt(c, point));
   watchers.add(setAway);
   let last = '';
+  let strayed = false;
   let framed = dockSize.peek();
   const stops = [
     effect(() => c.setTheme(theme.value)),
@@ -246,6 +258,15 @@ function animate(c: City, el: HTMLElement, setAway: (away: boolean) => void) {
       if (key === last) return;
       last = key;
       setTimeout(() => look(), 40);
+    }),
+    // Choisir un point approche la carte de la rue : de retour à l'accueil, elle reprend son cadre.
+    effect(() => {
+      const name = view.value?.name;
+      if (name === 'pick') strayed = true;
+      else if (strayed && (!name || name === 'request')) {
+        strayed = false;
+        setTimeout(() => look(), 40);
+      }
     }),
     // Le panneau grandit ou rétrécit : ce qui comptait à l'écran ne doit pas passer dessous.
     effect(() => {
