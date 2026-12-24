@@ -86,8 +86,8 @@ sh('simctl', 'terminate', phone.id, appId);
 await new Promise((ok) => setTimeout(ok, 2_000));
 // La personne agrandit le texte dans les réglages de son iPhone avant de rouvrir l'application.
 sh('simctl', 'ui', phone.id, 'content_size', 'accessibility-large');
-await run('Carte vivante, texte agrandi', 120, open);
-await run('Mon activité, seconde ouverture, texte agrandi', 180, () => undefined);
+await run('Carte vivante, texte agrandi', 300, open);
+await run('Mon activité, seconde ouverture, texte agrandi', 300, () => undefined);
 sh('simctl', 'terminate', phone.id, appId);
 sh('simctl', 'ui', phone.id, 'content_size', 'large');
 

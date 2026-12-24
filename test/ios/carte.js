@@ -128,6 +128,7 @@ async function driver() {
     const take = await until('une demande', () => [...document.querySelectorAll('.agir')].find((b) => b.innerText.startsWith('Prendre')), 200_000);
     const offer = take.closest('.panneau').innerText.replace(/\s+/g, ' ').slice(0, 140);
     await wait(1_200);
+    await shot('51-demande');
     take.click();
     await see('Je suis sur place', 20_000);
     await shot('52-vers-le-client');
