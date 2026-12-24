@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import type { DriverRequest, DriverView, RideView } from '../../../core/live/protocol.ts';
 import { LIVE } from '../../../core/live/state.ts';
 import { guides } from '../../platform/native.ts';
-import { driver, goOnline, isolated, kind, meeting, mine, profile, send, show } from '../state/app.ts';
+import { at, driver, goOnline, here, isolated, kind, meeting, mine, profile, send, show } from '../state/app.ts';
 import { split } from '../state/where.ts';
 import { Act, Dock } from '../ui/dock.tsx';
 import { Figures } from '../ui/figures.tsx';
@@ -80,6 +80,32 @@ function Counts() {
 }
 const park = (lat: number, lon: number) => `https://maps.apple.com/?q=parking&sll=${lat.toFixed(5)},${lon.toFixed(5)}`;
 
+/** Où attendre. Un trajet à vide coûte au chauffeur : quand il ne se justifie pas, l'écran le dit aussi. */
+function Sector({ hint }: { hint: NonNullable<DriverView['hint']> }) {
+  const { searching, free, worth } = hint;
+  const [lon, lat] = worth || !here.value ? hint.at : at(here.value);
+  return (
+    <div>
+      <h2>
+        {worth
+          ? `${plural(searching, 'personne cherche', 'personnes cherchent')} à ${minutes(hint.minutes)} d’ici`
+          : 'Aucun secteur ne vaut le trajet'}
+      </h2>
+      <p class="doux">
+        {worth
+          ? free
+            ? `${plural(free, 'chauffeur libre est', 'chauffeurs libres sont')} déjà sur place. `
+            : 'Aucun chauffeur libre sur place. '
+          : `Le plus demandé est à ${minutes(hint.minutes)}, pour ${plural(searching, 'recherche', 'recherches')}. `}
+        Attendez hors de la rue : un VTC ne peut pas y patienter sans réservation.{' '}
+        <a href={park(lat, lon)} target="_blank" rel="noopener noreferrer">
+          {worth ? 'Voir les parkings de ce secteur' : 'Voir les parkings autour de vous'}
+        </a>
+      </p>
+    </div>
+  );
+}
+
 function Free({ d }: { d: DriverView }) {
   const [first] = d.requests;
   const h = home();
@@ -104,22 +130,7 @@ function Free({ d }: { d: DriverView }) {
           </p>
         </div>
       ) : (
-        d.hint && (
-          <div>
-            <h2>
-              {plural(d.hint.searching, 'personne cherche', 'personnes cherchent')} à {minutes(d.hint.minutes)} d’ici
-            </h2>
-            <p class="doux">
-              {d.hint.free
-                ? `${plural(d.hint.free, 'chauffeur libre est', 'chauffeurs libres sont')} déjà sur place. `
-                : 'Aucun chauffeur libre sur place. '}
-              Attendez hors de la rue : un VTC ne peut pas y patienter sans réservation.{' '}
-              <a href={park(d.hint.at[1], d.hint.at[0])} target="_blank" rel="noopener noreferrer">
-                Voir les parkings de ce secteur
-              </a>
-            </p>
-          </div>
-        )
+        d.hint && <Sector hint={d.hint} />
       )}
       <div class="actions">
         {d.direction ? (

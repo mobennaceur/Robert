@@ -554,6 +554,21 @@ test('la suggestion de position tient compte des confrères déjà sur place', (
   assert.deepEqual([hint.searching, hint.free], [2, 0]);
 });
 
+test('un trajet à vide n’est conseillé que s’il se justifie', () => {
+  const w = city();
+  const spot = { lat: 48.86, lon: 2.35 };
+  const far = { ...spot, lon: spot.lon + 0.026 };
+  w.driver('d1', spot);
+  w.client('c1', far);
+  w.search('c1', { label: 'Départ', ...far }, CLICHY);
+  w.pass(1);
+  assert.deepEqual([w.d('d1').hint?.searching, w.d('d1').hint?.worth], [1, false]);
+  w.client('c2', far);
+  w.search('c2', { label: 'Départ', ...far }, CLICHY);
+  w.pass(1);
+  assert.deepEqual([w.d('d1').hint?.searching, w.d('d1').hint?.worth], [2, true]);
+});
+
 test('une annulation dit qui l’a décidée, pour prévenir l’autre', () => {
   for (const [who, by] of [
     ['c1', 'client'],

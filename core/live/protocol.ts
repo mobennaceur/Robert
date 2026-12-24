@@ -153,9 +153,9 @@ export type DriverView = {
   direction: { to: Address; discount: number; maxDetourMin: number; line: Line | null; seenBy: number } | null;
   /**
    * Secteur proche où il manque le plus de voitures. Donné à un chauffeur libre qui n'a aucune demande.
-   * `free` compte les autres chauffeurs libres déjà sur place.
+   * `free` compte les autres chauffeurs libres déjà sur place. `worth` dit si le trajet à vide se justifie.
    */
-  hint: { at: LngLat; searching: number; free: number; minutes: number } | null;
+  hint: { at: LngLat; searching: number; free: number; minutes: number; worth: boolean } | null;
   requests: DriverRequest[];
   ride: RideView | null;
   last: RideEnd | null;

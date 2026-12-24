@@ -81,7 +81,7 @@ Elle touche « Je rentre à Ivry », règle la remise et le détour accepté, pu
 
 ### Attendre au bon endroit
 
-Sans demande, le panneau propose un secteur : « 3 personnes cherchent à 6 minutes d'ici. Aucun chauffeur libre sur place. » Il rappelle d'attendre hors de la rue et ouvre la liste des parkings.
+Sans demande, le panneau propose un secteur : « 3 personnes cherchent à 6 minutes d'ici. Aucun chauffeur libre sur place. » Il rappelle d'attendre hors de la rue et ouvre la liste des parkings. Quand la demande ne paie pas le trajet à vide, il le dit : « Aucun secteur ne vaut le trajet ».
 
 ### Conduire
 

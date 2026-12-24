@@ -13,7 +13,7 @@ Refonte du produit et de l'expérience. La page d'accueil est une carte vivante,
 - **Ville de simulation.** 42 chauffeurs et 150 clients virtuels dans les vraies rues de Paris, avec le même moteur que le réel et des identifiants séparés.
 - **Salon d'essai.** Plusieurs vrais téléphones sur la même carte, sans serveur, par messages chiffrés de bout en bout.
 - **Gain réel.** Avant de répondre, le chauffeur lit son net, les trajets à vide et l'effet sur son heure.
-- **Suggestion de secteur.** Elle rapproche les recherches, le trajet et les confrères déjà sur place.
+- **Suggestion de secteur.** Elle rapproche les recherches, le trajet et les confrères déjà sur place, et déconseille un trajet à vide qui ne se justifie pas.
 - Signal de rencontre commun aux deux téléphones, attente jusqu'à la porte, récit de route, lieux qui paient une partie du trajet.
 - Notifications quand le chauffeur accepte, arrive ou annule. Une demande publiée survit alors au téléphone verrouillé.
 - Second service d'adresses et d'itinéraires, appelé quand le premier tarde.

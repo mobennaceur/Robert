@@ -96,7 +96,7 @@ Le chauffeur est proposé si ce détour reste sous la limite qu'il a choisie et 
 
 La personne choisie a 30 secondes pour répondre. Une demande ouverte à tous reste publiée 10 minutes. Sans réponse, le client reprend la main avant tout changement de personne ou de prix.
 
-**Suggestion de secteur.** Elle rapproche les recherches d'un secteur, le trajet pour s'y rendre et le nombre de confrères libres déjà sur place. Ce dernier terme évite d'envoyer tout le monde au même endroit.
+**Suggestion de secteur.** Elle rapproche les recherches d'un secteur, le trajet pour s'y rendre et le nombre de confrères libres déjà sur place. Ce dernier terme évite d'envoyer tout le monde au même endroit. Une recherche seule ne justifie pas plus de quatre minutes à vide : l'écran déconseille alors le trajet. Ce seuil est une hypothèse.
 
 ## Qui voit quoi
 

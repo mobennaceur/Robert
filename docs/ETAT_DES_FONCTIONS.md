@@ -38,7 +38,7 @@ Version 0.3.0, 24 décembre 2026. Chaque fonction porte un seul des cinq états 
 | Isoler une situation sur la carte | Opérationnelle | `test_driver_sells_the_way_home` |
 | Voir les demandes, les prendre, les passer, rendre une course | Opérationnelle | `live.test.ts`, `live.test.ts` du serveur |
 | Gain réel : net, trajets à vide, effet sur l'heure | Opérationnelle | Le coût de 18 centimes par kilomètre est une hypothèse |
-| Suggestion de secteur, selon la demande et les confrères déjà sur place | Opérationnelle | `live.test.ts` |
+| Suggestion de secteur, selon la demande et les confrères déjà sur place ; elle déconseille un trajet à vide inutile | Opérationnelle | `live.test.ts`. Le seuil est une hypothèse |
 | Ouvrir son retour, avec remise et détour choisis | Opérationnelle | `live.test.ts` |
 | Parkings du secteur | Partielle | Ouvre une recherche dans Plans. Aucune information sur les places libres |
 | Être suivi pendant un guidage Waze, ou écran éteint | Partielle | iOS suspend une application web. Le suivi reprend au retour ; il demanderait un composant natif et un compte Apple Developer |

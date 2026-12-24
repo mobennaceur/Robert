@@ -779,6 +779,7 @@ export class World implements State {
   /**
    * Secteur où aller attendre : beaucoup de recherches, peu de trajet, peu de confrères déjà sur place.
    * Le partage par le nombre de confrères évite d'envoyer tout le monde au même endroit.
+   * Une recherche seule ne justifie pas plus de quatre minutes à vide : ce seuil est une hypothèse, à régler sur le terrain.
    */
   private busiest(d: Driver, now: number, withinMin = 10): DriverView['hint'] {
     if (!d.at) return null;
@@ -789,10 +790,17 @@ export class World implements State {
       const minutes = this.minutes(d.at, at);
       if (minutes > withinMin) continue;
       const others = free.includes(d) ? free.length - 1 : free.length;
-      const score = (searching + 2 * requesting) / ((4 + minutes) * (1 + others));
+      const need = (searching + 2 * requesting) / (1 + others);
+      const score = need / (4 + minutes);
       if (score <= top) continue;
       top = score;
-      best = { at: ll(at), searching: searching + requesting, free: others, minutes: Math.max(1, Math.round(minutes)) };
+      best = {
+        at: ll(at),
+        searching: searching + requesting,
+        free: others,
+        minutes: Math.max(1, Math.round(minutes)),
+        worth: need >= (minutes > 4 ? 2 : 1),
+      };
     }
     return best;
   }
