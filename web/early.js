@@ -11,6 +11,9 @@ try {
   document.documentElement.dataset.theme = 'nuit';
 }
 
+/* Page rouverte par une nouvelle version : l'adresse reprend sa forme habituelle. */
+if (location.search === '?neuf') history.replaceState(null, '', location.pathname + location.hash);
+
 /* Un iPhone n'applique pas son réglage de taille aux pages. Sa police système, elle, le suit : 17 points au réglage habituel. */
 globalThis.robertTextSize = () => {
   if (!CSS.supports('font', '-apple-system-body') || !matchMedia('(pointer: coarse)').matches) return;

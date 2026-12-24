@@ -14,7 +14,7 @@ Trois publications indépendantes. La première suffit pour essayer ROBERT sur u
 2. Sous **Build and deployment**, dans **Source**, choisissez **GitHub Actions**.
 3. Dans l'onglet **Actions**, ouvrez le dernier passage de « Site » et touchez **Re-run all jobs**.
 
-Deux minutes plus tard, l'application répond à l'adresse https://mobennaceur.github.io/Robert/. Chaque envoi sur `main` la met ensuite à jour. Les téléphones reçoivent la nouvelle version à l'ouverture suivante ; leurs données ne bougent pas.
+Deux minutes plus tard, l'application répond à l'adresse https://mobennaceur.github.io/Robert/. Chaque envoi sur `main` la met ensuite à jour. Les téléphones trouvent la nouvelle version à l'ouverture et l'affichent d'eux-mêmes, quelques secondes plus tard ; leurs données ne bougent pas.
 
 Cette version fonctionne en mode autonome. Elle peut aussi se connecter à votre serveur : dans l'application, « Compte », puis « Serveur ».
 

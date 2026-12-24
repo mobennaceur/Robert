@@ -23,6 +23,7 @@ Refonte du produit et de l'expérience. La page d'accueil est une carte vivante,
 
 - L'agenda, les réservations à l'avance, les factures, la clientèle et les points vivent sur la page « Mon activité ». Les liens déjà partagés y mènent. Rien n'a été retiré ([ADR 0011](docs/adr/0011-carte-comme-entree-unique.md)).
 - La recherche d'adresse n'envoie plus qu'un point arrondi au kilomètre.
+- Une nouvelle version s'affiche à l'ouverture, sans attendre la fois suivante, et jamais pendant une course ou une saisie.
 - Le serveur a une dépendance de plus, `ws`, et un réglage de plus, `ROBERT_DISPLAY`.
 
 ### Limites connues

@@ -98,7 +98,7 @@ Le serveur donne signe de vie toutes les 25 secondes. Après une minute de silen
 
 TypeScript et Preact, assemblés par esbuild. Deux pages : `index.html`, la carte, et `activite.html`. La carte demande 141 Ko compressés à l'ouverture, polices comprises ; la construction échoue au-delà de 260 Ko. Le moteur de carte, 416 Ko avec son travail de fond, n'est chargé qu'à la première carte affichée.
 
-Un service worker garde l'application dans le téléphone. Elle s'ouvre sans réseau, y compris en mode connecté, où elle attend alors le serveur et se rétablit seule.
+Un service worker garde l'application dans le téléphone. Elle s'ouvre sans réseau, y compris en mode connecté, où elle attend alors le serveur et se rétablit seule. Une nouvelle version se cherche à chaque ouverture. Une fois gardée, elle remplace la page affichée dès que celle-ci est libre : jamais pendant une course, une recherche ou une saisie. Les pages d'avant la version 0.3, qui ne savent pas répondre, sont rouvertes d'office.
 
 En mode autonome, les données vivent dans IndexedDB. Le navigateur peut les effacer s'il manque de place : l'application demande à les garder, et la sauvegarde dans un fichier reste la seule garantie.
 

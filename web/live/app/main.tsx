@@ -3,10 +3,9 @@ import { readInvitation } from '../../../core/live/room.ts';
 import { NAME } from '../../design/brand.tsx';
 import '../../design/units.ts';
 import '../../platform/keyboard.ts';
-import { enterServer, enterSimulation, joined, joinRoom, pending, server } from '../state/app.ts';
+import { keepInPhone } from '../../platform/renew.ts';
+import { client, driver, enterServer, enterSimulation, joined, joinRoom, pending, room, server, view } from '../state/app.ts';
 import { Shell } from './shell.tsx';
-
-declare const __KIND__: string;
 
 /** Les liens partagés par la version précédente mènent toujours à leur page. */
 const old =
@@ -43,5 +42,11 @@ addEventListener('hashchange', () => {
   if (old.test(location.hash) || location.hash.startsWith('#/salon/')) location.reload();
 });
 
-if (__KIND__ === 'web' && 'serviceWorker' in navigator && isSecureContext)
-  navigator.serviceWorker.register('sw.js').catch(() => undefined);
+/** Rien en cours : ni recherche, ni demande, ni course, ni salon, ni panneau ouvert, ni chauffeur en ligne. */
+const idle = () => {
+  const [c, d] = [client.value, driver.value];
+  return (
+    !view.value && !room.value && !pending.value && !c?.search && !c?.request && !c?.ride && (!d || d.state === 'off') && !d?.ride
+  );
+};
+keepInPhone(idle);

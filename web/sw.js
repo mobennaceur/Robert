@@ -14,21 +14,34 @@ self.addEventListener('install', (e) =>
       .then(() => self.skipWaiting()),
   ),
 );
-self.addEventListener('activate', (e) =>
-  e.waitUntil(
-    caches
-      .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('robert-') && k !== KEY).map((k) => caches.delete(k))))
-      .then(() => self.clients.claim())
-      // L'ancienne version répondait à toutes les adresses par la page d'accueil : les autres pages sont rouvertes à leur place.
-      .then(() => self.clients.matchAll({ type: 'window' }))
-      .then((list) =>
-        Promise.all(
-          list.filter((c) => !home(new URL(c.url)) && !own(new URL(c.url))).map((c) => c.navigate(c.url).catch(() => undefined)),
-        ),
-      ),
-  ),
-);
+/**
+ * Une page déjà ouverte montre encore l'ancienne version. Les pages récentes choisissent leur moment, hors d'une course ou d'une saisie.
+ * Les plus anciennes ne connaissent pas la question : sans réponse, elles sont rouvertes.
+ */
+const renew = (client) =>
+  new Promise((done) => {
+    const line = new MessageChannel();
+    const late = setTimeout(() => {
+      const url = new URL(client.url);
+      // Rouvrir la même adresse avec un # ne ferait que défiler : une adresse différente recharge vraiment la page.
+      url.search = '?neuf';
+      client.navigate?.(url.href).catch(() => undefined);
+      done();
+    }, 1_200);
+    line.port1.onmessage = () => {
+      clearTimeout(late);
+      done();
+    };
+    client.postMessage({ renew: true }, [line.port2]);
+  });
+const settle = async () => {
+  const old = (await caches.keys()).filter((k) => k.startsWith('robert-') && k !== KEY);
+  await Promise.all(old.map((k) => caches.delete(k)));
+  await self.clients.claim();
+  // À la première installation, la page affichée est déjà la bonne.
+  if (old.length) await Promise.all((await self.clients.matchAll({ type: 'window' })).map(renew));
+};
+self.addEventListener('activate', (e) => e.waitUntil(settle()));
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin || url.pathname.includes('/v1/')) return;

@@ -28,7 +28,7 @@ Mesurés sur les machines de GitHub, sauf mention contraire.
 | Accessibilité de « Mon activité » | 36 écrans dans les deux thèmes, aucune anomalie aux règles automatiques WCAG 2.2 niveau AA |
 | Accessibilité de la carte | 14 écrans du client et 10 du chauffeur, de jour, de nuit, sur un écran de 320 points et avec un texte agrandi deux fois. Aucune anomalie, aucun débordement |
 | iPhone 17 Pro simulé, iOS 26.2 | Mesure en cours |
-| Vraie carte, dans Chromium et WebKit | Mesure en cours |
+| Vraie carte, dans Chromium et WebKit | Accueil et propositions affichés de jour et de nuit sur le fond en ligne, tracé visible sur le trajet de « Mon activité » |
 | Services publics | IGN, Photon, OSRM, OpenFreeMap et Wikipédia répondent. Deux relais publics sur quatre transmettent un message |
 | Déploiement | Image construite, HTTPS, sauvegarde, puis restauration dans une base vide |
 | Bibliothèques et analyse du code | Aucune vulnérabilité connue, aucune alerte CodeQL |
@@ -85,6 +85,7 @@ Ces défauts existaient dans le code et ne se voyaient pas à la lecture. Chacun
 | Sur iPhone, le sol de la carte de secours virait au noir en cours d'usage | iPhone simulé, captures regardées |
 | Une étiquette neuve passait un instant par le coin de l'écran, sur la marque | Contrôle d'accessibilité |
 | Au retour de « Choisir sur la carte », un téléphone lent restait collé à la rue et n'affichait plus aucun retour | Navigateurs, sur une machine lente |
+| Un téléphone qui avait déjà ouvert l'application affichait encore l'ancienne version | Mise à jour rejouée depuis la vraie version 0.2.0 |
 
 ## Ce qui n'est pas vérifié
 
