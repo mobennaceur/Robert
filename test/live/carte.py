@@ -1,7 +1,7 @@
 """
-Ouvre un trajet sur la vraie carte, avec les vrais services publics, dans Chromium et dans WebKit, le moteur de Safari.
+Ouvre l'accueil et un trajet sur la vraie carte, avec les vrais services publics, dans Chromium et dans WebKit, le moteur de Safari.
     npm run build && python test/live/carte.py build/carte
-Une carte absente, ou sans le trajet, fait échouer le contrôle. La capture montre ce qu'une personne aurait vu.
+Une carte absente, ou sans le trajet, fait échouer le contrôle. Les captures montrent ce qu'une personne aurait vu.
 """
 
 import functools
@@ -49,6 +49,27 @@ with sync_playwright() as playwright:
             print(f'{name} {browser.version} : carte absente')
         page.evaluate("document.querySelector('.messages')?.remove()")
         page.screenshot(path=OUT / f'{name}.png')
+        page.close()
+
+        # La carte vivante : de vraies tuiles sous la ville de simulation, de jour comme de nuit, puis à bord d'une voiture.
+        for light in ('nuit', 'jour'):
+            page = browser.new_page(viewport={'width': 402, 'height': 874}, device_scale_factor=2, locale='fr-FR')
+            page.add_init_script(f"localStorage.setItem('robert.reglages', JSON.stringify({{ role: 'client', pace: 14, light: '{light}' }}))")
+            page.goto(f'http://localhost:{server.server_port}/')
+            try:
+                expect(page.locator('.ville[data-fond=tuiles]')).to_be_visible(timeout=60_000)
+                page.wait_for_timeout(8_000)
+                page.screenshot(path=OUT / f'{name}-{light}-accueil.png')
+                page.get_by_role('button', name='Place d’Italie').click()
+                expect(page.locator('.offre').first).to_be_visible(timeout=30_000)
+                page.wait_for_timeout(5_000)
+                page.screenshot(path=OUT / f'{name}-{light}-propositions.png')
+                print(f'{name} {browser.version} : carte vivante de {light}, fond en ligne affiché')
+            except AssertionError:
+                missing.append(f'{name}-{light}')
+                page.screenshot(path=OUT / f'{name}-{light}-echec.png')
+                print(f"{name} {browser.version} : carte vivante de {light}, fond « {page.locator('.ville').get_attribute('data-fond')} »")
+            page.close()
         browser.close()
 server.shutdown()
 sys.exit(1 if missing else 0)

@@ -5,7 +5,7 @@ on:
     - cron: "41 6 * * 3"
   push:
     branches: [main, essai]
-    paths: ["core/adapters/**", "core/live/room.ts", "web/live/state/mqtt.ts", "test/live/**", "web/design/map*", ".github/workflows/services.yml"]
+    paths: ["core/adapters/**", "core/live/room.ts", "web/live/state/mqtt.ts", "test/live/**", "web/design/map*", "web/live/map/**", ".github/workflows/services.yml"]
   workflow_dispatch:
 permissions: { contents: read }
 jobs:
@@ -30,7 +30,7 @@ jobs:
         with: { python-version: "3.13" }
       - run: npm ci && npm run build
       - run: pip install -r test/e2e/requirements.txt && python -m playwright install --with-deps chromium webkit
-      - name: Afficher un trajet sur la vraie carte
+      - name: Afficher l'accueil et un trajet sur la vraie carte
         run: python test/live/carte.py build/carte
       - uses: actions/upload-artifact@v7
         if: always()

@@ -1,7 +1,8 @@
 /*
  * Charge du monde réel : des milliers de téléphones reliés en même temps, dont une part roule et une part cherche.
- *   TEST_DATABASE_URL=… node test/server/charge-live.ts [téléphones] [secondes]
- * Le serveur tourne dans son propre processus. Les téléphones parlent le protocole de l'application.
+ *   node test/server/charge-live.ts [téléphones] [secondes]
+ * Le serveur tourne dans son propre processus, sans base : elle est remplacée par une attente de trois millisecondes.
+ * Les téléphones parlent le protocole de l'application.
  */
 import { fork } from 'node:child_process';
 import { readFileSync } from 'node:fs';
