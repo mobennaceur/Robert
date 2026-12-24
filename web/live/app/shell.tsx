@@ -53,7 +53,7 @@ effect(() => {
 
 function Panel() {
   const v = view.value;
-  if (v?.name === 'where') return <Where field={v.field} spot={v.spot} />;
+  if (v?.name === 'where') return <Where key={v.field} field={v.field} spot={v.spot} />;
   if (v?.name === 'pick') return <Pick field={v.field} />;
   if (v?.name === 'world') return <WorldSheet />;
   if (v?.name === 'me') return <ProfileSheet />;

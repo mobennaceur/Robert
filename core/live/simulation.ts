@@ -70,7 +70,7 @@ export class Simulation {
       places,
       random: this.random,
       route: (a, b, done) => done(this.route(a, b)),
-      minutes: (a, b) => (distanceM(a, b) / 1000) * 3.75,
+      minPerKm: 3.75,
     });
     for (let i = 0; i < drivers; i++) this.hire(i % 3 === 0);
     for (let i = 0; i < clients; i++) this.welcome();
@@ -206,7 +206,7 @@ export class Simulation {
           ? ride.route.line
           : ride
             ? null
-            : d.direction?.line;
+            : d.direction?.track?.line;
     if (line !== c.line) {
       c.line = line;
       c.track = line ? new Track(line) : null;

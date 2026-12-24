@@ -42,6 +42,7 @@ type Link = {
   me: string;
   lines: Set<string>;
   sent: number;
+  slot: number;
 };
 /** Silence au-delà duquel un signe de vie est envoyé : le téléphone sait ainsi que le lien tient. */
 const QUIET_MS = 15_000;
@@ -58,6 +59,8 @@ export class Host {
   private replies = new Map<string, Map<string, Reply>>();
   private saving: Promise<void> = Promise.resolve();
   private count = 0;
+  private slots = 0;
+  private beats = 0;
   private book = new LineBook();
 
   constructor(world: World, options: HostOptions = {}) {
@@ -70,7 +73,17 @@ export class Host {
   }
 
   connect(peer: Peer): Wire {
-    const link: Link = { peer, id: null, role: 'client', tiles: [], told: new Map(), me: '', lines: new Set(), sent: 0 };
+    const link: Link = {
+      peer,
+      id: null,
+      role: 'client',
+      tiles: [],
+      told: new Map(),
+      me: '',
+      lines: new Set(),
+      sent: 0,
+      slot: this.slots++,
+    };
     this.links.add(link);
     return { receive: (m) => this.receive(link, m), close: () => this.drop(link) };
   }
@@ -205,7 +218,10 @@ export class Host {
     // Une personne partie du monde pendant une coupure doit se présenter à nouveau.
     for (const l of this.links) if (l.id && !this.world.has(l.id)) l.id = null;
     await this.flush();
-    for (const l of this.links) if (l.id) this.show(l, now);
+    // La ville part à un téléphone sur trois à chaque battement : le serveur travaille à charge égale, et chacun reçoit trois fois moins.
+    const rhythm = this.world.options.rhythm ?? 1;
+    this.beats++;
+    for (const l of this.links) if (l.id && (l.slot + this.beats) % rhythm === 0) this.show(l, now);
   }
 
   /** Tuiles regardées par un téléphone, sans répéter celles qui n'ont pas changé. */

@@ -38,7 +38,8 @@ export function withBackup(main: Geo, second: Partial<Geo>, warn: (what: string,
             empty = { value: v };
           })
           .catch((error) => {
-            last = error;
+            // Si les deux échouent, c'est la raison du service principal qui est donnée.
+            if (isMain || last === undefined) last = error;
             if (!isMain) return;
             restUntil = Date.now() + REST_MS;
             warn(what, error);

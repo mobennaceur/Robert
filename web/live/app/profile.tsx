@@ -3,6 +3,7 @@ import { forgetPlaces, split } from '../state/where.ts';
 import { Dock } from '../ui/dock.tsx';
 import { Choice, Head, Switch, Text } from '../ui/parts.tsx';
 import { car } from '../ui/words.ts';
+import { askWhere } from './where.tsx';
 
 /** La personne : son nom, sa voiture si elle conduit, et l'accès à ses trajets. */
 export function ProfileSheet() {
@@ -59,7 +60,7 @@ export function ProfileSheet() {
                 on={m.car.electric}
                 onChange={(electric) => change({ car: { ...m.car, electric } })}
               />
-              <button type="button" class="calme" onClick={() => show({ name: 'where', field: 'home' })}>
+              <button type="button" class="calme" onClick={() => askWhere('home')}>
                 {m.home ? `Je rentre à ${split(m.home.label)[0]}` : 'Indiquer où je rentre le soir'}
               </button>
             </>

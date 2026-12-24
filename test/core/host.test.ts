@@ -4,7 +4,7 @@ import { cadenceOf, worthSending } from '../../core/live/cadence.ts';
 import { readMessage } from '../../core/live/check.ts';
 import { tileOf } from '../../core/live/grid.ts';
 import { Host, type HostOptions } from '../../core/live/host.ts';
-import type { Me, Order, Profile, ToPhone } from '../../core/live/protocol.ts';
+import { type Me, type Order, PROTOCOL, type Profile, type ToPhone } from '../../core/live/protocol.ts';
 import { World } from '../../core/live/world.ts';
 
 const NORD = { label: 'Gare du Nord', lat: 48.8809, lon: 2.3553 };
@@ -20,7 +20,8 @@ function phone(host: Host, session: string, profile: Profile) {
   return {
     got,
     wire,
-    hello: () => wire.receive({ t: 'hello', v: 1, session: `session-${session}-0123456789`, profile, at: [NORD.lon, NORD.lat] }),
+    hello: () =>
+      wire.receive({ t: 'hello', v: PROTOCOL, session: `session-${session}-0123456789`, profile, at: [NORD.lon, NORD.lat] }),
     order: async (order: Order, name = `n${++n}`) => {
       await wire.receive({ t: 'order', n: name, order });
       return (got.filter((m) => m.t === 'reply').at(-1) as Extract<ToPhone, { t: 'reply' }>).reply;
@@ -127,7 +128,7 @@ test('la ville est envoyée une fois, puis seulement quand elle change', async (
 });
 
 test('un message mal formé est refusé à l’entrée', () => {
-  const good = { t: 'hello', v: 1, session: 'a'.repeat(20), profile: camille };
+  const good = { t: 'hello', v: PROTOCOL, session: 'a'.repeat(20), profile: camille };
   assert.ok(readMessage(JSON.stringify(good)));
   for (const bad of [
     'pas du json',

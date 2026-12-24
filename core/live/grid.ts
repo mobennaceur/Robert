@@ -36,10 +36,34 @@ export function cellRing(id: string, scale = 0.95): LngLat[] {
 
 /** Tuile de diffusion : les téléphones qui regardent le même endroit reçoivent le même message. */
 export function tileOf(p: Point): string {
-  const n = 2 ** TILE_ZOOM;
-  const x = Math.floor(((p.lon + 180) / 360) * n);
-  const y = Math.floor(((1 - Math.asinh(Math.tan((p.lat * Math.PI) / 180)) / Math.PI) / 2) * n);
-  return `${x}/${y}`;
+  const [x, y] = tileXY(p);
+  return `${Math.floor(x)}/${Math.floor(y)}`;
+}
+const TILES = 2 ** TILE_ZOOM;
+const tileXY = (p: Point): [number, number] => [
+  ((p.lon + 180) / 360) * TILES,
+  ((1 - Math.asinh(Math.tan((p.lat * Math.PI) / 180)) / Math.PI) / 2) * TILES,
+];
+/** Pas d'une position dans sa tuile : un mètre et demi à Paris. Deux nombres courts remplacent deux coordonnées complètes. */
+const STEPS = 4_096;
+export function inTile(p: Point): { tile: string; x: number; y: number } {
+  const [x, y] = tileXY(p);
+  const [tx, ty] = [Math.floor(x), Math.floor(y)];
+  return { tile: `${tx}/${ty}`, x: Math.floor((x - tx) * STEPS), y: Math.floor((y - ty) * STEPS) };
+}
+export function fromTile(tile: string, x: number, y: number): LngLat {
+  const [tx, ty] = tile.split('/').map(Number);
+  const v = Math.PI * (1 - (2 * (ty + (y + 0.5) / STEPS)) / TILES);
+  return [((tx + (x + 0.5) / STEPS) / TILES) * 360 - 180, (Math.atan(Math.sinh(v)) * 180) / Math.PI];
+}
+/** Cap en degrés, de zéro à 359, et point situé à trente mètres dans ce cap. */
+export function headingOf(a: LngLat, b: LngLat): number {
+  const deg = (Math.atan2((b[0] - a[0]) * Math.cos((a[1] * Math.PI) / 180), b[1] - a[1]) * 180) / Math.PI;
+  return Math.round(deg + 360) % 360;
+}
+export function ahead([lon, lat]: LngLat, heading: number, meters = 30): LngLat {
+  const a = (heading * Math.PI) / 180;
+  return [lon + (Math.sin(a) * meters) / (M_LAT * Math.cos((lat * Math.PI) / 180)), lat + (Math.cos(a) * meters) / M_LAT];
 }
 /** Tuiles qui couvrent un cadre ouest, sud, est, nord. Au-delà de neuf, la vue est trop large pour montrer des voitures. */
 export function tilesIn([west, south, east, north]: [number, number, number, number], max = 9): string[] {

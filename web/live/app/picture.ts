@@ -1,7 +1,15 @@
 import { effect, signal } from '@preact/signals';
 import type { Line } from '../../../core/domain/geo.ts';
-import { cellCenter, cellRing, type LngLat } from '../../../core/live/grid.ts';
-import type { ClientTile, DriverRequest, DriverTile, Proposal, PublicDirection, RideView } from '../../../core/live/protocol.ts';
+import { ahead, cellCenter, cellRing, fromTile, type LngLat } from '../../../core/live/grid.ts';
+import {
+  type ClientTile,
+  type DriverRequest,
+  type DriverTile,
+  ELECTRIC,
+  type Proposal,
+  type PublicDirection,
+  type RideView,
+} from '../../../core/live/protocol.ts';
 import { Track } from '../../../core/live/track.ts';
 import type { Car, Dot, Head, Picture, Ribbon, Zone } from '../map/overlay.ts';
 import { at, chosen, client, driver, here, profile, session, view } from '../state/app.ts';
@@ -44,9 +52,10 @@ let electric = new Map<string, boolean>();
 effect(() => {
   const next = new Map<string, boolean>();
   for (const t of clientTiles())
-    for (const [id, lon, lat, aLon, aLat, green] of t.cars) {
-      cars.push(id, [lon, lat, aLon, aLat]);
-      next.set(id, green === 1);
+    for (const [id, x, y, heading, marks] of t.cars) {
+      const p = fromTile(t.tile, x, y);
+      cars.push(id, [...p, ...ahead(p, heading)]);
+      next.set(id, !!(marks & ELECTRIC));
     }
   cars.keep(new Set(next.keys()));
   electric = next;

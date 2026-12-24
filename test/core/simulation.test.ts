@@ -5,7 +5,7 @@ import { distanceM } from '../../core/domain/geo.ts';
 import { Host } from '../../core/live/host.ts';
 import { Network } from '../../core/live/network.ts';
 import { GATES, PLACES } from '../../core/live/places.ts';
-import type { ClientView, DriverView, Order } from '../../core/live/protocol.ts';
+import { type ClientView, type DriverView, type Order, PROTOCOL } from '../../core/live/protocol.ts';
 import { Simulation } from '../../core/live/simulation.ts';
 import type { Client } from '../../core/live/state.ts';
 
@@ -133,7 +133,7 @@ test('un hôte de simulation refuse de se dire réel', async () => {
   const host = new Host(s.world, { now: () => s.now, route: s.route });
   const got: unknown[] = [];
   const wire = host.connect({ send: (m) => got.push(m) });
-  await wire.receive({ t: 'hello', v: 1, session: 'x'.repeat(20), profile: { role: 'client', name: 'Camille' } });
+  await wire.receive({ t: 'hello', v: PROTOCOL, session: 'x'.repeat(20), profile: { role: 'client', name: 'Camille' } });
   const hello = got[0] as { t: string; id: string; realm: string };
   assert.deepEqual([hello.t, hello.realm, hello.id.startsWith('s-')], ['welcome', 'simulation', true]);
 });

@@ -36,8 +36,8 @@ const free = (d: Driver) => d.state === 'free' || d.state === 'return';
 /** Chauffeurs libres à moins de quinze minutes. */
 export function near(s: State, from: Point, now: number): Driver[] {
   const out: Driver[] = [];
-  for (const p of s.people.values())
-    if (p.role === 'driver' && free(p) && isLive(p, now) && s.minutes(p.at as Point, from) <= LIVE.maxWaitMin) out.push(p);
+  for (const d of s.drivers.around(from, s.reachM))
+    if (free(d) && isLive(d, now) && s.minutes(d.at as Point, from) <= LIVE.maxWaitMin) out.push(d);
   return out;
 }
 
@@ -47,8 +47,8 @@ export function proposals(s: State, c: Client, now: number, max: number = LIVE.p
   const { from, to, route, sponsor, refused } = search;
   const full = fare(route, now);
   const list: { rank: number; proposal: Proposal }[] = [];
-  for (const d of s.people.values()) {
-    if (d.role !== 'driver' || refused.has(d.id) || !isLive(d, now)) continue;
+  for (const d of s.drivers.around(from, s.reachM)) {
+    if (refused.has(d.id) || !isLive(d, now)) continue;
     const ride = d.rideId ? s.rides.get(d.rideId) : null;
     // Un chauffeur qui dépose quelqu'un bientôt peut déjà être proposé, s'il a ouvert son retour.
     const landing = !!ride && !!d.direction && (ride.state === 'onboard' || ride.state === 'door');
@@ -85,13 +85,15 @@ export function proposals(s: State, c: Client, now: number, max: number = LIVE.p
   return top;
 }
 
-/** Personnes en recherche dont le trajet irait avec le retour ouvert d'un chauffeur. */
+/** Personnes en recherche, à moins de quinze minutes, dont le trajet irait avec le retour ouvert d'un chauffeur. */
 export function lookingAlong(s: State, d: Driver): number {
-  if (!d.at || !d.direction) return 0;
+  const { at, direction } = d;
+  if (!at || !direction) return 0;
   let n = 0;
-  for (const p of s.people.values())
-    if (p.role === 'client' && p.state === 'search' && p.search)
-      if (detourMin(s, d.at, p.search, d.direction.to) <= d.direction.maxDetourMin) n++;
+  for (const { search } of s.seekers.around(at, s.reachM)) {
+    if (!search || s.minutes(at, search.from) > LIVE.maxWaitMin) continue;
+    if (detourMin(s, at, search, direction.to) <= direction.maxDetourMin) n++;
+  }
   return n;
 }
 

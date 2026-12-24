@@ -1,7 +1,7 @@
 import type { Address, Line } from '../domain/geo.ts';
 import type { LngLat } from './grid.ts';
 
-export const PROTOCOL = 1;
+export const PROTOCOL = 2;
 export type Role = 'client' | 'driver';
 /** Le monde réel et la simulation ne partagent ni moteur, ni connexion, ni identifiants. */
 export type Realm = 'real' | 'simulation';
@@ -158,16 +158,13 @@ export type DriverView = {
 };
 export type Me = ClientView | DriverView;
 
-/** Voiture anonyme : identifiant tiré au hasard, position, point suivant, motorisation. */
-export type PublicCar = [
-  id: string,
-  lon: number,
-  lat: number,
-  aheadLon: number,
-  aheadLat: number,
-  electric: 0 | 1,
-  taxiFree: 0 | 1,
-];
+/**
+ * Voiture anonyme : identifiant tiré au hasard, position dans la tuile, cap en degrés, puis un nombre qui vaut
+ * un pour une voiture électrique et deux pour un taxi libre, additionnés.
+ */
+export type PublicCar = [id: string, x: number, y: number, heading: number, marks: number];
+export const ELECTRIC = 1;
+export const TAXI_FREE = 2;
 /** Direction ouverte : le trajet d'un retour, sans son début, et la distance déjà parcourue arrondie à cent mètres. */
 export type PublicDirection = { id: string; line: Line; from: number; toward: string; inMin: number; electric: boolean };
 export type DemandCell = [cell: string, present: number, searching: number, requesting: number];

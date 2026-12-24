@@ -1,4 +1,4 @@
-/** Mouvement continu entre deux nouvelles : une position reçue chaque seconde se voit comme un déplacement, pas comme un saut. */
+/** Mouvement continu entre deux nouvelles : une position reçue toutes les une à trois secondes se voit comme un déplacement, pas comme un saut. */
 type Item = { from: number[]; to: number[]; start: number; ms: number; seen: number };
 
 export class Glide {
@@ -19,7 +19,7 @@ export class Glide {
     const from = this.read(old, t);
     const far = to.some((v, i) => Math.abs(v - from[i]) > this.jump);
     // La durée suit le rythme réel des nouvelles, sans rattraper une longue coupure au ralenti.
-    const ms = Math.min(2600, Math.max(300, t - old.start));
+    const ms = Math.min(3600, Math.max(300, t - old.start));
     this.items.set(id, { from: far ? to : from, to, start: t, ms, seen: t });
   }
   private read(i: Item, t: number): number[] {

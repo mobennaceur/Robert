@@ -972,6 +972,19 @@ input[type="search"]::-webkit-search-cancel-button {
   max-width: 100%;
 }
 
+/* Champ de passage pour le clavier. Seize points : en dessous, l'iPhone agrandit la page. */
+.relais-clavier {
+  position: fixed;
+  top: 40%;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  border: 0;
+  padding: 0;
+  font-size: 16px;
+}
+
 #depart {
   position: absolute;
   inset: 0;

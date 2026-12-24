@@ -54,10 +54,12 @@ test('une réponse vide laisse sa chance au second service, puis fait foi', asyn
 });
 
 test('deux pannes donnent une erreur, jamais une attente sans fin', async () => {
-  const down = async () => {
-    throw new Error('panne');
+  const down = (reason: string) => async () => {
+    throw new Error(reason);
   };
-  await assert.rejects(withBackup(service({ search: down }), { search: down }).search('x'), /panne/);
+  const geo = withBackup(service({ search: down('principal') }), { search: down('secours') });
+  await assert.rejects(geo.search('x'), /principal/);
+  await assert.rejects(geo.search('y'), /principal/, 'la raison reste la même quand le secours est interrogé d’abord');
 });
 
 test('une réponse de Photon devient une adresse courte, en France seulement', () => {

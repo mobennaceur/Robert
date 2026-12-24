@@ -1,12 +1,26 @@
 import { distanceM, type Point } from '../domain/geo.ts';
-import { cellCenter, cellOf, type LngLat, tileOf } from './grid.ts';
-import type { ClientTile, DemandCell, DriverTile, PublicCar, PublicDirection } from './protocol.ts';
-import { type Driver, isLive, LIVE, ll, remaining, type State } from './state.ts';
+import { cellCenter, cellOf, headingOf, inTile, type LngLat, tileOf } from './grid.ts';
+import {
+  type ClientTile,
+  type DemandCell,
+  type DriverTile,
+  ELECTRIC,
+  type PublicCar,
+  type PublicDirection,
+  TAXI_FREE,
+} from './protocol.ts';
+import { type Driver, isLive, LIVE, remaining, type State } from './state.ts';
 
 /** Ce que chacun voit de la ville. Aucune autre partie du code ne décide de ce qui sort. */
-/** Au-delà, une tuile serait illisible et lourde à transmettre. */
-const MOST_CARS = 80;
-export type CityTiles = { now: number; clients: Map<string, ClientTile>; drivers: Map<string, DriverTile> };
+/** Au-delà, une tuile de six kilomètres serait illisible, et lourde pour un forfait mobile. */
+const MOST = { cars: 40, directions: 20 };
+export type CityTiles = {
+  now: number;
+  clients: Map<string, ClientTile>;
+  drivers: Map<string, DriverTile>;
+  /** Alvéoles où l'on cherche une voiture. Lues par chaque chauffeur libre, donc préparées une fois pour tous. */
+  hot: { at: Point; searching: number; requesting: number }[];
+};
 export const emptyTile = (role: 'client' | 'driver', tile: string): ClientTile | DriverTile =>
   role === 'client' ? { role, tile, cars: [], directions: [], places: [] } : { role, tile, cells: [], totals: [0, 0, 0, 0] };
 
@@ -43,15 +57,22 @@ export function drawCity(s: State, now: number): CityTiles {
     if (p.state === 'off' || p.state === 'pause' || !isLive(p, now)) continue;
     const car = publicCar(s, p, now);
     if (car) {
-      const { cars } = forClients(tileOf({ lon: car[1], lat: car[2] }));
-      if (cars.length < MOST_CARS) cars.push(car);
+      const { cars } = forClients(car.tile);
+      if (cars.length < MOST.cars) cars.push(car.car);
     }
     const d = publicDirection(s, p);
-    if (d) for (const t of new Set(d.line.map(([lon, lat]) => tileOf({ lon, lat })))) forClients(t).directions.push(d);
+    if (d)
+      for (const t of p.direction?.tiles ?? []) {
+        const { directions } = forClients(t);
+        if (directions.length < MOST.directions) directions.push(d);
+      }
   }
   for (const place of s.options.places ?? []) forClients(tileOf({ lon: place.at[0], lat: place.at[1] })).places.push(place);
+  const hot: CityTiles['hot'] = [];
   for (const [cell, [present, searching, requesting]] of demand) {
-    const t = forDrivers(tileOf(cellCenter(cell)));
+    const at = cellCenter(cell);
+    if (searching || requesting) hot.push({ at, searching, requesting });
+    const t = forDrivers(tileOf(at));
     // Sous cinq personnes, un nombre pourrait désigner quelqu'un : il n'est pas publié par alvéole.
     const shown: DemandCell = [cell, present >= LIVE.minCrowd ? present : 0, searching, requesting];
     if (shown[1] || searching || requesting) t.cells.push(shown);
@@ -59,24 +80,33 @@ export function drawCity(s: State, now: number): CityTiles {
     t.totals[1] += searching;
     t.totals[2] += requesting;
   }
-  return { now, clients, drivers };
+  return { now, clients, drivers, hot };
 }
 
-function publicCar(s: State, d: Driver, now: number): PublicCar | null {
+/**
+ * Voiture telle que la ville la montre : sans nom, et avec vingt secondes de retard pour un VTC.
+ * Sa place est calculée entre deux mesures, à l'instant exact du retard : elle avance donc d'un pas régulier.
+ */
+function publicCar(s: State, d: Driver, now: number): { tile: string; car: PublicCar } | null {
   const { display } = s.options;
   if (display === 'directions' && !d.profile.taxi) return null;
-  const ride = d.rideId ? s.rides.get(d.rideId) : null;
-  const at = d.at as Point;
-  // Une voiture en course ne trahit ni l'adresse de départ ni celle d'arrivée.
-  if (ride && (distanceM(at, ride.from) < LIVE.blurM || distanceM(at, ride.to) < LIVE.blurM)) return null;
   const taxiFree = !!d.profile.taxi && (d.state === 'free' || d.state === 'return');
-  const late = display === 'exact' || taxiFree ? 0 : LIVE.delay * 1000;
+  const t = now - (display === 'exact' || taxiFree ? 0 : LIVE.delay * 1000);
   const { trail } = d;
   let i = trail.length - 1;
-  while (i > 0 && trail[i].t > now - late) i--;
-  if (!trail[i]) return null;
-  const next = trail[i + 1] ?? aheadOf(s, d);
-  return [d.alias, ...ll(trail[i]), ...ll(next), d.profile.car.electric ? 1 : 0, taxiFree ? 1 : 0];
+  while (i > 0 && trail[i].t > t) i--;
+  const a = trail[i];
+  // Un chauffeur qui vient de se connecter n'a pas encore de position assez ancienne : il n'est pas montré.
+  if (!a || a.t > t) return null;
+  const b = trail[i + 1];
+  const k = b ? (t - a.t) / Math.max(1, b.t - a.t) : 0;
+  const at = b ? { lon: a.lon + (b.lon - a.lon) * k, lat: a.lat + (b.lat - a.lat) * k } : a;
+  // Une voiture ne trahit ni l'adresse de départ ni celle d'arrivée, pendant la course comme juste après.
+  if (d.veil && now < d.veil.until && d.veil.ends.some((end) => distanceM(at, end) < LIVE.blurM)) return null;
+  const { tile, x, y } = inTile(at);
+  const toward = b && (b.lon !== a.lon || b.lat !== a.lat) ? b : aheadOf(s, d);
+  const heading = headingOf([at.lon, at.lat], [toward.lon, toward.lat]);
+  return { tile, car: [d.alias, x, y, heading, (d.profile.car.electric ? ELECTRIC : 0) + (taxiFree ? TAXI_FREE : 0)] };
 }
 
 function publicDirection(s: State, d: Driver): PublicDirection | null {

@@ -36,6 +36,7 @@ export async function openLive(deps: { server: Server; platform: Platform; confi
   const world = new World({
     realm: 'real',
     display: config.display,
+    rhythm: 3,
     id: randomId,
     route: (a, b, done) => {
       geo

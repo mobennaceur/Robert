@@ -224,13 +224,10 @@ describe('Monde réel par WebSocket', { skip }, () => {
     await good(c.order({ kind: 'search', from: exact, to: ITALIE }));
     await good(c.order({ kind: 'request' }));
     await d.until(() => d.driver.requests.length, 'la demande');
-    await new Promise((ok) => setTimeout(ok, 1_200));
+    const counted = () => [...d.tiles.values()].some((t) => t.role === 'driver' && t.totals[2] === 1);
+    await d.until(counted, 'la demande comptée dans son secteur');
     const seen = d.raw.join('');
     assert.equal(seen.includes('Rue très précise') || seen.includes('48.876512') || seen.includes('2.358587'), false);
-    assert.ok(
-      [...d.tiles.values()].some((t) => t.role === 'driver' && t.totals[2] === 1),
-      'la demande est comptée dans son secteur',
-    );
     await good(c.order({ kind: 'cancel' }));
     c.close();
     d.close();

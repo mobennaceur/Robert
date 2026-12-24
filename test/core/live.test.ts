@@ -1,8 +1,18 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { type Address, distanceM, type Point } from '../../core/domain/geo.ts';
-import { cellCenter, cellOf, tileOf, tilesIn } from '../../core/live/grid.ts';
-import type { CityTile, ClientView, DriverView, Order, Place, Profile, RouteInfo } from '../../core/live/protocol.ts';
+import { cellCenter, cellOf, fromTile, headingOf, inTile, tileOf, tilesIn } from '../../core/live/grid.ts';
+import { Nearby } from '../../core/live/nearby.ts';
+import {
+  type CityTile,
+  type ClientView,
+  type DriverView,
+  type Order,
+  type Place,
+  type Profile,
+  type RouteInfo,
+  TAXI_FREE,
+} from '../../core/live/protocol.ts';
 import { Track } from '../../core/live/track.ts';
 import { LIVE, World, type WorldOptions } from '../../core/live/world.ts';
 
@@ -90,6 +100,50 @@ const tiles = (w: ReturnType<typeof city>, role: 'client' | 'driver', around: Po
   tilesIn([around.lon - 0.12, around.lat - 0.06, around.lon + 0.12, around.lat + 0.06], 40).map((t) =>
     w.world.city(role, t, w.now),
   );
+/** Voitures montrées aux clients autour d'un point, avec leurs coordonnées relues comme le fait un téléphone. */
+const carsNear = (w: ReturnType<typeof city>, around: Point) =>
+  (tiles(w, 'client', around) as Extract<CityTile, { role: 'client' }>[]).flatMap((t) =>
+    t.cars.map(([id, x, y, heading, marks]) => {
+      const [lon, lat] = fromTile(t.tile, x, y);
+      return { id, lon, lat, heading, marks };
+    }),
+  );
+
+test('une position écrite dans sa tuile se relit à deux mètres près, et le cap suit la route', () => {
+  for (const p of [MARTYRS, ITALIE, { lon: 5.3745, lat: 43.2951 }, { lon: -4.4861, lat: 48.3904 }]) {
+    const { tile, x, y } = inTile(p);
+    assert.equal(tile, tileOf(p));
+    const [lon, lat] = fromTile(tile, x, y);
+    assert.ok(distanceM(p, { lon, lat }) < 2);
+  }
+  assert.equal(headingOf([2.35, 48.85], [2.35, 48.86]), 0);
+  assert.equal(headingOf([2.35, 48.85], [2.36, 48.85]), 90);
+  assert.equal(headingOf([2.35, 48.85], [2.34, 48.85]), 270);
+});
+
+test('la recherche par voisinage trouve exactement les mêmes personnes qu’un parcours complet', () => {
+  let seed = 9;
+  const random = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+  const book = new Nearby<{ lon: number; lat: number }>();
+  const all = Array.from({ length: 800 }, () => ({ lon: 2.1 + random() * 0.5, lat: 48.7 + random() * 0.3 }));
+  for (const p of all) book.put(p, p);
+  // Un quart se déplace, un quart part.
+  for (const [i, p] of all.entries())
+    if (i % 4 === 0) {
+      p.lon += 0.05;
+      book.put(p, p);
+    } else if (i % 4 === 1) book.remove(p);
+  const left = all.filter((_, i) => i % 4 !== 1);
+  assert.equal(book.size, left.length);
+  for (let k = 0; k < 40; k++) {
+    const from = { lon: 2.1 + random() * 0.5, lat: 48.7 + random() * 0.3 };
+    const near = (list: Point[]) => new Set(list.filter((p) => distanceM(p, from) <= 3_700));
+    assert.deepEqual(near(book.around(from, 3_700)), near(left));
+  }
+});
 
 test('une alvéole ne permet pas de retrouver un point, et deux points voisins la partagent', () => {
   const c = cellOf(MARTYRS);
@@ -172,11 +226,39 @@ test('avant une réservation, une voiture n’a ni nom, ni disponibilité, ni po
   const far = { lon: NORD.lon + 0.004, lat: NORD.lat };
   w.pass(30, { d1: NORD, c1: MARTYRS });
   w.pass(5, { d1: far, c1: MARTYRS });
-  const cars = (tiles(w, 'client', NORD) as Extract<CityTile, { role: 'client' }>[]).flatMap((t) => t.cars);
+  const cars = carsNear(w, NORD);
   assert.equal(cars.length, 1);
-  assert.notEqual(cars[0][0], 'd1');
-  assert.ok(Math.abs(cars[0][1] - NORD.lon) < 1e-4, 'la position publiée a vingt secondes de retard');
-  assert.equal(cars[0][6], 0);
+  assert.notEqual(cars[0].id, 'd1');
+  assert.ok(distanceM(cars[0], NORD) < 5, 'la position publiée a vingt secondes de retard');
+  assert.equal(cars[0].marks & TAXI_FREE, 0, 'sa disponibilité n’est pas dite');
+});
+
+test('un chauffeur qui vient de se connecter n’est montré qu’après vingt secondes', () => {
+  const w = city();
+  w.driver('d1', NORD);
+  assert.equal(carsNear(w, NORD).length, 0);
+  w.pass(19, { d1: NORD });
+  assert.equal(carsNear(w, NORD).length, 0);
+  w.pass(2, { d1: NORD });
+  assert.equal(carsNear(w, NORD).length, 1);
+});
+
+test('une voiture publiée avance d’un pas régulier entre deux mesures espacées', () => {
+  const w = city();
+  w.driver('d1', NORD);
+  const step = 0.0006;
+  // Une mesure toutes les cinq secondes, comme un téléphone qui ménage sa batterie.
+  for (let i = 1; i <= 8; i++) {
+    w.pass(5);
+    w.world.position('d1', { lon: NORD.lon + step * i, lat: NORD.lat }, w.now);
+  }
+  const seen: number[] = [];
+  for (let i = 0; i < 5; i++) {
+    w.pass(1);
+    seen.push(carsNear(w, NORD)[0].lon);
+  }
+  const gaps = seen.slice(1).map((lon, i) => lon - seen[i]);
+  for (const g of gaps) assert.ok(Math.abs(g - step / 5) < 3e-5, `pas de ${g}`);
 });
 
 test('le réglage « directions » ne montre aucune voiture, sauf un taxi libre', () => {
@@ -185,8 +267,8 @@ test('le réglage « directions » ne montre aucune voiture, sauf un taxi libre'
   w.driver('d2', NORD, { ...nadia, name: 'Sam', taxi: true } as Profile);
   const all = tiles(w, 'client', NORD) as Extract<CityTile, { role: 'client' }>[];
   assert.deepEqual(
-    all.flatMap((t) => t.cars).map((c) => c[6]),
-    [1],
+    all.flatMap((t) => t.cars).map((c) => c[4] & TAXI_FREE),
+    [TAXI_FREE],
   );
   const lines = all.flatMap((t) => t.directions);
   assert.ok(lines.length >= 1);
@@ -406,7 +488,7 @@ test('une voiture en course disparaît près des adresses de son client', () => 
   w.ok('d1', { kind: 'take', requestId: w.d('d1').requests[0].id });
   w.ok('d1', { kind: 'here' });
   w.ok('d1', { kind: 'start' });
-  const cars = () => (tiles(w, 'client', MARTYRS) as Extract<CityTile, { role: 'client' }>[]).flatMap((t) => t.cars).length;
+  const cars = () => carsNear(w, MARTYRS).length;
   w.pass(1, { d1: MARTYRS });
   assert.equal(cars(), 0);
   const middle = { lon: (MARTYRS.lon + ITALIE.lon) / 2, lat: (MARTYRS.lat + ITALIE.lat) / 2 };
@@ -414,6 +496,26 @@ test('une voiture en course disparaît près des adresses de son client', () => 
   w.world.position('d1', middle, w.now);
   w.pass(1);
   assert.equal(cars(), 1);
+});
+
+test('après la dépose, la voiture reste cachée tant qu’elle est devant l’adresse', () => {
+  const w = city({ display: 'exact' });
+  w.driver('d1', MARTYRS);
+  w.client('c1');
+  w.search('c1');
+  w.ok('c1', { kind: 'request', driverId: 'd1' });
+  w.ok('d1', { kind: 'take', requestId: w.d('d1').requests[0].id });
+  for (const kind of ['here', 'start', 'finish'] as const) w.ok('d1', { kind });
+  w.pass(200, { d1: ITALIE, c1: ITALIE });
+  assert.equal(carsNear(w, ITALIE).length, 1, 'le voile est levé après trois minutes');
+
+  w.ok('c1', { kind: 'search', from: ITALIE, to: MARTYRS });
+  w.ok('c1', { kind: 'request', driverId: 'd1' });
+  w.ok('d1', { kind: 'take', requestId: w.d('d1').requests[0].id });
+  for (const kind of ['here', 'start', 'finish'] as const) w.ok('d1', { kind });
+  w.pass(1);
+  assert.equal(w.d('d1').state, 'free');
+  assert.equal(carsNear(w, ITALIE).length, 0, 'la course est finie, l’adresse reste cachée');
 });
 
 test('un chauffeur qui rend la course relance la recherche du client, sans lui', () => {

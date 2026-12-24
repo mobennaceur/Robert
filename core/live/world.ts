@@ -1,6 +1,7 @@
 import { distanceM, type Point, roughRoute } from '../domain/geo.ts';
-import { cellCenter } from './grid.ts';
+import { tileOf } from './grid.ts';
 import { fare, lookingAlong, near, netOf, proposals, requestsFor } from './market.ts';
+import { Nearby } from './nearby.ts';
 import type {
   CityTile,
   ClientView,
@@ -35,7 +36,7 @@ import { Track } from './track.ts';
 export { LIVE, type WorldOptions } from './state.ts';
 
 /** Vingt kilomètres à l'heure sur un trajet rallongé d'un tiers par les rues. */
-const roughMinutes = (a: Point, b: Point) => (distanceM(a, b) * 1.35) / 333;
+const MIN_PER_KM = 1.35 * 3;
 const rough = (a: Point, b: Point): RouteInfo => {
   const r = roughRoute(a, b);
   return { line: r.line, meters: Math.max(1, r.distanceM), seconds: Math.max(1, r.durationS), estimated: true };
@@ -54,8 +55,14 @@ export class World implements State {
   readonly rides = new Map<string, Ride>();
   /** Paires « client|chauffeur » qui ont déjà fait une course ensemble. */
   readonly met = new Set<string>();
-  readonly minutes: (a: Point, b: Point) => number;
+  readonly drivers = new Nearby<Driver>();
+  readonly seekers = new Nearby<Client>();
+  readonly reachM: number;
+  private minPerKm: number;
   private changed = new Set<string>();
+  /** Personnes à mettre à jour au prochain battement : dix événements dans la même seconde ne coûtent qu'un calcul. */
+  private soon = new Set<string>();
+  private beats = 0;
   private steps: RideStep[] = [];
   private counter = 0;
   /** Aides de lieux déjà utilisées : « lieu|client » et le jour. */
@@ -66,8 +73,10 @@ export class World implements State {
   constructor(options: WorldOptions) {
     this.options = options;
     this.random = options.random ?? Math.random;
-    this.minutes = options.minutes ?? roughMinutes;
+    this.minPerKm = options.minPerKm ?? MIN_PER_KM;
+    this.reachM = (LIVE.maxWaitMin / this.minPerKm) * 1000;
   }
+  minutes = (a: Point, b: Point) => (distanceM(a, b) / 1000) * this.minPerKm;
 
   // Présence
 
@@ -82,7 +91,18 @@ export class World implements State {
       return;
     }
     if (known) this.leave(id);
-    const person = { id, joined: now, seen: now, at: null, fixT: 0, heading: null, notice: null, last: null, rideId: null };
+    const person = {
+      id,
+      joined: now,
+      seen: now,
+      at: null,
+      fixT: 0,
+      heading: null,
+      notice: null,
+      last: null,
+      rideId: null,
+      slot: ++this.counter,
+    };
     if (profile.role === 'client')
       this.people.set(id, { ...person, role: 'client', profile, state: 'present', search: null, requestId: null });
     else
@@ -96,6 +116,7 @@ export class World implements State {
         trail: [],
         passed: new Set(),
         day: { net: 0, rides: 0, returns: 0, onlineS: 0, emptyM: 0, paidM: 0 },
+        veil: null,
       });
     this.touch(id);
   }
@@ -108,10 +129,16 @@ export class World implements State {
   leave(id: string): void {
     const p = this.people.get(id);
     if (!p || p.rideId) return;
-    if (p.role === 'client') this.dropRequest(p);
-    else this.freeRequests(id);
+    if (p.role === 'client') {
+      this.dropRequest(p);
+      this.seekers.remove(p);
+    } else {
+      this.freeRequests(id);
+      this.drivers.remove(p);
+    }
     this.people.delete(id);
     this.changed.delete(id);
+    this.soon.delete(id);
   }
 
   alive(id: string, now: number): void {
@@ -135,12 +162,13 @@ export class World implements State {
     if (p.role === 'driver') {
       p.trail.push({ t: now, lon: at.lon, lat: at.lat });
       while (p.trail.length > 2 && p.trail[1].t < now - LIVE.delay * 1000 - 10_000) p.trail.shift();
+      this.settle(p);
       const ride = p.rideId ? this.rides.get(p.rideId) : null;
       if (ride) this.advance(ride, p, now);
       else if (p.direction && distanceM(at, p.direction.to) < LIVE.meetM) {
         this.driverOrder(p, { kind: 'closeReturn' }, now);
         this.tell(p.id, 'Vous êtes à destination. Votre retour est fermé.');
-      } else if (p.direction?.line && new Track(p.direction.line).nearest([at.lon, at.lat]).offM > 120) this.aim(p);
+      } else if (p.direction?.track && p.direction.track.nearest([at.lon, at.lat]).offM > 120) this.aim(p);
     }
     return true;
   }
@@ -171,22 +199,20 @@ export class World implements State {
         if (distanceM(o.from, o.to) < 200) return no('Le départ et l’arrivée sont au même endroit.');
         this.dropRequest(c);
         const { from, to } = o;
-        c.search = {
+        this.turn(c, 'search', {
           from,
           to,
           route: route ?? rough(from, to),
           since: now,
           sponsor: this.sponsorFor(c.id, to, now),
           refused: new Set(),
-        };
-        c.state = 'search';
+        });
         return yes;
       }
       case 'forget': {
         if (ride) return no('Une course est déjà en cours.');
         this.dropRequest(c);
-        c.search = null;
-        c.state = 'present';
+        this.turn(c, 'present', null);
         return yes;
       }
       case 'request':
@@ -194,7 +220,7 @@ export class World implements State {
       case 'cancel': {
         if (c.state === 'request') {
           this.dropRequest(c);
-          c.state = 'search';
+          this.turn(c, 'search');
           return yes;
         }
         if (!ride || (ride.state !== 'approach' && ride.state !== 'arrived')) return no('Il n’y a rien à annuler.');
@@ -248,7 +274,7 @@ export class World implements State {
     };
     this.requests.set(r.id, r);
     c.requestId = r.id;
-    c.state = 'request';
+    this.turn(c, 'request');
     this.warn(r);
     return yes;
   }
@@ -262,7 +288,7 @@ export class World implements State {
         if (ride) return no('Une course est en cours.');
         if (!d.at) return no('Votre position est inconnue. Autorisez la localisation.');
         d.state = d.direction ? 'return' : 'free';
-        this.refreshSearches();
+        this.stir(d);
         return yes;
       case 'offline':
       case 'pause':
@@ -270,7 +296,7 @@ export class World implements State {
         d.state = o.kind === 'pause' ? 'pause' : 'off';
         d.direction = null;
         this.freeRequests(d.id);
-        this.refreshSearches();
+        this.stir(d);
         return yes;
       case 'openReturn':
         if (!d.at) return no('Votre position est inconnue. Autorisez la localisation.');
@@ -278,17 +304,18 @@ export class World implements State {
           to: o.to,
           discount: Math.min(0.5, Math.max(0, o.discount)),
           maxDetourMin: Math.min(30, Math.max(0, o.maxDetourMin)),
-          line: null,
+          track: null,
           shown: null,
+          tiles: [],
         };
         if (!ride) d.state = 'return';
         this.aim(d);
-        this.refreshSearches();
+        this.stir(d);
         return yes;
       case 'closeReturn':
         d.direction = null;
         if (d.state === 'return') d.state = 'free';
-        this.refreshSearches();
+        this.stir(d);
         return yes;
       case 'take': {
         const r = this.requests.get(o.requestId);
@@ -331,16 +358,20 @@ export class World implements State {
 
   /** À appeler chaque seconde. */
   tick(now: number, elapsedS = 1): void {
+    const rhythm = this.options.rhythm ?? 1;
+    this.beats++;
+    for (const id of this.soon) this.changed.add(id);
+    this.soon.clear();
     for (const p of this.people.values()) {
       if (p.role === 'driver') {
         if (p.state !== 'off' && p.state !== 'pause') p.day.onlineS += elapsedS;
       } else if (p.state === 'search' && p.search && now - p.search.since > LIVE.search * 1000) {
-        p.search = null;
-        p.state = 'present';
+        this.turn(p, 'present', null);
         this.touch(p.id);
       }
       if (now - p.seen > LIVE.presence * 1000 && !p.rideId) this.leave(p.id);
-      else if (p.role === 'driver' ? p.state !== 'off' : p.state !== 'present') this.touch(p.id);
+      else if ((p.slot + this.beats) % rhythm === 0 && (p.role === 'driver' ? p.state !== 'off' : p.state !== 'present'))
+        this.touch(p.id);
     }
     for (const r of [...this.requests.values()]) if (now >= r.expiresAt) this.unanswered(r);
     for (const r of [...this.rides.values()])
@@ -401,7 +432,7 @@ export class World implements State {
         to: open.to,
         discount: open.discount,
         maxDetourMin: open.maxDetourMin,
-        line: open.line,
+        line: open.track?.line ?? null,
         seenBy: lookingAlong(this, d),
       },
       hint,
@@ -488,14 +519,15 @@ export class World implements State {
     this.rides.set(ride.id, ride);
     c.requestId = null;
     c.rideId = ride.id;
-    c.state = 'ride';
+    this.turn(c, 'ride');
     d.rideId = ride.id;
     d.state = 'approach';
+    d.veil = { ends: [r.from, r.to], until: Number.POSITIVE_INFINITY };
     this.step(ride, 'approach', now);
     this.guide(ride, from);
     this.freeRequests(d.id);
     this.tell(c.id, `${d.profile.name} arrive.`);
-    this.refreshSearches();
+    this.stir(d);
   }
   /** Trajet d'approche par les rues, demandé à l'hôte. */
   private guide(ride: Ride, from: Point) {
@@ -516,9 +548,10 @@ export class World implements State {
     if (!direction || !from) return;
     this.options.route?.(from, direction.to, (route) => {
       if (d.direction !== direction) return;
-      const track = new Track(route.line);
-      direction.line = route.line.length > 1 ? route.line : null;
-      direction.shown = track.meters > 2 * LIVE.blurM ? new Track(track.slice(LIVE.blurM, track.meters)) : null;
+      const track = route.line.length > 1 ? new Track(route.line) : null;
+      direction.track = track;
+      direction.shown = track && track.meters > 2 * LIVE.blurM ? new Track(track.slice(LIVE.blurM, track.meters)) : null;
+      direction.tiles = [...new Set((direction.shown?.line ?? []).map(([lon, lat]) => tileOf({ lon, lat })))];
       this.touch(d.id);
     });
   }
@@ -603,16 +636,17 @@ export class World implements State {
       }
       d.rideId = null;
       d.state = d.direction ? 'return' : 'free';
+      if (d.veil) d.veil.until = now + LIVE.veil * 1000;
+      this.settle(d);
       if (state === 'cancelled') this.aim(d);
+      this.stir(d);
     }
     if (c) {
       c.last = end(d?.profile.name ?? '');
       c.rideId = null;
-      c.search = null;
-      c.state = 'present';
+      this.turn(c, 'present', null);
     }
     this.rides.delete(ride.id);
-    this.refreshSearches();
   }
   /** Le chauffeur ne peut plus venir : la recherche du client reprend aussitôt, sans lui. */
   private giveBack(ride: Ride, d: Driver, now: number): void {
@@ -620,9 +654,8 @@ export class World implements State {
     const search = c?.search;
     this.close(ride, 'cancelled', now);
     if (!c || !search) return;
-    c.search = { ...search, since: now };
-    c.search.refused.add(d.id);
-    c.state = 'search';
+    search.refused.add(d.id);
+    this.turn(c, 'search', { ...search, since: now });
     this.tell(c.id, `${d.profile.name} ne peut plus venir. Voici qui peut le remplacer.`);
   }
   private step(ride: Ride, state: RideState, now: number): void {
@@ -630,6 +663,8 @@ export class World implements State {
     ride.at[state] = now;
     const { id, clientId, driverId, kind, from, to, route, price, sponsor, signal } = ride;
     this.steps.push({ id, state, at: now, clientId, driverId, kind, from, to, route, price, sponsor, signal });
+    const d = this.people.get(driverId);
+    if (d?.role === 'driver') this.settle(d);
     this.touch(clientId);
     this.touch(driverId);
   }
@@ -658,6 +693,8 @@ export class World implements State {
     c.search = { from: saved.from, to: saved.to, route: saved.route, since: now, sponsor: saved.sponsor, refused: new Set() };
     d.rideId = saved.id;
     d.state = saved.state === 'approach' ? 'approach' : saved.state === 'arrived' ? 'arrived' : 'ride';
+    d.veil = { ends: [saved.from, saved.to], until: Number.POSITIVE_INFINITY };
+    this.settle(d);
   }
 
   // Outils
@@ -684,7 +721,7 @@ export class World implements State {
     const c = this.people.get(r.clientId) as Client | undefined;
     if (!c) return;
     c.requestId = null;
-    c.state = 'search';
+    this.turn(c, 'search');
     if (r.driverId) {
       c.search?.refused.add(r.driverId);
       this.tell(c.id, `${r.proposal?.name ?? 'Ce chauffeur'} n’est pas disponible.`);
@@ -694,11 +731,28 @@ export class World implements State {
   private warn(r: Request): void {
     if (r.driverId) this.touch(r.driverId);
     else
-      for (const p of this.people.values())
-        if (p.role === 'driver' && (p.state === 'free' || p.state === 'return')) this.touch(p.id);
+      for (const d of this.drivers.around(r.from, this.reachM)) if (d.state === 'free' || d.state === 'return') this.touch(d.id);
   }
-  private refreshSearches(): void {
-    for (const p of this.people.values()) if (p.role === 'client' && p.state === 'search') this.touch(p.id);
+  /** Un chauffeur devient libre, change de direction ou ne l'est plus : ceux qui cherchent alentour reverront leurs choix. */
+  private stir(d: Driver): void {
+    const at = this.startOf(d);
+    if (at) for (const c of this.seekers.around(at, this.reachM)) this.soon.add(c.id);
+  }
+  /** Point d'où le chauffeur repartira : l'arrivée de la course qu'il termine, sinon sa position. */
+  private startOf(d: Driver): Point | null {
+    const ride = d.rideId ? this.rides.get(d.rideId) : null;
+    return ride && (ride.state === 'onboard' || ride.state === 'door') ? ride.to : d.at;
+  }
+  private settle(d: Driver): void {
+    const at = this.startOf(d);
+    if (at) this.drivers.put(d, at);
+  }
+  /** Seule porte d'entrée pour changer la situation d'un client : le rangement des recherches suit toujours. */
+  private turn(c: Client, state: Client['state'], search: Client['search'] = c.search): void {
+    c.state = state;
+    c.search = search;
+    if (state === 'search' && search) this.seekers.put(c, search.from);
+    else this.seekers.remove(c);
   }
   private tell(id: string, text: string): void {
     const p = this.people.get(id);
@@ -719,18 +773,16 @@ export class World implements State {
   private busiest(d: Driver, now: number, withinMin = 10): DriverView['hint'] {
     if (!d.at) return null;
     if (this.drawn?.now !== now) this.drawn = drawCity(this, now);
-    let best: { hint: DriverView['hint']; score: number } = { hint: null, score: 0 };
-    for (const tile of this.drawn.drivers.values())
-      for (const [cell, , searching, requesting] of tile.cells) {
-        const n = searching + requesting;
-        if (!n) continue;
-        const center = cellCenter(cell);
-        const minutes = this.minutes(d.at, center);
-        const score = (searching + 2 * requesting) / (4 + minutes);
-        if (minutes <= withinMin && score > best.score)
-          best = { hint: { at: ll(center), searching: n, minutes: Math.max(1, Math.round(minutes)) }, score };
-      }
-    return best.hint;
+    let best: DriverView['hint'] = null;
+    let top = 0;
+    for (const { at, searching, requesting } of this.drawn.hot) {
+      const minutes = this.minutes(d.at, at);
+      const score = (searching + 2 * requesting) / (4 + minutes);
+      if (minutes > withinMin || score <= top) continue;
+      top = score;
+      best = { at: ll(at), searching: searching + requesting, minutes: Math.max(1, Math.round(minutes)) };
+    }
+    return best;
   }
 }
 const day = (now: number) => new Date(now).toISOString().slice(0, 10);

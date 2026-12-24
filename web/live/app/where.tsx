@@ -4,10 +4,16 @@ import { findPlaces, PLACES } from '../../../core/live/places.ts';
 import { draft, here, mine, role, say, searchRide, show, standAt, type View, view, world } from '../state/app.ts';
 import { type Found, inParis, nameOf, recents, remember, search, split } from '../state/where.ts';
 import { Act, Dock } from '../ui/dock.tsx';
+import { holdKeyboard } from '../ui/keyboard.ts';
 import { Head } from '../ui/parts.tsx';
 import { map } from './stage.tsx';
 
 type Field = Extract<View, { name: 'where' }>['field'];
+/** Ouvre la recherche, clavier compris. À appeler dans le geste même de la personne. */
+export function askWhere(field: Field) {
+  holdKeyboard();
+  show({ name: 'where', field });
+}
 export const FIRST = ['Gare de Lyon', 'Place d’Italie', 'Trocadéro', 'Porte de Versailles', 'Place de la Nation'];
 const somewhere = () => PLACES.filter((p) => FIRST.includes(p.label));
 const allowed = (a: Point) => world.value !== 'simulation' || inParis(a);
@@ -41,11 +47,7 @@ export function Where({ field, spot }: { field: Field; spot?: string }) {
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const trip = field === 'from' || field === 'to';
-  useEffect(() => {
-    setText('');
-    setFound(null);
-    input.current?.focus({ preventScroll: true });
-  }, [field]);
+  useEffect(() => input.current?.focus({ preventScroll: true }), []);
   useEffect(() => {
     if (text.trim().length < 2) {
       setFound(null);
@@ -84,7 +86,7 @@ export function Where({ field, spot }: { field: Field; spot?: string }) {
         onInput={(e) => setText(e.currentTarget.value)}
       />
     ) : (
-      <button type="button" class="champ" onClick={() => show({ name: 'where', field: which })}>
+      <button type="button" class="champ" onClick={() => askWhere(which)}>
         {value ? split(value.label)[0] : label}
       </button>
     );

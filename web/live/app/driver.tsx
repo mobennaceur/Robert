@@ -11,6 +11,7 @@ import { clock, initial, kilometers, lasting, minutes, plural, round } from '../
 import { closed, Reach, Stale } from './client.tsx';
 import { demand, openRequest } from './picture.ts';
 import { dayBook } from './trips.tsx';
+import { askWhere } from './where.tsx';
 
 const short = (label: string) => split(label)[0];
 const home = () => {
@@ -357,7 +358,7 @@ export function ReturnSheet() {
     return (
       <Dock tone="froid" lit={0.2} label="Retour">
         <Head title="Où rentrez-vous le soir ?" onClose={() => show(null)} />
-        <Act tone="froid" onClick={() => show({ name: 'where', field: 'home' })}>
+        <Act tone="froid" onClick={() => askWhere('home')}>
           Indiquer mon adresse de base
         </Act>
       </Dock>

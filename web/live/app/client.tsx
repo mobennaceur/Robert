@@ -30,7 +30,7 @@ import { secondsTo, useNow } from '../ui/parts.tsx';
 import { car, clock, euros, initial, minutes, plural } from '../ui/words.ts';
 import { selected, waysSeen } from './picture.ts';
 import { Story } from './story.tsx';
-import { FIRST } from './where.tsx';
+import { askWhere, FIRST } from './where.tsx';
 
 const short = (label: string) => split(label)[0];
 
@@ -38,7 +38,7 @@ const short = (label: string) => split(label)[0];
 function leaveFor(to: Address) {
   if (here.value) return void searchRide(here.value, to);
   draft.value = { from: null, to };
-  show({ name: 'where', field: 'from' });
+  askWhere('from');
 }
 
 /** Accueil : une phrase sur la ville, une question. */
@@ -68,7 +68,7 @@ function Home() {
         )}
       </p>
       <Dock tone="chaud" lit={0.1} label="Destination">
-        <button type="button" class="question" onClick={() => show({ name: 'where', field: 'to' })}>
+        <button type="button" class="question" onClick={() => askWhere('to')}>
           Où allez-vous ?
         </button>
         <div class="lieux">

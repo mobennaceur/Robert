@@ -127,7 +127,7 @@ class Together(Case):
         expect(host.page.get_by_role('img', name='Code d’invitation')).to_be_visible(timeout=20_000)
         self.tap(host, 'Envoyer le lien')
         link = host.shared()['url']
-        self.assertRegex(link, r'#/salon/[\w-]{16}\.0\.[\w-]{87}$')
+        self.assertRegex(link, r'#/salon/[\w-]{16}\.[\w-]+\.[\w-]{87}$')
 
         guest = self.person('client', NORD, None, {**kept, 'moi': json.dumps({'car': CAR})})
         guest.page.goto(link)

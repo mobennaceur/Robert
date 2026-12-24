@@ -1,4 +1,5 @@
 import type { Address, Line, Point } from '../domain/geo.ts';
+import type { Nearby } from './nearby.ts';
 import type {
   ClientView,
   Display,
@@ -31,6 +32,8 @@ export const LIVE = {
   /** Distance cachée au début d'une direction, et autour des adresses d'une course en cours. */
   blurM: 280,
   meetM: 150,
+  /** Après une course, temps pendant lequel la voiture reste cachée près des deux adresses. */
+  veil: 180,
   costPerKm: 18,
 } as const;
 
@@ -44,6 +47,8 @@ export type Person = {
   heading: number | null;
   notice: { id: number; text: string } | null;
   last: RideEnd | null;
+  /** Rang d'arrivée : il répartit les rafraîchissements dans le temps. */
+  slot: number;
 };
 export type Client = Person & {
   role: 'client';
@@ -57,13 +62,23 @@ export type Driver = Person & {
   role: 'driver';
   profile: Extract<Profile, { role: 'driver' }>;
   state: DriverView['state'];
-  /** `shown` : le tracé public, amputé de son début. */
-  direction: { to: Address; discount: number; maxDetourMin: number; line: Line | null; shown: Track | null } | null;
+  direction: Direction | null;
   rideId: string | null;
   alias: string;
   trail: Fix[];
   passed: Set<string>;
   day: DriverView['day'];
+  /** Adresses de la course en cours, ou de la dernière : la voiture n'y est pas montrée. */
+  veil: { ends: Point[]; until: number } | null;
+};
+export type Direction = {
+  to: Address;
+  discount: number;
+  maxDetourMin: number;
+  track: Track | null;
+  /** Tracé public, amputé de son début, et tuiles qu'il traverse. */
+  shown: Track | null;
+  tiles: string[];
 };
 export type Request = {
   id: string;
@@ -119,8 +134,10 @@ export type WorldOptions = {
   display: Display;
   /** Calcul d'un trajet d'approche : immédiat avec le réseau embarqué, différé avec un service. En attendant, une estimation sert. */
   route?: (from: Point, to: Point, done: (route: RouteInfo) => void) => void;
-  /** Durée rapide entre deux points, pour comparer des dizaines de chauffeurs. */
-  minutes?: (a: Point, b: Point) => number;
+  /** Minutes par kilomètre à vol d'oiseau, pour comparer des dizaines de chauffeurs sans calculer d'itinéraire. */
+  minPerKm?: number;
+  /** Battements entre deux rafraîchissements de fond. Un sur un téléphone, trois sur un serveur qui en sert des milliers. */
+  rhythm?: number;
   random?: () => number;
   /** Identifiant d'une course ou d'une demande. Sur un serveur, celui de la base. */
   id?: () => string;
@@ -134,6 +151,12 @@ export type State = {
   readonly requests: Map<string, Request>;
   readonly rides: Map<string, Ride>;
   readonly met: Set<string>;
+  /** Chauffeurs, rangés au point d'où ils repartiront. */
+  readonly drivers: Nearby<Driver>;
+  /** Clients en recherche, rangés à leur lieu de départ. */
+  readonly seekers: Nearby<Client>;
+  /** Distance parcourue en quinze minutes, le plus loin qu'une voiture est proposée. */
+  readonly reachM: number;
   minutes(a: Point, b: Point): number;
 };
 

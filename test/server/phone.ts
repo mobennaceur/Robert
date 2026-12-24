@@ -2,7 +2,18 @@ import { randomBytes } from 'node:crypto';
 import { WebSocket } from 'ws';
 import type { Line } from '../../core/domain/geo.ts';
 import { unpack } from '../../core/live/lines.ts';
-import type { CityTile, ClientView, DriverView, Me, Order, Profile, Reply, ToPhone, ToServer } from '../../core/live/protocol.ts';
+import {
+  type CityTile,
+  type ClientView,
+  type DriverView,
+  type Me,
+  type Order,
+  PROTOCOL,
+  type Profile,
+  type Reply,
+  type ToPhone,
+  type ToServer,
+} from '../../core/live/protocol.ts';
 
 /** Téléphone d'essai : il parle au serveur comme l'application, par le même protocole. */
 export class TestPhone {
@@ -43,7 +54,7 @@ export class TestPhone {
   send = (m: ToServer | Record<string, unknown>) => this.ws.send(JSON.stringify(m));
   async hello(session: string, profile: Profile, at?: [number, number]) {
     await this.open();
-    this.send({ t: 'hello', v: 1, session, profile, at });
+    this.send({ t: 'hello', v: PROTOCOL, session, profile, at });
     await this.until(() => this.heard.some((m) => m.t === 'welcome' || m.t === 'bye'), 'l’accueil');
     return this;
   }
