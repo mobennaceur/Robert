@@ -2,6 +2,7 @@ import { effect } from '@preact/signals';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { type LngLat, tilesIn } from '../../../core/live/grid.ts';
 import type { City } from '../map/city.ts';
+import { since } from '../map/path.ts';
 import { at, client, driver, goTo, here, network, role, say, session, show, theme, view, world } from '../state/app.ts';
 import { inParis, nameOf } from '../state/where.ts';
 import { dockSize } from '../ui/dock.tsx';
@@ -28,9 +29,10 @@ export function look(ms = 1000) {
   if (ride) {
     const car = carNow(ride)?.at;
     if (ride.state === 'approach' && ride.approach) {
-      const from = car ?? ride.approach.line[0];
+      // Tout ce qui reste à parcourir, et pas seulement les deux bouts : la route fait parfois un détour.
+      const left = car ? since(ride.approach.line, car) : ride.approach.line;
       return c.frame(
-        [from as LngLat, at(ride.from)],
+        [...(left as LngLat[]), at(ride.from)],
         { ...room, top: 170, left: 84, right: 84 },
         { pitch: 42, maxZoom: 15.6, ms },
       );
@@ -123,12 +125,15 @@ function Tags({ city }: { city: City }) {
     [],
   );
   useEffect(() => {
+    /** Une étiquette déjà lue garde sa place : deux voisines ne se remplacent pas à chaque image. */
+    const kept = new Set<string>();
+    const weight = (t: Tag) => t.rank - (kept.has(t.id) ? 4 : 0);
     const place = () => {
       const taken: [number, number, number, number][] = [];
       const width = document.documentElement.clientWidth;
       // La phrase d'accueil occupe le bas de la carte : aucune étiquette ne passe dessous.
       const talk = document.querySelector('.phrase')?.getBoundingClientRect().top;
-      const floor = talk ? talk - 18 : innerHeight - dockSize.value - 74;
+      const floor = talk ? talk - 50 : innerHeight - dockSize.value - 74;
       let ways = 0;
       /** Dernière partie visible d'un ruban, en laissant la place d'écrire. */
       const along = (line: Tag['line']) => {
@@ -140,11 +145,12 @@ function Tags({ city }: { city: City }) {
         }
         return null;
       };
-      for (const t of tags) {
+      for (const t of [...tags].sort((a, b) => weight(a) - weight(b))) {
         const el = refs.current.get(t.id);
         if (!el) continue;
         const p = t.line ? along(t.line) : city.project(t.at);
         if (!p) {
+          kept.delete(t.id);
           el.style.opacity = '0';
           el.style.pointerEvents = 'none';
           continue;
@@ -158,7 +164,7 @@ function Tags({ city }: { city: City }) {
         const y = t.anchor === 'haut' ? p.y - 54 : p.y - h / 2;
         const box: [number, number, number, number] = [
           Math.max(8, x),
-          Math.min(floor + (talk ? 6 : 66) - h, Math.max(92, y)),
+          Math.min(floor + (talk ? 12 : 66) - h, Math.max(92, y)),
           w,
           h,
         ];
@@ -168,6 +174,8 @@ function Tags({ city }: { city: City }) {
         );
         const show = inside && free;
         if (show) taken.push(box);
+        if (show) kept.add(t.id);
+        else kept.delete(t.id);
         el.style.transform = `translate(${Math.round(box[0])}px, ${Math.round(box[1])}px)`;
         el.style.opacity = show ? '1' : '0';
         el.style.pointerEvents = show && t.onClick ? 'auto' : 'none';
