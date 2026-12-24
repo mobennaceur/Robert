@@ -12,7 +12,7 @@ import {
 } from '../../../core/live/protocol.ts';
 import { Track } from '../../../core/live/track.ts';
 import type { Car, Dot, Head, Picture, Ribbon, Zone } from '../map/overlay.ts';
-import { at, chosen, client, driver, here, profile, session, view } from '../state/app.ts';
+import { at, chosen, client, driver, here, isolated, profile, session, view } from '../state/app.ts';
 import { Glide } from '../state/glide.ts';
 import { clock, euros, initial, round } from '../ui/words.ts';
 
@@ -188,10 +188,12 @@ export function clientPicture(): Picture {
 
 const zones = (): Zone[] =>
   driverTiles().flatMap((t) =>
-    t.cells.map(([cell, present, searching, requesting]) => {
+    t.cells.flatMap(([cell, ...counts]) => {
+      const [present, searching, requesting] = counts.map((n, i) => (isolated.value === null || isolated.value === i ? n : 0));
+      const count = requesting || searching || present;
+      if (!count) return [];
       const { lon, lat } = cellCenter(cell);
-      const level = requesting ? 3 : searching ? 2 : 1;
-      return { id: cell, ring: cellRing(cell), center: [lon, lat] as LngLat, level, count: requesting || searching || present };
+      return [{ id: cell, ring: cellRing(cell), center: [lon, lat] as LngLat, level: requesting ? 3 : searching ? 2 : 1, count }];
     }),
   );
 /** Demande affichée en grand : celle que le chauffeur a ouverte, sinon celle qui lui est adressée. */

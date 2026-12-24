@@ -225,7 +225,7 @@ export class World implements State {
         }
         if (!ride || (ride.state !== 'approach' && ride.state !== 'arrived')) return no('Il n’y a rien à annuler.');
         this.tell(ride.driverId, `${c.profile.name} a annulé.`);
-        this.close(ride, 'cancelled', now);
+        this.close(ride, 'cancelled', now, 'client');
         return yes;
       }
       case 'aboard': {
@@ -369,7 +369,9 @@ export class World implements State {
         this.turn(p, 'present', null);
         this.touch(p.id);
       }
-      if (now - p.seen > LIVE.presence * 1000 && !p.rideId) this.leave(p.id);
+      // Une demande publiée survit à l'écran verrouillé, si la réponse peut arriver par notification.
+      const waits = p.role === 'client' && !!p.requestId && !!p.profile.reachable;
+      if (now - p.seen > LIVE.presence * 1000 && !p.rideId && !waits) this.leave(p.id);
       else if ((p.slot + this.beats) % rhythm === 0 && (p.role === 'driver' ? p.state !== 'off' : p.state !== 'present'))
         this.touch(p.id);
     }
@@ -414,7 +416,12 @@ export class World implements State {
         fromPrice: Math.max(0, fare(s.route, now) - (s.sponsor?.amount ?? 0)),
       },
       request: r
-        ? { proposal: r.proposal, expiresAt: r.expiresAt, seenBy: r.driverId ? 1 : near(this, r.from, now).length }
+        ? {
+            proposal: r.proposal,
+            expiresAt: r.expiresAt,
+            seenBy: r.driverId ? 1 : near(this, r.from, now).length,
+            pushed: !!c.profile.reachable,
+          }
         : null,
       ride: ride && this.rideView(ride, 'client', now),
       last: c.last,
@@ -607,8 +614,8 @@ export class World implements State {
     this.tell(ride.clientId, 'Vous n’avez pas confirmé votre arrivée. Votre chauffeur en est averti.');
     this.close(ride, 'done', now);
   }
-  private close(ride: Ride, state: 'done' | 'cancelled', now: number): void {
-    this.step(ride, state, now);
+  private close(ride: Ride, state: 'done' | 'cancelled', now: number, by?: Role): void {
+    this.step(ride, state, now, by);
     const c = this.people.get(ride.clientId) as Client | undefined;
     const d = this.people.get(ride.driverId) as Driver | undefined;
     const net = netOf(ride.price, c ?? null, ride.driverId);
@@ -652,17 +659,17 @@ export class World implements State {
   private giveBack(ride: Ride, d: Driver, now: number): void {
     const c = this.people.get(ride.clientId) as Client | undefined;
     const search = c?.search;
-    this.close(ride, 'cancelled', now);
+    this.close(ride, 'cancelled', now, 'driver');
     if (!c || !search) return;
     search.refused.add(d.id);
     this.turn(c, 'search', { ...search, since: now });
     this.tell(c.id, `${d.profile.name} ne peut plus venir. Voici qui peut le remplacer.`);
   }
-  private step(ride: Ride, state: RideState, now: number): void {
+  private step(ride: Ride, state: RideState, now: number, by?: Role): void {
     ride.state = state;
     ride.at[state] = now;
     const { id, clientId, driverId, kind, from, to, route, price, sponsor, signal } = ride;
-    this.steps.push({ id, state, at: now, clientId, driverId, kind, from, to, route, price, sponsor, signal });
+    this.steps.push({ id, state, at: now, clientId, driverId, kind, from, to, route, price, sponsor, signal, by });
     const d = this.people.get(driverId);
     if (d?.role === 'driver') this.settle(d);
     this.touch(clientId);
@@ -769,18 +776,23 @@ export class World implements State {
     return `${mark}${prefix}${(++this.counter).toString(36)}${Math.floor(this.random() * 2 ** 40).toString(36)}`;
   }
 
-  /** Alvéole où l'on cherche le plus, à portée d'un chauffeur libre : là où attendre a un sens. */
+  /**
+   * Secteur où aller attendre : beaucoup de recherches, peu de trajet, peu de confrères déjà sur place.
+   * Le partage par le nombre de confrères évite d'envoyer tout le monde au même endroit.
+   */
   private busiest(d: Driver, now: number, withinMin = 10): DriverView['hint'] {
     if (!d.at) return null;
     if (this.drawn?.now !== now) this.drawn = drawCity(this, now);
     let best: DriverView['hint'] = null;
     let top = 0;
-    for (const { at, searching, requesting } of this.drawn.hot) {
+    for (const { at, searching, requesting, free } of this.drawn.hot) {
       const minutes = this.minutes(d.at, at);
-      const score = (searching + 2 * requesting) / (4 + minutes);
-      if (minutes > withinMin || score <= top) continue;
+      if (minutes > withinMin) continue;
+      const others = free.includes(d) ? free.length - 1 : free.length;
+      const score = (searching + 2 * requesting) / ((4 + minutes) * (1 + others));
+      if (score <= top) continue;
       top = score;
-      best = { at: ll(at), searching: searching + requesting, minutes: Math.max(1, Math.round(minutes)) };
+      best = { at: ll(at), searching: searching + requesting, free: others, minutes: Math.max(1, Math.round(minutes)) };
     }
     return best;
   }

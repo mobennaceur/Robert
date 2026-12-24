@@ -15,6 +15,8 @@ export type Profile =
       doorCheck?: boolean;
       /** Chauffeur qui a amené ce client. Il change le prélèvement, donc le gain annoncé. Fixé par le serveur. */
       origin?: { byDriver: string | null };
+      /** Ce compte reçoit des notifications : sa demande reste publiée quand le téléphone est verrouillé. Fixé par le serveur. */
+      reachable?: boolean;
     }
   | {
       role: 'driver';
@@ -119,7 +121,8 @@ export type ClientView = {
     sponsor: Sponsor | null;
     fromPrice: number;
   } | null;
-  request: { proposal: Proposal | null; expiresAt: number; seenBy: number } | null;
+  /** `pushed` : la réponse arrivera aussi par notification, écran verrouillé. */
+  request: { proposal: Proposal | null; expiresAt: number; seenBy: number; pushed: boolean } | null;
   ride: RideView | null;
   last: RideEnd | null;
   /** Dernière nouvelle à annoncer, une seule fois. */
@@ -148,8 +151,11 @@ export type DriverView = {
   role: 'driver';
   state: 'off' | 'free' | 'return' | 'approach' | 'arrived' | 'ride' | 'pause';
   direction: { to: Address; discount: number; maxDetourMin: number; line: Line | null; seenBy: number } | null;
-  /** Secteur proche où l'on cherche le plus. Donné à un chauffeur libre qui n'a aucune demande. */
-  hint: { at: LngLat; searching: number; minutes: number } | null;
+  /**
+   * Secteur proche où il manque le plus de voitures. Donné à un chauffeur libre qui n'a aucune demande.
+   * `free` compte les autres chauffeurs libres déjà sur place.
+   */
+  hint: { at: LngLat; searching: number; free: number; minutes: number } | null;
   requests: DriverRequest[];
   ride: RideView | null;
   last: RideEnd | null;

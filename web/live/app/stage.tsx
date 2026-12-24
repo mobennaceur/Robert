@@ -2,7 +2,8 @@ import { effect } from '@preact/signals';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { type LngLat, tilesIn } from '../../../core/live/grid.ts';
 import type { City } from '../map/city.ts';
-import { at, client, driver, here, network, role, searchRide, session, show, theme, view } from '../state/app.ts';
+import { at, client, driver, goTo, here, network, role, say, session, show, theme, view, world } from '../state/app.ts';
+import { inParis, nameOf } from '../state/where.ts';
 import { dockSize } from '../ui/dock.tsx';
 import { carNow, clientPicture, clientTags, driverPicture, driverTags, openRequest, type Tag, waysSeen } from './picture.ts';
 
@@ -83,16 +84,40 @@ function watchFrame(c: City) {
   return c.onMove(ask);
 }
 
+/** Appui long : le point touché devient la destination. Un doigt qui glisse déplace la carte, comme partout ailleurs. */
+function onHold(el: HTMLElement, run: (at: [number, number]) => void) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let from: [number, number] | null = null;
+  const stop = () => {
+    clearTimeout(timer);
+    from = null;
+  };
+  el.addEventListener('pointerdown', (e) => {
+    stop();
+    if (!e.isPrimary) return;
+    const point: [number, number] = [e.clientX, e.clientY];
+    from = point;
+    timer = setTimeout(() => from && run(point), 550);
+  });
+  el.addEventListener('pointermove', (e) => from && Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 9 && stop());
+  for (const end of ['pointerup', 'pointercancel']) el.addEventListener(end, stop);
+}
+async function aimAt(c: City, point: [number, number]) {
+  const free = role.value === 'client' && !view.value && (client.value?.state === 'present' || client.value?.state === 'search');
+  if (!free) return;
+  navigator.vibrate?.(12);
+  const [lon, lat] = c.unproject(point);
+  if (world.value === 'simulation' && !inParis({ lon, lat })) return say('La simulation ne connaît que les rues de Paris.');
+  goTo(await nameOf({ lon, lat }));
+}
+
 function Tags({ city }: { city: City }) {
   const [tags, setTags] = useState<Tag[]>([]);
   const refs = useRef(new Map<string, HTMLElement>());
   useEffect(
     () =>
       effect(() => {
-        const next =
-          role.value === 'client'
-            ? clientTags((to) => void (here.value && searchRide(here.value, to)))
-            : driverTags((id) => show({ name: 'request', id }));
+        const next = role.value === 'client' ? clientTags(goTo) : driverTags((id) => show({ name: 'request', id }));
         setTags(view.value && view.value.name !== 'request' ? [] : next.sort((a, b) => a.rank - b.rank).slice(0, 24));
       }),
     [],
@@ -101,7 +126,9 @@ function Tags({ city }: { city: City }) {
     const place = () => {
       const taken: [number, number, number, number][] = [];
       const width = document.documentElement.clientWidth;
-      const floor = innerHeight - dockSize.value - 8;
+      // La phrase d'accueil occupe le bas de la carte : aucune étiquette ne passe dessous.
+      const talk = document.querySelector('.phrase')?.getBoundingClientRect().top;
+      const floor = talk ? talk - 18 : innerHeight - dockSize.value - 74;
       let ways = 0;
       /** Dernière partie visible d'un ruban, en laissant la place d'écrire. */
       const along = (line: Tag['line']) => {
@@ -109,7 +136,7 @@ function Tags({ city }: { city: City }) {
         const step = Math.max(1, Math.floor(line.length / 40));
         for (let i = line.length - 1; i >= 0; i -= step) {
           const p = city.project(line[i] as LngLat);
-          if (p.x > 14 && p.x < width - 40 && p.y > 112 && p.y < floor - 74) return p;
+          if (p.x > 14 && p.x < width - 40 && p.y > 112 && p.y < floor) return p;
         }
         return null;
       };
@@ -125,11 +152,16 @@ function Tags({ city }: { city: City }) {
         if (t.line) ways++;
         const w = el.offsetWidth;
         const h = el.offsetHeight;
-        const inside = p.x > -10 && p.x < width + 10 && p.y > 60 && p.y < floor + 20;
+        const inside = p.x > -10 && p.x < width + 10 && p.y > 60 && p.y < floor + 60;
         const right = t.anchor !== 'gauche' && p.x + 16 + w < width - 8;
         const x = t.anchor === 'haut' ? p.x - w / 2 : right ? p.x + 16 : p.x - w - 16;
         const y = t.anchor === 'haut' ? p.y - 54 : p.y - h / 2;
-        const box: [number, number, number, number] = [Math.max(8, x), Math.min(floor - h, Math.max(92, y)), w, h];
+        const box: [number, number, number, number] = [
+          Math.max(8, x),
+          Math.min(floor + (talk ? 6 : 66) - h, Math.max(92, y)),
+          w,
+          h,
+        ];
         // Deux étiquettes ne se couvrent jamais : la moins utile s'efface.
         const free = !taken.some(
           ([a, b, c, d]) => box[0] < a + c + 6 && a < box[0] + w + 6 && box[1] < b + d + 5 && b < box[1] + h + 5,
@@ -181,6 +213,7 @@ function animate(c: City, el: HTMLElement, setAway: (away: boolean) => void) {
   c.overlay.picture = () => (role.value === 'client' ? clientPicture() : driverPicture());
   el.addEventListener('pointermove', (e) => e.buttons && hold(true));
   el.addEventListener('wheel', () => hold(true), { passive: true });
+  onHold(el, (point) => void aimAt(c, point));
   watchers.add(setAway);
   let last = '';
   let framed = dockSize.peek();

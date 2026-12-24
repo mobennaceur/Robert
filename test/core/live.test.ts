@@ -518,6 +518,58 @@ test('après la dépose, la voiture reste cachée tant qu’elle est devant l’
   assert.equal(carsNear(w, ITALIE).length, 0, 'la course est finie, l’adresse reste cachée');
 });
 
+test('une demande publiée survit à l’écran verrouillé si une notification peut porter la réponse', () => {
+  for (const reachable of [true, false]) {
+    const w = city();
+    w.driver('d1', NORD);
+    w.client('c1', MARTYRS, { ...camille, reachable } as Profile);
+    w.search('c1');
+    w.ok('c1', { kind: 'request' });
+    assert.equal(w.c('c1').request?.pushed, reachable);
+    w.pass(120, { d1: NORD });
+    assert.equal(w.world.has('c1'), reachable);
+    assert.equal(w.d('d1').requests.length, reachable ? 1 : 0);
+    if (!reachable) continue;
+    w.ok('d1', { kind: 'take', requestId: w.d('d1').requests[0].id });
+    assert.equal(w.c('c1').ride?.state, 'approach');
+  }
+});
+
+test('la suggestion de position tient compte des confrères déjà sur place', () => {
+  const w = city();
+  // Deux secteurs aussi demandés, à égale distance du chauffeur ; un seul a déjà des voitures.
+  const spot = { lat: 48.86, lon: 2.35 };
+  const east = { ...spot, lon: spot.lon + 0.022 };
+  const west = { ...spot, lon: spot.lon - 0.022 };
+  w.driver('d1', spot);
+  for (const [i, at] of [east, east, west, west].entries()) {
+    w.client(`c${i}`, at);
+    w.search(`c${i}`, { label: 'Départ', ...at }, CLICHY);
+  }
+  w.driver('d2', east, { ...nadia, name: 'Karim' } as Profile);
+  w.driver('d3', east, { ...nadia, name: 'Sam' } as Profile);
+  w.pass(1);
+  const { hint } = w.d('d1');
+  assert.ok(hint && hint.at[0] < spot.lon, 'le secteur sans voiture est proposé');
+  assert.deepEqual([hint.searching, hint.free], [2, 0]);
+});
+
+test('une annulation dit qui l’a décidée, pour prévenir l’autre', () => {
+  for (const [who, by] of [
+    ['c1', 'client'],
+    ['d1', 'driver'],
+  ] as const) {
+    const w = city();
+    w.driver('d1', NORD);
+    w.client('c1');
+    w.search('c1');
+    w.ok('c1', { kind: 'request', driverId: 'd1' });
+    w.ok('d1', { kind: 'take', requestId: w.d('d1').requests[0].id });
+    w.ok(who, { kind: 'cancel' });
+    assert.equal(w.world.journal().at(-1)?.by, by);
+  }
+});
+
 test('un chauffeur qui rend la course relance la recherche du client, sans lui', () => {
   const w = city();
   w.driver('d1', NORD);

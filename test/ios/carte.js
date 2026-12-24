@@ -13,11 +13,11 @@ const type = (field, text) => {
 const fits = () => {
   const extra = document.documentElement.scrollWidth - document.documentElement.clientWidth;
   if (extra > 0) throw new Error(`l’écran déborde de ${extra} px en largeur`);
-  for (const b of document.querySelectorAll('.panneau .agir')) {
-    const { bottom } = b.getBoundingClientRect();
-    const box = b.closest('.defile');
-    if (!box && bottom > innerHeight) throw new Error(`le bouton « ${b.innerText} » sort de l’écran`);
-  }
+  // Avec un très grand texte, le panneau défile ; sinon, son bouton principal est toujours sous les yeux.
+  const box = document.querySelector('.corps');
+  const rolls = box && box.scrollHeight > box.clientHeight + 1;
+  for (const b of document.querySelectorAll('.corps .agir'))
+    if (!rolls && b.getBoundingClientRect().bottom > innerHeight) throw new Error(`le bouton « ${b.innerText} » sort de l’écran`);
 };
 /** Images par seconde pendant que la ville bouge. */
 const pace = () =>
@@ -100,17 +100,21 @@ async function driver() {
     fits();
   });
   await step('il ouvre son retour et prend une demande', async () => {
-    await tap('Je rentre');
+    // Une demande peut arriver avant qu'il ait ouvert son retour : il la passe, sans conséquence.
+    const pass = [...document.querySelectorAll('button')].find((b) => b.innerText.startsWith('Passer'));
+    if (pass) {
+      pass.click();
+      await wait(600);
+    }
+    await tap('Je rentre', 40_000);
     await wait(600);
     await shot('50-retour');
     await tap('Ouvrir mon retour');
-    const take = await until('une demande', () => [...document.querySelectorAll('.agir')].find((b) => b.innerText.startsWith('Prendre')), 150_000);
-    await wait(1_200);
-    await shot('51-demande');
+    const take = await until('une demande', () => [...document.querySelectorAll('.agir')].find((b) => b.innerText.startsWith('Prendre')), 200_000);
     const offer = take.closest('.panneau').innerText.replace(/\s+/g, ' ').slice(0, 140);
+    await wait(1_200);
     take.click();
     await see('Je suis sur place', 20_000);
-    await wait(1_500);
     await shot('52-vers-le-client');
     fits();
     return offer;

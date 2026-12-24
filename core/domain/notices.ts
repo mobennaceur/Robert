@@ -20,6 +20,14 @@ const TEXTS = {
   ],
   approaching: (d: any) => ['Votre chauffeur est en route', `${d.driver} arrive en ${d.car}, ${d.plate}.`],
   arrived: (d: any) => ['Votre chauffeur est arrivé', `${d.driver} vous attend. ${d.car}, ${d.plate}.`],
+  // Courses prises sur la carte. La notification y ramène.
+  live_approach: (d: any) => [`${d.driver} arrive`, `${d.car}, ${d.plate}. Suivez son approche sur la carte.`],
+  live_arrived: (d: any) => [`${d.driver} est là`, `${d.car}, ${d.plate}.`],
+  live_withdrawn: (d: any) => [
+    `${d.driver} ne peut plus venir`,
+    'Votre recherche continue : ouvrez la carte pour choisir une autre voiture.',
+  ],
+  live_cancelled: (d: any) => ['Course annulée', `${d.client} n’a plus besoin de vous.`],
   completed: (d: any) => ['Course terminée', `Reçu ${d.number} disponible.`],
   cancelled_by_client: (d: any) => [
     'Course annulée par le client',

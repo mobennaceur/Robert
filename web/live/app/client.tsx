@@ -1,27 +1,11 @@
 import { effect, signal } from '@preact/signals';
 import { useEffect } from 'preact/hooks';
-import type { Address } from '../../../core/domain/geo.ts';
 import { PLACES } from '../../../core/live/places.ts';
 import type { ClientView, Proposal, RideView } from '../../../core/live/protocol.ts';
 import { LIVE } from '../../../core/live/state.ts';
 import { share } from '../../platform/native.ts';
 import { pocket } from '../../platform/storage.ts';
-import {
-  chosen,
-  client,
-  draft,
-  here,
-  kind,
-  link,
-  meeting,
-  mine,
-  say,
-  searchRide,
-  send,
-  session,
-  show,
-  world,
-} from '../state/app.ts';
+import { chosen, client, draft, goTo, here, kind, link, meeting, mine, say, send, session, show, world } from '../state/app.ts';
 import { gps } from '../state/gps.ts';
 import { recents, split } from '../state/where.ts';
 import { Act, Dock, Face } from '../ui/dock.tsx';
@@ -33,13 +17,6 @@ import { Story } from './story.tsx';
 import { askWhere, FIRST } from './where.tsx';
 
 const short = (label: string) => split(label)[0];
-
-/** Part de la position connue. Sans elle, la personne indique d'abord son départ. */
-function leaveFor(to: Address) {
-  if (here.value) return void searchRide(here.value, to);
-  draft.value = { from: null, to };
-  askWhere('from');
-}
 
 /** Accueil : une phrase sur la ville, une question. */
 function Home() {
@@ -73,7 +50,7 @@ function Home() {
         </button>
         <div class="lieux">
           {places.map((p) => (
-            <button key={p.name} type="button" class="lieu" onClick={() => leaveFor(p.at)}>
+            <button key={p.name} type="button" class="lieu" onClick={() => goTo(p.at)}>
               {p.name}
             </button>
           ))}
@@ -171,6 +148,12 @@ function Waiting({ r }: { r: NonNullable<ClientView['request']> }) {
             : r.seenBy
               ? `${plural(r.seenBy, 'chauffeur la voit', 'chauffeurs la voient')}. Elle reste ouverte ${minutes(Math.ceil(left / 60))}.`
               : `Aucun chauffeur libre pour l’instant. Elle reste ouverte ${minutes(Math.ceil(left / 60))}.`}
+          {!r.proposal &&
+            (r.pushed
+              ? ' Vous pouvez verrouiller votre téléphone, une notification vous préviendra.'
+              : kind.value === 'server'
+                ? ' Gardez cet écran ouvert.'
+                : '')}
         </p>
       </div>
       <button type="button" class="calme" onClick={() => send({ kind: 'cancel' })}>

@@ -56,7 +56,7 @@ export function Dock({
           <path d={d} stroke="url(#bord)" pathLength={1} class="allume" style={{ strokeDasharray: `${lit} 2` }} />
         </svg>
       )}
-      {tall ? <div class="defile">{children}</div> : children}
+      <div class={tall ? 'defile' : 'corps'}>{children}</div>
     </section>
   );
 }

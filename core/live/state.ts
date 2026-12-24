@@ -127,6 +127,8 @@ export type RideStep = {
   price: number;
   sponsor: Sponsor | null;
   signal: number;
+  /** Qui a annulé, pour prévenir l'autre. */
+  by?: 'client' | 'driver';
 };
 
 export type WorldOptions = {

@@ -14,12 +14,14 @@ import { type Driver, isLive, LIVE, remaining, type State } from './state.ts';
 /** Ce que chacun voit de la ville. Aucune autre partie du code ne décide de ce qui sort. */
 /** Au-delà, une tuile de six kilomètres serait illisible, et lourde pour un forfait mobile. */
 const MOST = { cars: 40, directions: 20 };
+/** Rayon dans lequel un chauffeur libre sert déjà un secteur. */
+const ON_SPOT_M = 1_200;
 export type CityTiles = {
   now: number;
   clients: Map<string, ClientTile>;
   drivers: Map<string, DriverTile>;
   /** Alvéoles où l'on cherche une voiture. Lues par chaque chauffeur libre, donc préparées une fois pour tous. */
-  hot: { at: Point; searching: number; requesting: number }[];
+  hot: { at: Point; searching: number; requesting: number; free: Driver[] }[];
 };
 export const emptyTile = (role: 'client' | 'driver', tile: string): ClientTile | DriverTile =>
   role === 'client' ? { role, tile, cars: [], directions: [], places: [] } : { role, tile, cells: [], totals: [0, 0, 0, 0] };
@@ -71,7 +73,12 @@ export function drawCity(s: State, now: number): CityTiles {
   const hot: CityTiles['hot'] = [];
   for (const [cell, [present, searching, requesting]] of demand) {
     const at = cellCenter(cell);
-    if (searching || requesting) hot.push({ at, searching, requesting });
+    if (searching || requesting) {
+      const free = s.drivers
+        .around(at, ON_SPOT_M)
+        .filter((d) => (d.state === 'free' || d.state === 'return') && distanceM(d.at as Point, at) < ON_SPOT_M);
+      hot.push({ at, searching, requesting, free });
+    }
     const t = forDrivers(tileOf(at));
     // Sous cinq personnes, un nombre pourrait désigner quelqu'un : il n'est pas publié par alvéole.
     const shown: DemandCell = [cell, present >= LIVE.minCrowd ? present : 0, searching, requesting];

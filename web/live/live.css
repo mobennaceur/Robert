@@ -142,6 +142,15 @@ p {
 .haut > * {
   pointer-events: auto;
 }
+/* L'heure du téléphone, la marque et l'étiquette restent lisibles quand un ruban passe dessous. */
+.haut::before {
+  content: "";
+  position: absolute;
+  inset: calc(-14px - env(safe-area-inset-top)) -18px -22px;
+  z-index: -1;
+  background: linear-gradient(color-mix(in srgb, var(--fondu) 82%, transparent) 40%, transparent);
+  pointer-events: none;
+}
 .monde {
   font-size: 0.875rem;
   font-weight: 600;
@@ -189,10 +198,20 @@ p {
 .panneau {
   position: absolute;
   inset: auto 0 0;
-  padding: 26px 22px calc(20px + env(safe-area-inset-bottom));
   background: var(--panneau-fond);
   border-radius: 0 44px 0 0;
+  container: panneau / inline-size;
+}
+/* Avec un très grand texte, le panneau défile au lieu de couvrir la carte entière. */
+.corps {
+  margin-top: 6px;
+  padding: 20px 22px calc(20px + env(safe-area-inset-bottom));
+  max-height: calc(100dvh - env(safe-area-inset-top) - 150px);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  border-radius: 0 38px 0 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
 }
 .bord {
@@ -214,7 +233,7 @@ p {
   gap: 14px;
   min-height: 60px;
   width: 100%;
-  padding: 0 26px 0 20px;
+  padding: 10px 26px 10px 20px;
   border-radius: 10px 99px 99px 10px;
   font:
     700 1.125rem / 1.15 "Red Hat Display",
@@ -286,7 +305,7 @@ p {
 }
 .offre {
   display: grid;
-  grid-template-columns: 46px 1fr auto;
+  grid-template-columns: 46px minmax(0, 1fr) auto;
   gap: 2px 14px;
   align-items: center;
   width: calc(100% - 16px);
@@ -330,7 +349,7 @@ p {
   display: grid;
   place-items: center;
   font:
-    600 1.125rem "Red Hat Display",
+    600 18px "Red Hat Display",
     system-ui,
     sans-serif;
   background:
@@ -445,7 +464,7 @@ p {
 
 .journee {
   display: grid;
-  grid-template-columns: 54px 14px 1fr auto;
+  grid-template-columns: minmax(54px, auto) 14px minmax(0, 1fr) auto;
   gap: 0 12px;
 }
 .journee time {
@@ -501,16 +520,15 @@ p {
 /* Panneau haut : saisie, réglages, historique. Il laisse voir un bord de carte. */
 .panneau.haut-plein {
   top: calc(env(safe-area-inset-top) + 74px);
-  padding: 0;
-  display: block;
 }
 .defile {
   position: absolute;
   inset: 6px 0 0;
-  overflow-y: auto;
+  overflow: hidden auto;
   overscroll-behavior: contain;
   padding: 22px 22px calc(28px + env(safe-area-inset-bottom) + var(--clavier, 0px));
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 20px;
   border-radius: 0 38px 0 0;
@@ -757,14 +775,49 @@ input[type="search"]::-webkit-search-cancel-button {
 }
 
 .quatre {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
   display: grid;
   grid-template-columns: repeat(4, auto);
   justify-content: space-between;
 }
-.quatre div {
-  display: grid;
+/* Lu par un lecteur d'écran, invisible à l'œil. */
+.lu {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
-.quatre div::before {
+/* Un nombre isolé garde sa couleur ; les autres s'effacent, comme leurs zones sur la carte. */
+.quatre:has([aria-pressed="true"]) > :not([aria-pressed="true"]) {
+  opacity: 0.45;
+}
+@container panneau (max-width: 15rem) {
+  .quatre {
+    grid-template-columns: repeat(2, auto);
+    row-gap: 16px;
+  }
+  .offre {
+    grid-template-columns: 46px minmax(0, 1fr);
+  }
+  .offre :is(.prix, small, small:nth-of-type(2)) {
+    grid-column: 2;
+    text-align: left;
+  }
+  .offre .visage {
+    grid-row: span 4;
+    align-self: start;
+  }
+}
+.quatre > :is(button, div) {
+  display: grid;
+  justify-items: start;
+  text-align: left;
+}
+.quatre > :is(button, div)::before {
   content: "";
   height: 5px;
   width: 30px;
@@ -772,14 +825,13 @@ input[type="search"]::-webkit-search-cancel-button {
   margin-bottom: 7px;
   background: var(--teinte);
 }
-.quatre dd {
-  margin: 0;
+.quatre b {
   font:
     600 1.625rem / 1 "Red Hat Display",
     sans-serif;
   font-variant-numeric: tabular-nums;
 }
-.quatre dt {
+.quatre span {
   font-size: 0.9375rem;
   color: var(--texte-2);
   margin-top: 3px;
@@ -821,6 +873,7 @@ input[type="search"]::-webkit-search-cancel-button {
   font-weight: 600;
 }
 .glisser b {
+  white-space: nowrap;
   font:
     700 1.25rem "Red Hat Display",
     sans-serif;
@@ -914,6 +967,8 @@ input[type="search"]::-webkit-search-cancel-button {
   color: var(--texte-2);
 }
 .saisie input {
+  width: 100%;
+  min-width: 0;
   min-height: 50px;
   padding: 0 20px 0 16px;
   border: 0;

@@ -334,3 +334,11 @@ export async function searchRide(from: Address, to: Address): Promise<void> {
   chosen.value = null;
   if (await send({ kind: 'search', from, to })) show(null);
 }
+/** Va vers ce lieu depuis la position connue. Sans elle, la personne indique d'abord son départ. */
+export function goTo(to: Address): void {
+  if (here.value) return void searchRide(here.value, to);
+  draft.value = { from: null, to };
+  show({ name: 'where', field: 'from' });
+}
+/** Situation que le chauffeur isole sur la carte : présents, en recherche ou avec une demande. */
+export const isolated = signal<0 | 1 | 2 | null>(null);

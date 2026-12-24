@@ -1,6 +1,8 @@
 import { render } from 'preact';
 import { readInvitation } from '../../../core/live/room.ts';
 import { NAME } from '../../design/brand.tsx';
+import '../../design/units.ts';
+import '../../platform/keyboard.ts';
 import { enterServer, enterSimulation, joined, joinRoom, pending, server } from '../state/app.ts';
 import { Shell } from './shell.tsx';
 
@@ -28,6 +30,14 @@ async function start() {
   document.documentElement.dataset.pret = 'oui';
 }
 start();
+/** Au retour dans l'application, la taille du texte a pu changer dans les réglages du téléphone. */
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') (globalThis as { robertTextSize?: () => void }).robertTextSize?.();
+});
+// Une notification touchée pendant que la carte est ouverte.
+navigator.serviceWorker?.addEventListener('message', (e) => {
+  if (typeof e.data?.hash === 'string' && old.test(e.data.hash)) location.href = `activite.html${e.data.hash}`;
+});
 // Une invitation ou un ancien lien touché pendant que l'application est ouverte.
 addEventListener('hashchange', () => {
   if (old.test(location.hash) || location.hash.startsWith('#/salon/')) location.reload();

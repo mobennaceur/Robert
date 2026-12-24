@@ -1,4 +1,4 @@
-import { mine, profile, role, say, set, settings, show, world } from '../state/app.ts';
+import { kind, mine, profile, role, say, set, settings, show, world } from '../state/app.ts';
 import { forgetPlaces, split } from '../state/where.ts';
 import { Dock } from '../ui/dock.tsx';
 import { Choice, Head, Switch, Text } from '../ui/parts.tsx';
@@ -97,6 +97,11 @@ export function ProfileSheet() {
         >
           Oublier mes derniers lieux
         </button>
+        {kind.value === 'server' && (
+          <a class="calme" href="activite.html#/compte">
+            Notifications et compte
+          </a>
+        )}
         <a class="calme" href="activite.html#/confidentialite">
           Confidentialité
         </a>

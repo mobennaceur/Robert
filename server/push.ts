@@ -13,7 +13,10 @@ export function makePush(store: Store, config: Config, log: Log, send: typeof se
     async deliver(event: AppEvent): Promise<number> {
       if (!event.notice) return 0;
       const devices = await store.tx((tx) => tx.find('push', { accountId: event.accountId }), 'read');
-      const hash = event.kind === 'proposal' ? '#/demandes' : event.rideId ? `#/ouvrir/${event.rideId}` : '#/notifications';
+      // Une course prise sur la carte se suit sur la carte, qui est la page d'accueil.
+      const live = event.kind.startsWith('live_');
+      const hash =
+        event.kind === 'proposal' ? '#/demandes' : live ? '#/' : event.rideId ? `#/ouvrir/${event.rideId}` : '#/notifications';
       const body = JSON.stringify({ ...event.notice, hash });
       let sent = 0;
       await Promise.all(

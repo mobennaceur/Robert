@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import type { DriverRequest, DriverView, RideView } from '../../../core/live/protocol.ts';
 import { LIVE } from '../../../core/live/state.ts';
 import { guides } from '../../platform/native.ts';
-import { driver, goOnline, kind, meeting, mine, profile, send, show } from '../state/app.ts';
+import { driver, goOnline, isolated, kind, meeting, mine, profile, send, show } from '../state/app.ts';
 import { split } from '../state/where.ts';
 import { Act, Dock } from '../ui/dock.tsx';
 import { Figures } from '../ui/figures.tsx';
@@ -51,17 +51,31 @@ function Counts() {
     [present, present > 1 ? 'connectés' : 'connecté', '#8f96cf'],
     [searching, searching > 1 ? 'cherchent' : 'cherche', '#fd4a8c'],
     [requesting, requesting > 1 ? 'demandent' : 'demande', '#ffb02e'],
-    [riding, 'en route', 'var(--eteint)'],
   ];
+  // Toucher un nombre n'affiche plus que ces personnes sur la carte.
+  const only = (i: number) => {
+    isolated.value = isolated.value === i ? null : (i as 0 | 1 | 2);
+  };
   return (
-    <dl class="quatre">
-      {list.map(([n, text, color]) => (
-        <div key={text} style={{ '--teinte': color }}>
-          <dd>{n}</dd>
-          <dt>{text}</dt>
-        </div>
+    <fieldset class="quatre">
+      <legend class="lu">Clients autour de vous</legend>
+      {list.map(([n, text, color], i) => (
+        <button
+          key={color}
+          type="button"
+          style={{ '--teinte': color }}
+          aria-pressed={isolated.value === i}
+          onClick={() => only(i)}
+        >
+          <b>{n}</b>
+          <span>{text}</span>
+        </button>
       ))}
-    </dl>
+      <div style={{ '--teinte': 'var(--eteint)' }}>
+        <b>{riding}</b>
+        <span>en route</span>
+      </div>
+    </fieldset>
   );
 }
 const park = (lat: number, lon: number) => `https://maps.apple.com/?q=parking&sll=${lat.toFixed(5)},${lon.toFixed(5)}`;
@@ -96,6 +110,9 @@ function Free({ d }: { d: DriverView }) {
               {plural(d.hint.searching, 'personne cherche', 'personnes cherchent')} à {minutes(d.hint.minutes)} d’ici
             </h2>
             <p class="doux">
+              {d.hint.free
+                ? `${plural(d.hint.free, 'chauffeur libre est', 'chauffeurs libres sont')} déjà sur place. `
+                : 'Aucun chauffeur libre sur place. '}
               Attendez hors de la rue : un VTC ne peut pas y patienter sans réservation.{' '}
               <a href={park(d.hint.at[1], d.hint.at[0])} target="_blank" rel="noopener noreferrer">
                 Voir les parkings de ce secteur

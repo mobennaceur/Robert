@@ -44,7 +44,7 @@ async function first() {
     const estimated = document.body.innerText.includes('distance estimée');
     await shot('03-reserver');
     const price = document.querySelector('.prix').innerText;
-    for (const [button, name] of [['Voir le calcul', '03b-calcul'], ['1 passager', '03c-options'], ['Votre chauffeur attitré', '03d-avec-qui'], ['Demain', '03e-heure']]) {
+    for (const [button, name] of [['Voir le calcul', '03b-calcul'], ['1 passager', '03c-options'], ['Votre chauffeur attitré', '03d-avec-qui'], ['Quand', '03e-heure']]) {
       await tap(button);
       await shot(name);
       await tap('Fermer');

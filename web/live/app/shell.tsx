@@ -1,6 +1,7 @@
 import { effect } from '@preact/signals';
 import { useEffect } from 'preact/hooks';
 import { Monogram, NAME } from '../../design/brand.tsx';
+import { pocket } from '../../platform/storage.ts';
 import {
   client,
   driver,
@@ -35,6 +36,7 @@ import { WorldSheet } from './world.tsx';
 
 effect(() => {
   document.documentElement.dataset.lumiere = theme.value;
+  pocket.set('lumiere', theme.value);
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', theme.value === 'nuit' ? '#0B0F24' : '#EBEAF6');
 });
 // Une nouvelle du monde s'annonce une seule fois.

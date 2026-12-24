@@ -28,6 +28,7 @@ export async function livePerson(ctx: Ctx, asked: Profile): Promise<Profile | st
       phone: me.phone ?? undefined,
       doorCheck: asked.doorCheck,
       origin: { byDriver: client.originKind === 'driver' ? client.originDriverId : null },
+      reachable: (await ctx.tx.find('push', { accountId: me.id })).length > 0,
     };
   }
   const driver = me.roles.includes('driver') ? await ctx.tx.get('driver', me.id) : null;
@@ -66,11 +67,15 @@ export async function recordStep(ctx: Ctx, step: RideStep): Promise<void> {
     await ctx.tx.update('ride', ride.id, { status: step.state, options, times: { ...ride.times, [step.state]: at } });
     const card = ride.driverCard;
     if (step.state === 'arrived')
-      await notify(ctx, ride.clientId, 'arrived', { driver: card.name, car: card.car, plate: card.plate }, ride.id);
+      await notify(ctx, ride.clientId, 'live_arrived', { driver: card.name, car: card.car, plate: card.plate }, ride.id);
   } else if (step.state === 'door') await ctx.tx.update('ride', ride.id, { options });
-  else if (step.state === 'cancelled')
+  else if (step.state === 'cancelled') {
     await ctx.tx.update('ride', ride.id, { status: 'cancelled', options, times: { ...ride.times, cancelled: at } });
-  else {
+    // Celui qui n'a pas annulé est prévenu, même si son téléphone est rangé.
+    if (step.by === 'driver') await notify(ctx, ride.clientId, 'live_withdrawn', { driver: ride.driverCard.name }, ride.id);
+    else if (step.by === 'client')
+      await notify(ctx, step.driverId, 'live_cancelled', { client: ride.passenger.name.split(' ')[0] }, ride.id);
+  } else {
     await ctx.tx.update('ride', ride.id, { options });
     // Le prix de la carte est ferme : l'attente à la prise en charge n'y ajoute rien.
     await complete(ctx, { ...ride, options } as Ride, { method: 'onboard', paid: false, waiveWaiting: true });
@@ -133,7 +138,7 @@ async function begin(ctx: Ctx, step: RideStep) {
     remote: false,
     createdAt: at,
   });
-  await notify(ctx, client.id, 'approaching', { driver: card.name, car: card.car, plate: card.plate }, step.id);
+  await notify(ctx, client.id, 'live_approach', { driver: card.name, car: card.car, plate: card.plate }, step.id);
 }
 
 /** Courses en cours au dernier arrêt du serveur. Une course oubliée depuis plus de six heures n'est pas reprise. */

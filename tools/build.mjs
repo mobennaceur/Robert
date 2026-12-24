@@ -49,6 +49,7 @@ const home = (kind) => `<!DOCTYPE html>
 <title>${NAME}</title>
 <meta name="description" content="La carte des directions : voyez où vont les chauffeurs, et montez avec celui qui rentre dans votre sens.">
 <meta name="theme-color" content="#0B0F24">
+<script src="early.js"></script>
 ${kind === 'web' ? INSTALL : ''}<link rel="preload" href="fonts/red-hat-display.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="map.css">
 <link rel="stylesheet" href="live.css">

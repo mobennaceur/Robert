@@ -149,6 +149,9 @@ describe('Monde réel par WebSocket', { skip }, () => {
     assert.equal(c.client.ride?.other.car?.plate, 'AB-123-CD');
     const mid = (await app.pool.query('SELECT "status", "price" FROM "ride"')).rows;
     assert.deepEqual(mid, [{ status: 'approaching', price: offer.price }]);
+    const notices = async (id: string) =>
+      (await app.pool.query('SELECT "kind" FROM "notice" WHERE "account_id" = $1 ORDER BY "at"', [id])).rows.map((r) => r.kind);
+    assert.deepEqual(await notices(camille.accountId), ['live_approach']);
     // La même course ne se commande pas depuis deux endroits à la fois.
     const other = await fetch(`${base}/v1/rides/${c.client.ride?.id}/cancel`, {
       method: 'POST',
