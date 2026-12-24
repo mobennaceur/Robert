@@ -6,7 +6,7 @@ import { fail } from '../errors.ts';
 import { audit, must, myDriver, notify } from '../lib.ts';
 import { type Ctx, op } from '../op.ts';
 import { s } from '../schema.ts';
-import { asEvent, type DriveRow, driving, refreshStanding } from '../standing.ts';
+import { asEvent, counted, type DriveRow, driving, refreshStanding } from '../standing.ts';
 
 const KINDS = ['brake', 'start', 'turn', 'speed'] as const;
 /** Raisons qu'un chauffeur peut donner. Une contestation retire l'événement du calcul aussitôt, en attendant la réponse. */
@@ -155,6 +155,18 @@ export const driveOps = {
         enoughKm: ENOUGH_KM,
         weeks,
         trips: trips.length,
+        /** Dernières conduites, chacune avec son propre score : une course se juge seule, le score se juge sur deux mois. */
+        last: trips
+          .slice(-8)
+          .reverse()
+          .map((t) => ({
+            id: t.id,
+            rideId: t.rideId,
+            at: t.startedAt,
+            km: Math.round((t.exposure as Exposure).meters / 100) / 10,
+            score: t.score,
+            events: events.filter((e) => e.tripId === t.id && counted(e)).length,
+          })),
         events: events.slice(0, 40).map(eventView),
         rules: { parts: PARTS, classes: CLASSES },
       };

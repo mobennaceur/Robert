@@ -10,8 +10,8 @@ export type Ground = {
   off(name: string, run: (e?: any) => void): unknown;
 };
 
-/** Chaud : le client. Froid : le chauffeur. Union : les deux dans la même voiture. */
-export type Tone = 'chaud' | 'froid' | 'union';
+/** Chaud : le client. Froid : le chauffeur. Union : les deux dans la même voiture. Vert : sans échappement. Alerte : quelqu'un demande de l'aide. */
+export type Tone = 'chaud' | 'froid' | 'union' | 'vert' | 'alerte';
 export type Ribbon = {
   id: string;
   line: Line;
@@ -53,6 +53,8 @@ export const RAMP: Record<Tone, string[]> = {
   chaud: ['#FFB02E', '#FE8A3C', '#FD4A8C', '#FC08C6'],
   froid: ['#1FC2FF', '#2F8BF5', '#5B50E6', '#8A35DE'],
   union: ['#1FB1F8', '#7A3BE8', '#E01FD0', '#FE7C4C'],
+  vert: ['#C2F23A', '#3BE07A', '#12C2A0', '#12A6D8'],
+  alerte: ['#FFB02E', '#FF7A3C', '#FF4358', '#E3124A'],
 };
 const EMPTY: Picture = { ribbons: [], cars: [], heads: [], zones: [], dots: [], link: null };
 type Shown = Ribbon & { now: number; grown: number; leaving: boolean; cache: { step: number; line: Line } | null };
@@ -250,7 +252,7 @@ export class Overlay {
     s.height = 72;
     const g = s.getContext('2d')!;
     g.scale(4, 4);
-    const color = kind === 'electrique' ? (this.night ? '#36CBFF' : '#0089D6') : this.night ? '#9C93FF' : '#5B4BD0';
+    const color = kind === 'electrique' ? (this.night ? '#3BE07A' : '#0A9A5E') : this.night ? '#9C93FF' : '#5B4BD0';
     const tail = g.createLinearGradient(0, 0, 36, 0);
     tail.addColorStop(0, `${color}00`);
     tail.addColorStop(1, `${color}B0`);

@@ -74,9 +74,12 @@ export function WorldSheet() {
           </button>
         )}
       </div>
-      <Act tone={role === 'client' ? 'chaud' : 'froid'} onClick={() => show({ name: 'room' })}>
-        Essayer avec de vrais téléphones
+      <Act tone={role === 'client' ? 'chaud' : 'froid'} onClick={() => show({ name: 'try' })}>
+        Essayer les piliers, pas à pas
       </Act>
+      <button type="button" class="calme centre" onClick={() => show({ name: 'room' })}>
+        Essayer avec de vrais téléphones
+      </button>
     </Dock>
   );
 }

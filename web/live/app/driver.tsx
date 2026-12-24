@@ -3,14 +3,18 @@ import type { DriverRequest, DriverView, RideView } from '../../../core/live/pro
 import { LIVE } from '../../../core/live/state.ts';
 import { guides } from '../../platform/native.ts';
 import { at, driver, goOnline, here, isolated, kind, meeting, mine, profile, send, show } from '../state/app.ts';
+import { useDesk } from '../state/desk.ts';
 import { split } from '../state/where.ts';
 import { Act, Dock } from '../ui/dock.tsx';
 import { Figures } from '../ui/figures.tsx';
+import { carbon } from '../ui/names.ts';
 import { Head, Slide, secondsTo, useNow } from '../ui/parts.tsx';
 import { clock, initial, kilometers, lasting, minutes, plural, round } from '../ui/words.ts';
-import { closed, Reach, Stale } from './client.tsx';
+import { Advice, Fatigue } from './advice.tsx';
+import { closed, Reach, ShareLine, Stale } from './client.tsx';
 import { demand, openRequest } from './picture.ts';
 import { dayBook } from './trips.tsx';
+import { CheckDock, Watching } from './watching.tsx';
 import { askWhere } from './where.tsx';
 
 const short = (label: string) => split(label)[0];
@@ -40,6 +44,11 @@ function Off({ d }: { d: DriverView | null }) {
           Ma journée
         </button>
       </div>
+      {kind.value === 'simulation' && (
+        <button type="button" class="calme essai" onClick={() => show({ name: 'try' })}>
+          Essayer Score, Life et Rewards, pas à pas
+        </button>
+      )}
     </Dock>
   );
 }
@@ -80,32 +89,33 @@ function Counts() {
 }
 const park = (lat: number, lon: number) => `https://maps.apple.com/?q=parking&sll=${lat.toFixed(5)},${lon.toFixed(5)}`;
 
-/** Où attendre. Un trajet à vide coûte au chauffeur : quand il ne se justifie pas, l'écran le dit aussi. */
-function Sector({ hint }: { hint: DriverView['hint'] }) {
-  const go = hint?.worth ? hint : null;
-  const spot = go?.at ?? (here.value && at(here.value));
-  const reason = () => {
-    if (!hint) return 'Personne ne cherche à moins de 10 minutes.';
-    if (!go) return `Le plus demandé est à ${minutes(hint.minutes)}, pour ${plural(hint.searching, 'recherche', 'recherches')}.`;
-    if (!go.free) return 'Aucun chauffeur libre sur place.';
-    return `${plural(go.free, 'chauffeur libre est', 'chauffeurs libres sont')} déjà sur place.`;
-  };
+/** Où attendre, et ce que cela rapporte. Un trajet à vide coûte : quand il ne se justifie pas, l'écran le dit aussi. */
+function Sector({ d }: { d: DriverView }) {
+  const a = d.advice;
+  const goal = d.going?.at ?? (a?.move ? a.best.at : null) ?? (here.value && at(here.value));
+  if (!a) return <p class="doux">Lecture des recherches autour de vous…</p>;
   return (
-    <div>
-      <h2>
-        {go
-          ? `${plural(go.searching, 'personne cherche', 'personnes cherchent')} à ${minutes(go.minutes)} d’ici`
-          : 'Aucun secteur ne vaut le trajet'}
-      </h2>
-      <p class="doux">
-        {reason()} Attendez hors de la rue : un VTC ne peut pas y patienter sans réservation.{' '}
-        {spot && (
-          <a href={park(spot[1], spot[0])} target="_blank" rel="noopener noreferrer">
-            {go ? 'Voir les parkings de ce secteur' : 'Voir les parkings autour de vous'}
+    <>
+      <Advice a={a} d={d} />
+      {a.move && !d.going && (
+        <Act tone="froid" side={minutes(a.best.goMin)} onClick={() => send({ kind: 'follow' })}>
+          Y aller
+        </Act>
+      )}
+      {(d.going || a.move) && kind.value !== 'simulation' && (
+        <div class="actions">
+          <Guide to={{ label: d.going?.name ?? a.best.name, lon: (goal as number[])[0], lat: (goal as number[])[1] }} />
+        </div>
+      )}
+      {goal && (
+        <p class="doux">
+          Un VTC ne peut pas patienter dans la rue sans réservation.{' '}
+          <a href={park(goal[1], goal[0])} target="_blank" rel="noopener noreferrer">
+            Voir les parkings
           </a>
-        )}
-      </p>
-    </div>
+        </p>
+      )}
+    </>
   );
 }
 
@@ -133,8 +143,9 @@ function Free({ d }: { d: DriverView }) {
           </p>
         </div>
       ) : (
-        <Sector hint={d.hint} />
+        <Sector d={d} />
       )}
+      <Fatigue d={d} />
       <div class="actions">
         {d.direction ? (
           <>
@@ -152,8 +163,8 @@ function Free({ d }: { d: DriverView }) {
             </button>
           )
         )}
-        <button type="button" class="calme" onClick={() => show({ name: 'day' })}>
-          Ma journée
+        <button type="button" class="calme" onClick={() => send({ kind: 'pause' })}>
+          Pause
         </button>
         <button type="button" class="calme" onClick={() => send({ kind: 'offline' })}>
           Arrêter
@@ -163,7 +174,17 @@ function Free({ d }: { d: DriverView }) {
   );
 }
 
-/** Une demande, avec ce qu'elle rapporte une fois les kilomètres à vide comptés. */
+/** Des faits sur le compte, jamais une note : de quoi accepter ou refuser sans juger quelqu'un. */
+const Trusted = ({ t }: { t: NonNullable<DriverRequest['trust']> }) => (
+  <>
+    {t.since
+      ? `Compte ouvert en ${new Date(t.since).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}, `
+      : 'Compte : '}
+    {t.rides ? `${plural(t.rides, 'course menée', 'courses menées')} à bien.` : 'aucune course encore.'}
+  </>
+);
+
+/** Une demande, avec ce qu'elle laisse une fois les kilomètres, les frais et les cotisations comptés. */
 function Demand({ r, d }: { r: DriverRequest; d: DriverView }) {
   const now = useNow();
   const left = secondsTo(r.expiresAt, now);
@@ -179,11 +200,11 @@ function Demand({ r, d }: { r: DriverRequest; d: DriverView }) {
   return (
     <Dock tone="froid" lit={left / total} label="Demande">
       <div class="mesure">
-        <Figures value={`+${Math.round(r.net / 100)}`} height={70} tone="froid" label={`${round(r.net)} nets`} />
+        <Figures value={`+${Math.round(r.leaves / 100)}`} height={70} tone="froid" label={`${round(r.leaves)} pour vous`} />
         <span>
-          euros nets
+          euros pour vous
           <br />
-          {d.direction ? 'sur votre retour' : 'après frais'}
+          tout payé
         </span>
       </div>
       <div>
@@ -191,8 +212,11 @@ function Demand({ r, d }: { r: DriverRequest; d: DriverView }) {
           {r.name} va vers {short(r.to.label)}
         </h2>
         <p>
-          À {minutes(r.approachMin)} de vous, puis {minutes(r.rideMin)} de course{d.direction ? `, ${after}` : ''}. Votre heure
-          passe de <b>{round(r.hourBefore)}</b> à <b>{round(r.hourAfter)}</b>, trajets à vide compris.
+          À {minutes(r.approachMin)}, puis {minutes(r.rideMin)} de course{d.direction ? `, ${after}` : ''}. Votre heure passe de{' '}
+          <b>{round(r.hourBefore)}</b> à <b>{round(r.hourAfter)}</b>.
+        </p>
+        <p class="doux">
+          {round(r.price)} payés, {round(r.net)} après prélèvement. +{r.points} points. {r.trust && <Trusted t={r.trust} />}
         </p>
       </div>
       <Act
@@ -294,7 +318,11 @@ function Riding({ r, d }: { r: RideView; d: DriverView }) {
   const end = clock(now + r.minutes * 60_000);
   const h = home();
   return (
-    <Dock tone="union" lit={Math.min(0.97, (r.car?.meters ?? 0) / Math.max(1, r.route.meters))} label="Client à bord">
+    <Dock
+      tone="union"
+      lit={Math.min(0.97, (r.car?.meters ?? 0) / Math.max(1, (r.guide ?? r.route).meters))}
+      label="Client à bord"
+    >
       <div class="mesure">
         <Figures value={end} height={56} tone="union" label={`Arrivée à ${end}`} />
         <span>
@@ -303,6 +331,8 @@ function Riding({ r, d }: { r: RideView; d: DriverView }) {
           {round(r.net ?? 0)} nets
         </span>
       </div>
+      <Watching r={r} />
+      <Stale age={r.car?.ageS ?? 0} who="de votre téléphone" />
       {d.direction ? (
         <p class="doux">Votre retour vers {short(d.direction.to.label)} est déjà annoncé depuis cette arrivée.</p>
       ) : (
@@ -312,9 +342,9 @@ function Riding({ r, d }: { r: RideView; d: DriverView }) {
           </button>
         )
       )}
-      <Stale age={r.car?.ageS ?? 0} who="de votre téléphone" />
       <div class="actions">
         <Guide to={r.to} />
+        <ShareLine />
         <button type="button" class="calme" onClick={() => send({ kind: 'finish' })}>
           Terminer la course
         </button>
@@ -346,6 +376,8 @@ function Door({ r }: { r: RideView }) {
 }
 function Done({ d }: { d: DriverView }) {
   const end = d.last as NonNullable<DriverView['last']>;
+  const { data } = useDesk('drive.score', {});
+  const drive = data?.last.find((t) => t.rideId === end.id);
   const h = home();
   const finish = () => {
     closed.value = end.id;
@@ -357,12 +389,32 @@ function Done({ d }: { d: DriverView }) {
         <span>
           euros nets
           <br />
-          {round(d.day.net)} aujourd’hui
+          {round(d.day.net)} aujourd’hui, {round(d.day.leaves)} tout payé
         </span>
       </div>
+      <p>
+        <b class="vif">+{end.points.reduce((t, p) => t + p.points, 0)} points.</b>{' '}
+        {end.carbon && (
+          <>
+            {carbon(end.carbon.total)} de CO2e estimés, contre {carbon(end.carbon.reference)} en voiture à essence.{' '}
+          </>
+        )}
+        {drive && `Cette conduite vaut ${drive.score} sur 100.`}
+      </p>
       <Act tone="froid" onClick={finish}>
         Continuer
       </Act>
+      <div class="actions">
+        <button type="button" class="calme" onClick={() => show({ name: 'score' })}>
+          Mon score
+        </button>
+        <button type="button" class="calme" onClick={() => show({ name: 'carbon', ride: end.id })}>
+          Le bilan carbone
+        </button>
+        <button type="button" class="calme" onClick={() => show({ name: 'incident', ride: end.id })}>
+          Signaler
+        </button>
+      </div>
       {!d.direction && h && (
         <button
           type="button"
@@ -489,6 +541,7 @@ export function DriverDock() {
   if (!d || ((d.state === 'off' || d.state === 'pause') && !d.ride)) return <Off d={d} />;
   if (d.ride) {
     const r = d.ride;
+    if (r.safe.check && !r.safe.check.driver && r.state === 'onboard') return <CheckDock r={r} />;
     if (r.state === 'approach') return <Approach r={r} />;
     if (r.state === 'arrived') return <Arrived r={r} />;
     if (r.state === 'door') return <Door r={r} />;

@@ -588,7 +588,7 @@ p {
 .panneau h2 + :is(.doux, p) {
   margin-top: 6px;
 }
-.panneau a:not(.calme) {
+.panneau a:not(.calme, .agir) {
   text-decoration: underline;
   text-underline-offset: 3px;
   color: var(--texte);
@@ -1105,5 +1105,714 @@ input[type="search"]::-webkit-search-cancel-button {
   * {
     transition: none !important;
     animation: none !important;
+  }
+}
+
+/* Les cinq piliers. */
+:root {
+  --rail: 0px;
+  --vert: linear-gradient(90deg, #b9ee3c, #3be07a 50%, #12c2a0);
+  --alerte: linear-gradient(90deg, #ff5a3c, #f42f4c 55%, #e3124a);
+  --marque-vert: #3be07a;
+  --marque-froid: #4aa3ff;
+  --marque-chaud: #ff6f9e;
+}
+:root[data-lumiere="jour"] {
+  --marque-vert: #0a7f58;
+  --marque-froid: #1c63d8;
+  --marque-chaud: #c81e63;
+}
+.panneau {
+  bottom: var(--rail);
+}
+:root:has(.rail) .corps {
+  padding-bottom: 16px;
+}
+:root:has(.rail) .defile {
+  padding-bottom: calc(28px + var(--clavier, 0px));
+}
+.rail {
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  padding: 4px 8px calc(4px + env(safe-area-inset-bottom));
+  background: var(--panneau-fond);
+}
+.rail button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 3px;
+  min-height: 52px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--texte-2);
+}
+.rail [aria-current="page"] {
+  color: var(--texte);
+}
+.rail.chaud [aria-current="page"] .signe {
+  color: var(--marque-chaud);
+}
+.rail.froid [aria-current="page"] .signe {
+  color: var(--marque-froid);
+}
+.rail [data-pilier="green"][aria-current="page"] .signe {
+  color: var(--marque-vert);
+}
+.signe {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.bouclier {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 44px;
+  height: 44px;
+  justify-content: center;
+  margin-left: auto;
+  border-radius: 8px 99px 99px 8px;
+  background: var(--panneau-fond);
+  font-weight: 700;
+}
+.bouclier .signe {
+  color: #ffb02e;
+}
+:root[data-lumiere="jour"] .bouclier .signe {
+  color: #b45300;
+}
+.bouclier.alerte {
+  padding: 0 14px 0 10px;
+  background: var(--alerte);
+  color: #fff;
+}
+.bouclier.alerte .signe {
+  color: #fff;
+}
+
+.agir.vert {
+  background: var(--vert);
+  color: #03180f;
+}
+.agir.alerte {
+  background: var(--alerte);
+  color: #fff;
+}
+.agir.pale {
+  background: var(--leger);
+  color: var(--texte);
+}
+.agir.tenir {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+.agir.tenir::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: #8f0630;
+  transform: scaleX(0);
+  transform-origin: left;
+}
+.agir.tenir.tenu::after {
+  transform: scaleX(1);
+  transition: transform 1.2s linear;
+}
+.agir .cote {
+  font-size: 0.9375rem;
+  opacity: 0.92;
+}
+.agir:not(.tenir) .cote {
+  font-size: inherit;
+  opacity: 1;
+}
+.essai {
+  color: var(--texte-2);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-color: var(--eteint);
+  text-align: left;
+}
+.vif {
+  color: var(--marque-vert);
+}
+
+/* Choix d'une voiture : prix, émissions, conduite. */
+.tri {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+  display: flex;
+  gap: 20px;
+}
+.tri button {
+  min-height: 40px;
+  font-weight: 600;
+  color: var(--texte-2);
+  position: relative;
+}
+.tri button[aria-pressed="true"] {
+  color: var(--texte);
+}
+.tri button[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 2px;
+  height: 5px;
+  border-radius: 1px 9px 9px 1px;
+  background: var(--chaud);
+}
+.offre .faits {
+  grid-column: 2 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 14px;
+  margin-top: 3px;
+  font-size: 0.9375rem;
+  color: var(--texte-2);
+}
+.offre .faits b {
+  color: var(--texte);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.offre .faits .propre b {
+  color: var(--marque-vert);
+}
+.offre .visage {
+  align-self: start;
+}
+.visage .eclair {
+  background: #3be07a;
+  fill: #03180f;
+}
+
+/* Une nouvelle ne couvre jamais le titre d'un écran ouvert. */
+:root:has(.haut-plein) .annonce {
+  top: auto;
+  bottom: calc(var(--rail) + 18px);
+}
+.panneau[aria-label="Propositions"] .corps {
+  gap: 10px;
+}
+.offre {
+  padding-block: 9px;
+}
+
+/* Fil du trajet : ce qui était prévu, ce qui se fait. */
+.veille {
+  display: grid;
+  gap: 4px;
+}
+.fil {
+  width: 100%;
+  overflow: visible;
+  fill: none;
+  stroke-linecap: round;
+}
+.fil .prevu {
+  stroke: var(--eteint);
+  stroke-width: 7;
+}
+.fil .fait {
+  stroke: #a13fe6;
+  stroke-width: 7;
+}
+.fil .voiture {
+  fill: var(--panneau-fond);
+  stroke: #e01fd0;
+  stroke-width: 5;
+}
+.fil .but {
+  fill: var(--texte-2);
+}
+.fil.alerte .fait {
+  stroke: #ff7a3c;
+}
+.fil.alerte .voiture {
+  stroke: #f42f4c;
+}
+
+/* Tableaux de bord : du texte aligné, des rubans gradués, aucune boîte. */
+.partie {
+  display: grid;
+  gap: 12px;
+  margin-top: 8px;
+}
+.rangs {
+  display: grid;
+}
+.rang {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 0;
+}
+.rang .quoi {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.rang small,
+.jauge small {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.9375rem;
+  font-weight: 400;
+  color: var(--texte-2);
+}
+.rang > b {
+  flex: none;
+  max-width: 46%;
+  text-align: right;
+  font:
+    600 1.0625rem "Red Hat Display",
+    system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.rang small.fort-discret {
+  color: var(--texte);
+}
+.rang .calme {
+  flex: none;
+  color: var(--texte);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-color: var(--eteint);
+}
+.etat {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 2px 50% 50% 2px;
+  background: var(--eteint);
+}
+.etat.ok {
+  background: var(--marque-vert);
+}
+.etat.soon {
+  background: #ffb02e;
+}
+.etat.late {
+  background: #f42f4c;
+}
+.etat.wait {
+  background: none;
+  box-shadow: inset 0 0 0 3px var(--texte-2);
+}
+.jauge {
+  display: grid;
+  gap: 7px;
+}
+.jauge .ligne {
+  align-items: baseline;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.jauge .ligne b {
+  flex: none;
+  max-width: 50%;
+  text-align: right;
+  font:
+    600 1.0625rem "Red Hat Display",
+    system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.jauge small {
+  margin-top: 0;
+}
+.piste {
+  position: relative;
+  display: block;
+  height: 10px;
+  border-radius: 2px 99px 99px 2px;
+  background: var(--eteint);
+  overflow: hidden;
+}
+.piste.mince {
+  height: 6px;
+}
+.piste i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: var(--froid);
+}
+.jauge.vert .piste i {
+  background: var(--vert);
+}
+.jauge.chaud .piste i,
+.echanges .piste i {
+  background: var(--chaud);
+}
+.jauge.union .piste i {
+  background: var(--union);
+}
+
+.barres,
+.evolution {
+  margin: 0;
+  display: grid;
+  gap: 10px;
+}
+.barres .plot {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.barres .plot button {
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+}
+.barres .pile {
+  position: relative;
+  width: 100%;
+  max-width: 34px;
+  height: 112px;
+}
+.barres .pile i {
+  position: absolute;
+  inset: auto 0 0;
+  border-radius: 4px 4px 0 0;
+}
+.barres .ombre {
+  box-shadow: inset 0 0 0 2px var(--eteint);
+}
+.barres .pleine {
+  background: #12b98a;
+}
+:root[data-lumiere="jour"] .barres .pleine {
+  background: #0a8f6c;
+}
+.barres small {
+  font-size: 0.8125rem;
+  color: var(--texte-2);
+}
+.barres [aria-pressed="true"] small {
+  color: var(--texte);
+  font-weight: 700;
+}
+figcaption {
+  display: grid;
+  gap: 2px;
+  line-height: 1.35;
+}
+figcaption span {
+  color: var(--texte-2);
+  font-size: 0.9375rem;
+}
+.legende {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 18px;
+  font-size: 0.875rem;
+  color: var(--texte-2);
+}
+.barres .legende span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: none;
+  box-shadow: none;
+}
+.barres .legende span::before {
+  content: "";
+  width: 12px;
+  height: 12px;
+  border-radius: 3px 3px 0 0;
+}
+.barres .legende .pleine::before {
+  background: #12b98a;
+}
+.barres .legende .ombre::before {
+  box-shadow: inset 0 0 0 2px var(--texte-2);
+}
+.evolution {
+  position: relative;
+}
+.evolution svg {
+  width: 100%;
+  overflow: visible;
+}
+.evolution .grille path {
+  stroke: var(--eteint);
+  stroke-width: 1;
+}
+.evolution .grille text {
+  font-size: 11px;
+  fill: var(--texte-2);
+}
+.evolution .marge {
+  fill: #4aa3ff;
+  opacity: 0.17;
+}
+.evolution .trait {
+  fill: none;
+  stroke: #4aa3ff;
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+.evolution circle {
+  fill: #4aa3ff;
+  stroke: var(--panneau-fond);
+  stroke-width: 2;
+}
+.evolution circle.choisi {
+  fill: var(--texte);
+}
+.evolution .prises {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 128px;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+}
+.cascade,
+.evenements,
+.echanges,
+.sources,
+.essais {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+}
+.cascade li {
+  display: grid;
+  grid-template-columns: 7.6rem minmax(0, 1fr) 4.4rem;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  font-weight: 600;
+  font-size: 0.9375rem;
+}
+.cascade b {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.cascade .piste {
+  background: none;
+  height: 12px;
+}
+.cascade .out .piste i {
+  background: #7d84b8;
+  border-radius: 2px;
+}
+.cascade .left .piste i {
+  background: var(--vert);
+}
+.cascade .left b {
+  color: var(--marque-vert);
+}
+.echelle {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  font-weight: 600;
+  font-size: 0.9375rem;
+  color: var(--texte-2);
+}
+.echelle li {
+  padding-top: 20px;
+  position: relative;
+}
+.echelle li::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 10px;
+  background: var(--eteint);
+}
+.echelle li:first-child::before {
+  border-radius: 2px 0 0 2px;
+}
+.echelle li:last-child::before {
+  border-radius: 0 99px 99px 0;
+}
+.echelle .fait::before {
+  background: #12c2a0;
+}
+.echelle .ici::before {
+  background: var(--vert);
+  border-radius: 0 99px 99px 0;
+}
+.echelle .ici {
+  color: var(--texte);
+}
+.conseil {
+  line-height: 1.45;
+}
+.evenements li.hors .quoi {
+  color: var(--texte-2);
+}
+.motifs {
+  flex-wrap: wrap;
+  overflow: visible;
+  margin: 0;
+  padding: 4px 0 12px;
+}
+.echanges {
+  gap: 18px;
+}
+.echanges li {
+  display: grid;
+  gap: 8px;
+}
+.sources {
+  gap: 14px;
+}
+.sources small {
+  display: block;
+  color: var(--texte-2);
+  font-size: 0.875rem;
+  margin-top: 2px;
+}
+.numeros {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 18px;
+}
+.panneau .numeros > * {
+  display: grid;
+  grid-template-columns: 3.4rem minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  min-height: 54px;
+  text-decoration: none;
+}
+.numeros b {
+  font:
+    600 1.75rem / 1 "Red Hat Display",
+    system-ui,
+    sans-serif;
+}
+.numeros small {
+  color: var(--texte-2);
+  font-size: 0.875rem;
+  line-height: 1.25;
+}
+blockquote {
+  margin: 0;
+  padding-left: 16px;
+  box-shadow: inset 4px 0 0 #ff7a3c;
+  line-height: 1.45;
+}
+blockquote small {
+  display: block;
+  margin-top: 8px;
+  color: var(--texte-2);
+}
+.fictif {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 9px 1px 7px;
+  border-radius: 3px 99px 99px 3px;
+  font-size: 0.8125rem;
+  font-style: normal;
+  font-weight: 600;
+  background: repeating-linear-gradient(115deg, #fff 0 7px, #ffe1b8 7px 14px);
+  color: #2a1503;
+}
+.lien {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  min-height: 24px;
+}
+.piece input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.piece {
+  position: relative;
+  cursor: pointer;
+}
+.apercu {
+  display: grid;
+  gap: 12px;
+  padding: 4px 0 4px 16px;
+  box-shadow: inset 4px 0 0 #a13fe6;
+}
+.apercu h1 {
+  font-size: 1.375rem;
+}
+.essais {
+  gap: 20px;
+}
+.essais li {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+}
+.essais .rang-numero {
+  font:
+    600 1.375rem / 1.2 "Red Hat Display",
+    sans-serif;
+  color: var(--texte-2);
+}
+.essais .fait .rang-numero {
+  color: var(--marque-vert);
+}
+.essais b {
+  font-weight: 600;
+  font-size: 1.0625rem;
+}
+.essais small {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  color: var(--texte-2);
+}
+.essais .fait small {
+  color: var(--texte);
+}
+.essais .calme {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-color: var(--eteint);
+}
+@container panneau (max-width: 15rem) {
+  .cascade li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .cascade .piste {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .rang {
+    flex-wrap: wrap;
+  }
+  .rang > b {
+    max-width: none;
+  }
+}
+@media (min-width: 760px) {
+  .rail {
+    width: 430px;
   }
 }

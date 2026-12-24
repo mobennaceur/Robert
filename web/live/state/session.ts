@@ -1,4 +1,5 @@
 import { signal } from '@preact/signals';
+import type { Input, OpName, Output } from '../../../core/api/index.ts';
 import type { Line } from '../../../core/domain/geo.ts';
 import type { LngLat } from '../../../core/live/grid.ts';
 import { unpack } from '../../../core/live/lines.ts';
@@ -22,6 +23,16 @@ export type OpenPipe = (hear: Hear) => Pipe;
 const WAITS = [0.5, 1, 2, 4, 8, 15];
 /** Au-delà, l'écran dit que le réseau manque au lieu de laisser attendre. */
 const PATIENCE_MS = 12_000;
+/** Refus prévu par le contrat, ou panne : dans les deux cas, une phrase lisible. */
+export class Refused extends Error {
+  readonly code: string;
+  constructor(code: string, message: string) {
+    super(message);
+    this.code = code;
+  }
+}
+type Asked = { name: string; input: unknown; done: (value: unknown) => void; fail: (e: Refused) => void; timer: Timer };
+type Timer = ReturnType<typeof setTimeout>;
 
 /** Lien d'un téléphone avec un monde : il présente la personne, garde sa vue à jour et se rétablit seul après une coupure. */
 export class Session {
@@ -41,6 +52,7 @@ export class Session {
   private clock = { now: Date.now(), at: performance.now() };
   private lines = new Map<string, Line>();
   private waiting = new Map<string, { order: Order; done: (r: Reply) => void; timer: ReturnType<typeof setTimeout> }>();
+  private asked = new Map<string, Asked>();
   private tiles: string[] = [];
   private tries = 0;
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -100,6 +112,7 @@ export class Session {
       if (this.tiles.length) this.pipe?.send({ t: 'frame', tiles: this.tiles });
       // Les ordres partis pendant la coupure sont répétés : leur numéro empêche une double exécution.
       for (const [n, { order }] of this.waiting) this.pipe?.send({ t: 'order', n, order });
+      for (const [n, { name, input }] of this.asked) this.pipe?.send({ t: 'call', n, name, input });
     } else if (m.t === 'me') this.me.value = unpack(m.me, this.lines);
     else if (m.t === 'city') {
       const next = new Map([...this.city.value].filter(([name]) => this.tiles.includes(name)));
@@ -111,6 +124,13 @@ export class Session {
       clearTimeout(w.timer);
       this.waiting.delete(m.n);
       w.done(m.reply);
+    } else if (m.t === 'result') {
+      const w = this.asked.get(m.n);
+      if (!w) return;
+      clearTimeout(w.timer);
+      this.asked.delete(m.n);
+      if (m.error) w.fail(new Refused(m.error.code, m.error.message));
+      else w.done(m.value);
     } else if (m.t === 'bye') {
       this.reason.value = m.reason;
       this.close();
@@ -126,6 +146,18 @@ export class Session {
       }, PATIENCE_MS);
       this.waiting.set(n, { order, done, timer });
       if (this.state.value === 'live') this.pipe?.send({ t: 'order', n, order });
+    });
+  }
+  /** Exécute une opération du service par le même lien que la carte. */
+  call<N extends OpName>(name: N, input: Input<N>): Promise<Output<N>> {
+    return new Promise((done, fail) => {
+      const n = `${this.key.slice(0, 6)}-c${++this.count}`;
+      const timer = setTimeout(() => {
+        this.asked.delete(n);
+        fail(new Refused('late', 'Le service ne répond pas. Réessayez dans un instant.'));
+      }, PATIENCE_MS);
+      this.asked.set(n, { name, input, done: done as (v: unknown) => void, fail, timer });
+      if (this.state.value === 'live') this.pipe?.send({ t: 'call', n, name, input });
     });
   }
   position(at: LngLat, heading: number | null = null) {

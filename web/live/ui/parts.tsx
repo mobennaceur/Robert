@@ -21,11 +21,13 @@ export function Choice<T extends string | number>(p: {
   value: T;
   options: [T, string][];
   tone?: Tone;
+  /** Le choix se comprend seul : son nom reste pour les lecteurs d'écran. */
+  quiet?: boolean;
   onChange: (v: T) => void;
 }) {
   return (
     <fieldset class={`choix ${p.tone ?? 'froid'}`}>
-      <legend>{p.label}</legend>
+      <legend class={p.quiet ? 'lu' : undefined}>{p.label}</legend>
       {p.options.map(([v, text]) => (
         <button key={v} type="button" aria-pressed={v === p.value} onClick={() => p.onChange(v)}>
           {text}

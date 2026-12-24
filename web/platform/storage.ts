@@ -1,9 +1,10 @@
 import type { Change } from '../../core/store/memory.ts';
 import { type Row, TABLES, type TableName } from '../../core/store/schema.ts';
+import { modern } from '../../core/store/upgrade.ts';
 
 /** Base du téléphone (IndexedDB) : une copie durable du magasin en mémoire. Elle ne quitte jamais l'appareil. */
 const NAME = 'robert';
-const VERSION = 1;
+const VERSION = 2;
 
 const promise = <T>(r: IDBRequest<T>) =>
   new Promise<T>((ok, no) => {
@@ -15,10 +16,26 @@ export async function openDatabase(): Promise<IDBDatabase | null> {
   try {
     const request = indexedDB.open(NAME, VERSION);
     request.onupgradeneeded = () => {
-      for (const t of Object.keys(TABLES))
-        if (!request.result.objectStoreNames.contains(t)) request.result.createObjectStore(t, { keyPath: 'id' });
+      const db = request.result;
+      for (const t of Object.keys(TABLES)) if (!db.objectStoreNames.contains(t)) db.createObjectStore(t, { keyPath: 'id' });
+      // Données d'une version antérieure : reprises dans la même transaction, tout ou rien.
+      const tx = request.transaction as IDBTransaction;
+      for (const old of ['kilometer', 'voucher']) {
+        if (!db.objectStoreNames.contains(old)) continue;
+        const all = tx.objectStore(old).getAll();
+        all.onsuccess = () => {
+          for (const row of all.result) {
+            const now = modern(old, row);
+            if (now) tx.objectStore(now.table).put(now.row);
+          }
+          if (old === 'kilometer') db.deleteObjectStore(old);
+        };
+      }
     };
-    return await promise(request);
+    const db = await promise(request);
+    // Une autre page ouvre une version plus récente : celle-ci lui laisse la place au lieu de la bloquer.
+    db.onversionchange = () => db.close();
+    return db;
   } catch {
     return null;
   }

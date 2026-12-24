@@ -2,8 +2,10 @@ import { computed, effect, signal } from '@preact/signals';
 import type { Address } from '../../../core/domain/geo.ts';
 import type { LngLat } from '../../../core/live/grid.ts';
 import type { Network } from '../../../core/live/network.ts';
+import { CARS } from '../../../core/live/people.ts';
 import type { CarCard, ClientView, Display, DriverView, Order, Profile, Role } from '../../../core/live/protocol.ts';
 import type { Invitation } from '../../../core/live/room.ts';
+import type { Cast } from '../../../core/local/past.ts';
 import { pocket } from '../../platform/storage.ts';
 import { CitySim, streets } from './city-sim.ts';
 import { follow, gps, keepAwake, locate } from './gps.ts';
@@ -67,6 +69,11 @@ export type View =
   | { name: 'where'; field: 'from' | 'to' | 'home' | 'spot'; spot?: string }
   | { name: 'pick'; field: 'from' | 'to' | 'home' | 'me' }
   | { name: 'world' | 'me' | 'trips' | 'return' | 'day' | 'room' | 'install' }
+  /** Les cinq piliers, puis les écrans qui en dépendent. */
+  | { name: 'green' | 'safe' | 'score' | 'life' | 'rewards' | 'sos' | 'share' | 'try' }
+  | { name: 'method'; of: 'green' | 'score' | 'safe' | 'rewards' }
+  | { name: 'carbon'; ride: string }
+  | { name: 'incident'; ride?: string; id?: string }
   | { name: 'request'; id: string };
 /** Écran demandé par la personne. Vide, le panneau suit la situation. */
 export const view = signal<View | null>(null);
@@ -126,8 +133,12 @@ export const PERSONA: Record<Role, Profile> = {
     role: 'driver',
     name: 'Nadia',
     home: { label: 'Ivry', lat: 48.8197, lon: 2.3672 },
-    car: { model: 'Renault Mégane', color: 'bleue', plate: 'GU-482-RB', electric: true, seats: 4 },
+    car: { ...CARS[0], plate: 'GU-482-RB' },
   },
+};
+const CAST: Cast = {
+  client: { id: 's-camille', profile: PERSONA.client },
+  driver: { id: 's-nadia', profile: PERSONA.driver },
 };
 export const profile = computed<Profile>(() => {
   if (world.value === 'simulation') return PERSONA[role.value];
@@ -180,7 +191,7 @@ export async function enterSimulation(change: Partial<Settings> = {}, fresh = fa
   const net = await streets();
   network.value = net;
   if (fresh) closeCity();
-  city.value ??= new CitySim(net, settings.value.display, settings.value.pace);
+  city.value ??= new CitySim(net, settings.value.display, settings.value.pace, CAST);
   const c = city.value;
   here.value = START[role.value];
   const s = new Session(c.pipe, makeKey(), PERSONA[role.value], [here.value.lon, here.value.lat]);

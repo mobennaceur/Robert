@@ -6,7 +6,17 @@ import { since } from '../map/path.ts';
 import { at, client, driver, goTo, here, network, role, say, session, show, theme, view, world } from '../state/app.ts';
 import { inParis, nameOf } from '../state/where.ts';
 import { dockSize } from '../ui/dock.tsx';
-import { carNow, clientPicture, clientTags, driverPicture, driverTags, openRequest, type Tag, waysSeen } from './picture.ts';
+import {
+  carNow,
+  cleanSeen,
+  clientPicture,
+  clientTags,
+  driverPicture,
+  driverTags,
+  openRequest,
+  type Tag,
+  waysSeen,
+} from './picture.ts';
 
 export let map: City | null = null;
 /** La carte suit la situation tant que la personne ne l'a pas déplacée. */
@@ -145,6 +155,7 @@ function Tags({ city }: { city: City }) {
       const talk = document.querySelector('.phrase')?.getBoundingClientRect().top;
       const floor = talk ? talk - 50 : innerHeight - dockSize.value - 74;
       let ways = 0;
+      let clean = 0;
       /** Dernière partie visible d'un ruban, en laissant la place d'écrire. */
       const along = (line: Tag['line']) => {
         if (!line) return null;
@@ -166,6 +177,7 @@ function Tags({ city }: { city: City }) {
           continue;
         }
         if (t.line) ways++;
+        if (t.line && t.clean) clean++;
         const w = el.offsetWidth;
         const h = el.offsetHeight;
         const inside = p.x > -10 && p.x < width + 10 && p.y > top - 10 && p.y < floor + 60;
@@ -194,6 +206,7 @@ function Tags({ city }: { city: City }) {
       // Avant la première image de la ville, rien n'est annoncé.
       const known = !!session.value?.city.value.size;
       if (known && waysSeen.value !== ways) waysSeen.value = ways;
+      if (known && cleanSeen.value !== clean) cleanSeen.value = clean;
     };
     place();
     const off = city.onMove(place);

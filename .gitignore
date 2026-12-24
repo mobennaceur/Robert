@@ -4,6 +4,6 @@ build/
 .env
 *.log
 .DS_Store
-test/e2e/__pycache__/
+__pycache__/
 test/e2e/out/
 sauvegardes/

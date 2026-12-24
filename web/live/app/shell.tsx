@@ -1,4 +1,4 @@
-import { effect } from '@preact/signals';
+import { effect, signal } from '@preact/signals';
 import { useEffect } from 'preact/hooks';
 import { Monogram, NAME } from '../../design/brand.tsx';
 import { pocket } from '../../platform/storage.ts';
@@ -21,7 +21,9 @@ import {
   view,
 } from '../state/app.ts';
 import { chime } from '../ui/chime.ts';
-import { Face } from '../ui/dock.tsx';
+import { Dock, Face } from '../ui/dock.tsx';
+import { Sign } from '../ui/glyphs.tsx';
+import { Rail } from '../ui/rail.tsx';
 import { initial } from '../ui/words.ts';
 import { ClientDock, clientBack } from './client.tsx';
 import { DaySheet, DriverDock, ReturnSheet } from './driver.tsx';
@@ -64,8 +66,30 @@ effect(() => {
   if (ride?.state !== 'arrived') meeting.value = false;
 });
 
+/** Les écrans des piliers se chargent dès que la carte est là : le premier toucher les trouve prêts. */
+const pages = signal<typeof import('./pages.tsx') | null>(null);
+const loadPages = () => {
+  import('./pages.tsx').then(
+    (m) => {
+      pages.value = m;
+    },
+    () => say('Cet écran n’a pas pu se charger. Vérifiez votre connexion.'),
+  );
+};
+const PILLARS = ['green', 'safe', 'score', 'life', 'rewards', 'sos', 'share', 'try', 'method', 'carbon', 'incident'];
+
 function Panel() {
   const v = view.value;
+  if (v && PILLARS.includes(v.name)) {
+    const { value: m } = pages;
+    if (m) return <m.Page v={v} />;
+    loadPages();
+    return (
+      <Dock tone="froid" lit={0.1} label="Chargement" tall>
+        <p class="doux">Chargement…</p>
+      </Dock>
+    );
+  }
   if (v?.name === 'where') return <Where key={v.field} field={v.field} spot={v.spot} />;
   if (v?.name === 'pick') return <Pick field={v.field} />;
   if (v?.name === 'world') return <WorldSheet />;
@@ -110,10 +134,28 @@ function Top() {
               : 'Salon ouvert'}
         </button>
       )}
+      <Shield />
       <button type="button" class="moi" onClick={() => show({ name: 'me' })} aria-label="Mon espace">
         <Face letter={initial(profile.value.name)} tone={role.value === 'client' ? 'chaud' : 'froid'} />
       </button>
     </header>
+  );
+}
+
+/** Aide, à la même place sur tous les écrans, pour le client comme pour le chauffeur. */
+function Shield() {
+  const alarm = (client.value ?? driver.value)?.alarm;
+  if (pending.value || stranger.value) return null;
+  return (
+    <button
+      type="button"
+      class={`bouclier${alarm ? ' alerte' : ''}`}
+      onClick={() => show({ name: 'sos' })}
+      aria-label={alarm ? 'Alerte en cours' : 'Demander de l’aide'}
+    >
+      <Sign name="safe" />
+      {alarm && 'Alerte'}
+    </button>
   );
 }
 
@@ -129,6 +171,7 @@ export function Shell() {
     const again = () => document.visibilityState === 'visible' && session.value?.hurry();
     document.addEventListener('visibilitychange', again);
     addEventListener('online', again);
+    setTimeout(loadPages, 1500);
     return () => {
       document.removeEventListener('visibilitychange', again);
       removeEventListener('online', again);
@@ -139,6 +182,7 @@ export function Shell() {
     <>
       <Stage />
       <Panel />
+      <Rail />
       <Top />
       <Offline />
       {t && (

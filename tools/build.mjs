@@ -108,6 +108,30 @@ const mockups = (v) => `<!DOCTYPE html>
 </html>
 `;
 
+/** Page d'un proche : elle s'ouvre par un lien, sans compte, et n'est jamais mise en avant par un moteur de recherche. */
+const relative = () => `<!DOCTYPE html>
+<html lang="fr" data-lumiere="nuit">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="${CSP}">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<title>${NAME}, trajet partagé</title>
+<meta name="theme-color" content="#0B0F24">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="map.css">
+<link rel="stylesheet" href="live.css">
+</head>
+<body>
+<main id="scene"><div id="depart">${MARK}</div></main>
+<noscript>Activez JavaScript pour suivre ce trajet.</noscript>
+<script type="module" src="proche.js"></script>
+</body>
+</html>
+`;
+
 // Sans champ « id », l'identité de l'application est son adresse complète : deux applications publiées par le même compte GitHub restent distinctes.
 const manifest = {
   name: NAME,
@@ -163,6 +187,7 @@ for (const kind of ['web', 'ios']) {
     entryPoints: {
       app: 'web/live/app/main.tsx',
       activite: 'web/main.tsx',
+      proche: 'web/live/near/main.tsx',
       ...(kind === 'web' ? { maquettes: 'web/live/mock/main.tsx' } : {}),
     },
     outdir: out,
@@ -196,6 +221,7 @@ for (const kind of ['web', 'ios']) {
   cpSync('static/reseau', `${out}/reseau`, { recursive: true });
   writeFileSync(`${out}/index.html`, home(kind));
   writeFileSync(`${out}/activite.html`, page(kind));
+  writeFileSync(`${out}/proche.html`, relative());
   writeFileSync(`${out}/licences.txt`, licenses());
   if (kind !== 'web') continue;
   // Le numéro change avec le contenu : un navigateur ne mélange jamais deux publications.

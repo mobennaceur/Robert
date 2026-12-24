@@ -1,5 +1,5 @@
-import { type Input, type OpName, OPS, type Output, Platform } from '../api/index.ts';
 import { AppError } from '../api/errors.ts';
+import { type Input, OPS, type OpName, type Output, Platform } from '../api/index.ts';
 import { driverFacts, recordSignal, recordStep, trustOf } from '../api/live.ts';
 import type { Ctx } from '../api/op.ts';
 import { recordDrive } from '../api/operations/drive.ts';
@@ -26,22 +26,30 @@ export type CarSpec = { fuel?: string; per100?: number };
 export class Town {
   readonly store = new MemoryStore();
   readonly platform: Platform;
-  private now: () => number;
+  /** Heure de la ville. Le passé des personnages s'écrit à sa date, avec les mêmes opérations. */
+  at: number | null = null;
+  private clock: () => number;
   private known = new Set<string>();
   private specs: (model: string) => CarSpec | undefined;
   world: World | null = null;
+  /** Personnages dont l'activité est suivie en entier. Les autres gardent les repères de leur profil. */
+  private followed = new Set<string>();
   /** Change à chaque écriture : les tableaux de bord ouverts se relisent. */
   onChange: () => void = () => undefined;
 
-  constructor(now: () => number, specs: (model: string) => CarSpec | undefined = () => undefined, emit: (e: AppEvent) => void = () => undefined) {
-    this.now = now;
+  constructor(
+    now: () => number,
+    specs: (model: string) => CarSpec | undefined = () => undefined,
+    emit: (e: AppEvent) => void = () => undefined,
+  ) {
+    this.clock = now;
     this.specs = specs;
     const offline = async (): Promise<never> => {
       throw new AppError('invalid', { message: 'Cette action demande une connexion à la plateforme.' });
     };
     const ports: Ports = {
       mode: 'local',
-      now: () => iso(now()),
+      now: () => iso(this.now()),
       id: randomId,
       hash: async () => '',
       verify: async () => false,
@@ -54,6 +62,8 @@ export class Town {
     };
     this.platform = new Platform(this.store, ports);
   }
+
+  now = () => this.at ?? this.clock();
 
   /** Inscrit une personne de la carte : son compte, sa voiture et des pièces à jour. */
   async enroll(id: string, p: Profile): Promise<void> {
@@ -91,7 +101,9 @@ export class Town {
           relayApproved: false,
         });
       if (p.role !== 'driver' || (await tx.get('driver', id))) return;
-      await tx.insert('driver', blankDriver(id, p.name, at));
+      const { facts: f } = p;
+      const standing = f && { score: f.score, class: f.class, green: f.green, grams: f.grams, at };
+      await tx.insert('driver', { ...blankDriver(id, p.name, at), standing: standing ?? null });
       const energy: Energy = p.car.energy ?? (p.car.electric ? 'electric' : 'thermal');
       const spec = this.specs(p.car.model);
       await tx.insert('vehicle', {
@@ -127,6 +139,7 @@ export class Town {
   /** Profil complété par ce que la plateforme sait de la personne. */
   async introduce(id: string, p: Profile): Promise<Profile> {
     await this.enroll(id, p);
+    this.followed.add(id);
     return this.platform.work(id, async (ctx) => {
       for (const pair of await apartFrom(ctx, id)) this.world?.apart.add(pair);
       if (p.role === 'client') return { ...p, trust: await trustOf(ctx, id, ctx.me.createdAt) };
@@ -136,7 +149,7 @@ export class Town {
   }
   /** Relit les faits d'un chauffeur après une course ou une conduite, et les donne à la carte. */
   async refresh(id: string): Promise<DriverFacts | null> {
-    if (!this.known.has(id)) return null;
+    if (!this.followed.has(id)) return null;
     const facts = await this.platform.work(null, async (ctx) => {
       const driver = await ctx.tx.get('driver', id);
       return driver ? driverFacts(ctx, driver) : null;
@@ -198,6 +211,12 @@ export class Town {
   }
   work<R>(work: (ctx: Ctx) => Promise<R>): Promise<R> {
     return this.platform.work(null, work);
+  }
+  /** Première fois qu'un fait est vu, à l'heure de la ville. */
+  private firsts = new Map<string, number>();
+  firstSeen(key: string): number {
+    if (!this.firsts.has(key)) this.firsts.set(key, this.now());
+    return this.firsts.get(key) as number;
   }
   tick = () => this.platform.run('system.tick', {}, { system: true });
 }

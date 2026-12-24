@@ -4,7 +4,7 @@ import { Platform } from '../../core/api/index.ts';
 import { makeClock, operator } from '../../core/local/device.ts';
 import { type AppEvent, type Ports, randomId } from '../../core/ports.ts';
 import { MemoryStore } from '../../core/store/memory.ts';
-import type { TableName } from '../../core/store/schema.ts';
+import { modern } from '../../core/store/upgrade.ts';
 import { complete, eraseAll, openDatabase, pocket, readAll, writeAll } from './storage.ts';
 
 /** Mode autonome : la plateforme entière tourne dans le téléphone, sans compte en ligne ni serveur. */
@@ -49,7 +49,10 @@ export async function openLocal(emit: (e: AppEvent) => void): Promise<Local> {
       const file = JSON.parse(text);
       if (file?.app !== 'robert' || typeof file.tables !== 'object') throw new Error('format');
       const changes = Object.entries<any[]>(file.tables).flatMap(([t, rows]) =>
-        rows.map((r) => ({ table: t as TableName, id: r.id, row: complete(t as TableName, r) })),
+        rows.flatMap((r) => {
+          const now = modern(t, r);
+          return now ? [{ table: now.table, id: now.row.id, row: complete(now.table, now.row) }] : [];
+        }),
       );
       if (db) {
         await eraseAll(db);

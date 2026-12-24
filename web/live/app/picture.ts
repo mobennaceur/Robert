@@ -26,6 +26,8 @@ export type Tag = {
   anchor?: 'droite' | 'gauche' | 'haut';
   /** Ruban que l'étiquette suit : elle se pose sur sa dernière partie visible. */
   line?: Line;
+  /** Voiture électrique : le ruban et le compte de l'accueil le disent. */
+  clean?: boolean;
   /** Ordre de conservation quand deux étiquettes se gênent. */
   rank: number;
   onClick?: () => void;
@@ -60,7 +62,8 @@ effect(() => {
   cars.keep(new Set(next.keys()));
   electric = next;
 });
-const stepOf = (r: RideView) => `${r.id}|${r.state}`;
+/** Un nouvel itinéraire repart de zéro : sa distance ne se compare pas à celle du précédent. */
+const stepOf = (r: RideView) => `${r.id}|${r.state}|${r.guide?.line[0].join() ?? ''}`;
 effect(() => {
   const ride = client.value?.ride ?? driver.value?.ride;
   if (ride?.car) {
@@ -78,6 +81,8 @@ export function directions(): PublicDirection[] {
 }
 /** Directions dont une partie se voit à l'écran. Compté par les étiquettes, qui connaissent le cadre. */
 export const waysSeen = signal(-1);
+/** Parmi elles, celles d'une voiture électrique. */
+export const cleanSeen = signal(0);
 export function demand(): [present: number, searching: number, requesting: number, riding: number] {
   const sum: [number, number, number, number] = [0, 0, 0, 0];
   for (const t of driverTiles()) for (let i = 0; i < 4; i++) sum[i] += t.totals[i];
@@ -97,7 +102,7 @@ const returns = (alpha: number): Ribbon[] =>
   directions().map((d) => ({
     id: `retour-${d.id}`,
     line: d.line,
-    tone: 'froid',
+    tone: d.electric ? 'vert' : 'froid',
     fuzzy: true,
     alpha,
     width: 8,
@@ -106,7 +111,7 @@ const returns = (alpha: number): Ribbon[] =>
 
 /** Avancement d'une course sur son tracé, animé entre deux nouvelles. */
 function running(ride: RideView): { m: number; line: Line; track: Track } | null {
-  const line = ride.state === 'approach' ? ride.approach?.line : ride.route.line;
+  const line = ride.state === 'approach' ? ride.approach?.line : (ride.guide ?? ride.route).line;
   if (!line || line.length < 2) return null;
   const track = trackOf(line);
   const m = progress.at(stepOf(ride))?.[0] ?? ride.car?.meters ?? 0;
@@ -142,13 +147,16 @@ function ridePicture(ride: RideView, letter: string, green: boolean, side: 'clie
     };
   }
   const done = ride.state !== 'onboard';
+  const off = !done && !!ride.guide;
   return {
     ...NONE,
     ribbons: [
+      // Hors du trajet prévu, les deux routes se voient : celle qui était annoncée, et celle que prend la voiture.
+      ...(off ? [{ id: 'prevu', line: ride.route.line, tone: 'union' as const, width: 6, alpha: 0.45, still: true }] : []),
       {
-        id: 'trajet',
-        line: ride.route.line,
-        tone: 'union',
+        id: off ? 'nouveau' : 'trajet',
+        line: r?.line ?? ride.route.line,
+        tone: off ? 'alerte' : 'union',
         from: r && !done ? r.m / r.track.meters : 0,
         start: done ? undefined : seen?.at,
         width: 15,
@@ -252,6 +260,7 @@ export function clientTags(aim: (to: { label: string; lat: number; lon: number }
       text: d.toward,
       small: d.inMin ? `dans ${d.inMin} min` : '',
       line: d.line,
+      clean: d.electric,
       rank: 2 + d.inMin,
       onClick: () => aim({ label: d.toward, lon, lat }),
     };

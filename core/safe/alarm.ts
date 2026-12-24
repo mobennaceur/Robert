@@ -25,8 +25,8 @@ export type Emergency = { id: 'police' | 'europe' | 'sms' | 'samu'; number: stri
 /** Numéros officiels. Le 114 reçoit les SMS, pour qui ne peut pas parler. */
 export const EMERGENCY: Emergency[] = [
   { id: 'police', number: '17', what: 'Police secours' },
-  { id: 'europe', number: '112', what: 'Urgences, partout en Europe' },
-  { id: 'sms', number: '114', what: 'Par SMS, sans parler' },
+  { id: 'europe', number: '112', what: 'Urgences en Europe' },
+  { id: 'sms', number: '114', what: 'Par SMS, en silence' },
   { id: 'samu', number: '15', what: 'Urgence médicale' },
 ];
 

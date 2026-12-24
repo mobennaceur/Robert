@@ -18,7 +18,8 @@ export type Style = {
   /** Appuis sur l'écran, par heure de conduite. */
   touches: number;
 };
-export const STYLES: Record<'calm' | 'steady' | 'usual' | 'hurried', Style> = {
+export type StyleName = 'calm' | 'steady' | 'usual' | 'hurried';
+export const STYLES: Record<StyleName, Style> = {
   calm: { pace: 0.95, push: 1.05, brake: 1.35, side: 1.7, late: 0.004, touches: 1 },
   steady: { pace: 0.98, push: 1.2, brake: 1.5, side: 2, late: 0.015, touches: 3 },
   usual: { pace: 1, push: 1.4, brake: 1.65, side: 2.2, late: 0.028, touches: 6 },

@@ -1,3 +1,4 @@
+import type { Carrier } from '../green/factors.ts';
 import type { CarCard } from './protocol.ts';
 
 /** Prénoms, voitures et mentions des personnages de simulation. Aucun ne correspond à une personne réelle. */
@@ -72,15 +73,29 @@ export const NAMES = {
   ],
 };
 export const CARS: Omit<CarCard, 'plate'>[] = [
-  { model: 'Renault Mégane', color: 'bleue', electric: true, seats: 4 },
-  { model: 'Toyota Corolla', color: 'grise', electric: false, seats: 4 },
-  { model: 'Tesla Model 3', color: 'blanche', electric: true, seats: 4 },
-  { model: 'Peugeot 508', color: 'noire', electric: false, seats: 4 },
-  { model: 'Kia Niro', color: 'verte', electric: true, seats: 4 },
-  { model: 'Mercedes Classe V', color: 'noire', electric: false, seats: 7 },
-  { model: 'Hyundai Ioniq 5', color: 'grise', electric: true, seats: 4 },
-  { model: 'Skoda Superb', color: 'bleue', electric: false, seats: 4 },
+  { model: 'Renault Mégane', color: 'bleue', electric: true, energy: 'electric', seats: 4 },
+  { model: 'Toyota Corolla', color: 'grise', electric: false, energy: 'hybrid', seats: 4 },
+  { model: 'Tesla Model 3', color: 'blanche', electric: true, energy: 'electric', seats: 4 },
+  { model: 'Peugeot 508', color: 'noire', electric: false, energy: 'thermal', seats: 4 },
+  { model: 'Kia Niro', color: 'verte', electric: true, energy: 'electric', seats: 4 },
+  { model: 'Mercedes Classe V', color: 'noire', electric: false, energy: 'thermal', seats: 7 },
+  { model: 'Hyundai Ioniq 5', color: 'grise', electric: true, energy: 'electric', seats: 4 },
+  { model: 'Skoda Superb', color: 'bleue', electric: false, energy: 'thermal', seats: 4 },
 ];
+/**
+ * Consommations d'homologation indicatives, pour les personnages seulement, en kWh ou en litres aux 100 km.
+ * Dans le service réel, le chauffeur recopie celle de son certificat de conformité, et ses pleins la corrigent ensuite.
+ */
+export const SPECS: Record<string, { fuel: Carrier; per100: number }> = {
+  'Renault Mégane': { fuel: 'electricity', per100: 16 },
+  'Toyota Corolla': { fuel: 'e10', per100: 4.6 },
+  'Tesla Model 3': { fuel: 'electricity', per100: 14 },
+  'Peugeot 508': { fuel: 'diesel', per100: 5.2 },
+  'Kia Niro': { fuel: 'electricity', per100: 16.2 },
+  'Mercedes Classe V': { fuel: 'diesel', per100: 8 },
+  'Hyundai Ioniq 5': { fuel: 'electricity', per100: 17 },
+  'Skoda Superb': { fuel: 'diesel', per100: 5.4 },
+};
 export const NOTES = [
   'parle anglais',
   'siège enfant à bord',

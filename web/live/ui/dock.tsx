@@ -6,6 +6,8 @@ import { RAMP, type Tone } from '../map/overlay.ts';
 const R = 44;
 /** Hauteur du panneau en place : la carte se cadre au-dessus. */
 export const dockSize = signal(240);
+/** Hauteur du bandeau des piliers, posé sous le panneau. */
+export const railSize = signal(0);
 
 /**
  * Panneau unique de l'application. Son bord est un ruban : départ franc à gauche, grand virage à droite, comme le monogramme.
@@ -27,18 +29,20 @@ export function Dock({
 }) {
   const box = useRef<HTMLElement>(null);
   const [size, setSize] = useState<[number, number]>([0, 0]);
+  const rail = railSize.value;
   useLayoutEffect(() => {
     const el = box.current!;
     const measure = () => {
+      const high = el.offsetHeight + rail;
       setSize([el.offsetWidth, el.offsetHeight]);
-      document.documentElement.style.setProperty('--panneau', `${el.offsetHeight}px`);
-      dockSize.value = el.offsetHeight;
+      document.documentElement.style.setProperty('--panneau', `${high}px`);
+      dockSize.value = high;
     };
     measure();
     const eye = new ResizeObserver(measure);
     eye.observe(el);
     return () => eye.disconnect();
-  }, []);
+  }, [rail]);
   const [w, h] = size;
   const d = `M0 3H${w - R}A${R - 3} ${R - 3} 0 0 1 ${w - 3} ${R}V${h}`;
   return (

@@ -41,7 +41,24 @@ export class RoomHost {
     this.keys = keys;
     this.invitation = { room: keys.room, relay, key: keys.publicKey };
     const world = new World({ realm: 'real', display, route: (a, b, done) => void route(a, b).then(done) });
-    this.host = new Host(world, { route });
+    // Le registre du salon tient dans le téléphone de l'organisateur : mêmes opérations que sur un serveur, effacées à la fermeture.
+    const town = import('./town.ts').then(({ openRoomTown }) => {
+      const t = openRoomTown();
+      t.world = world;
+      return t;
+    });
+    const names = new Map<string, string>();
+    this.host = new Host(world, {
+      route,
+      identify: async ({ session, profile }) => {
+        const id = names.get(session) ?? `p${names.size + 1}`;
+        names.set(session, id);
+        return { id, profile: await (await town).introduce(id, profile) };
+      },
+      save: async (steps, signals) => (await town).save(steps, signals),
+      call: async (id, name, input) => (await town).call(id, name, input),
+      log: (level, message, data) => level === 'error' && console.error(message, data),
+    });
     this.timers.push(setInterval(this.beat, 1000));
   }
 

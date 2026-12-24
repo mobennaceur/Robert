@@ -1,10 +1,19 @@
-import { type Address, distanceM, type Point } from '../domain/geo.ts';
+import { type Address, distanceM, type Line, type Point } from '../domain/geo.ts';
+import { score } from '../drive/score.ts';
+import { analyse, blank, type Drive, type Recording } from '../drive/session.ts';
+import { Pilot, STYLES } from '../drive/style.ts';
+import { energyCard, gramsPerKm } from '../green/carbon.ts';
+import { greenStanding } from '../green/levels.ts';
+import { SOCIAL } from '../life/costs.ts';
+import { type Happening, SHARE } from '../life/position.ts';
+import { WATCH } from '../safe/watch.ts';
+import { limitsOn, pastOf, styleOf } from './habits.ts';
 import { proposals, requestsFor } from './market.ts';
 import type { Network } from './network.ts';
-import { CARS, NAMES, NOTES } from './people.ts';
+import { CARS, NAMES, NOTES, SPECS } from './people.ts';
 import { GATES, PLACES } from './places.ts';
-import type { Display, Order, Place, Profile, RouteInfo } from './protocol.ts';
-import type { Client, Driver } from './state.ts';
+import type { CarCard, Display, DriverFacts, Order, Place, Profile, RouteInfo } from './protocol.ts';
+import type { Client, Driver, Ride } from './state.ts';
 import { Track } from './track.ts';
 import { World } from './world.ts';
 
@@ -30,8 +39,25 @@ type Cab = {
   track: Track | null;
   meters: number;
   answers: Map<string, number>;
+  /** Conduite, de 0, très souple, à 3, très pressée. */
+  mood: number;
+  /** Voiture regardée par la personne : elle roule seconde par seconde, et son téléphone mesure sa conduite. */
+  pilot: Pilot | null;
+  log: Recording;
+  /** Fraction de seconde pas encore roulée, et course à laquelle la mesure appartient. */
+  spare: number;
+  ride: string | null;
+  /** Situation provoquée : arrêt, téléphone muet, détour. */
+  halt: number;
+  mute: number;
+  forced: Line | null;
+  /** Moment où ce conducteur répond à une vérification. */
+  answerAt: number;
 };
 type Passenger = { id: string; think: number; tries: number; stage: string };
+/** Situation que la personne provoque pour éprouver la veille de la course. */
+export type Trouble = 'detour' | 'stop' | 'silence' | 'early';
+export type Gauge = { kmh: number; limit: { kmh: number; sure: 'documented' | 'assumed' } | null };
 export type SimulationOptions = {
   seed?: number;
   drivers?: number;
@@ -39,6 +65,7 @@ export type SimulationOptions = {
   start?: number;
   display?: Display;
   places?: Place[];
+  happenings?: Happening[];
 };
 
 /**
@@ -57,9 +84,15 @@ export class Simulation {
   private random: () => number;
   private count = 0;
   private size: { drivers: number; clients: number };
+  /** Jusqu'à cette heure, le temps s'accélère : une situation provoquée se voit en quelques secondes. */
+  private rush = 0;
+  /** Une conduite vient d'être mesurée. L'hôte l'enregistre. */
+  onDrive: (driverId: string, drive: Drive, rideId: string | null) => void = () => undefined;
+  /** Vitesse de la voiture regardée, et limitation de la rue. */
+  gauge: Gauge | null = null;
 
   constructor(network: Network, options: SimulationOptions = {}) {
-    const { seed = 7, drivers = 42, clients = 150, start = Date.now(), display = 'network', places = [] } = options;
+    const { seed = 7, drivers = 42, clients = 150, start = Date.now(), display = 'network', places = [], happenings } = options;
     this.network = network;
     this.random = dice(seed);
     this.size = { drivers, clients };
@@ -68,6 +101,7 @@ export class Simulation {
       realm: 'simulation',
       display,
       places,
+      happenings,
       random: this.random,
       route: (a, b, done) => done(this.route(a, b)),
       minPerKm: 3.75,
@@ -88,8 +122,11 @@ export class Simulation {
   adopt(id: string) {
     this.hand();
     const p = this.world.people.get(id);
-    this.player = { id, calm: this.quiet(4), driven: null };
-    if (p?.role === 'driver') this.player.driven = this.cab(id, p.profile.home ?? GATES[0]);
+    this.player = { id, calm: this.quiet(6), driven: null };
+    if (p?.role === 'driver') this.player.driven = this.cabs.get(id) ?? this.cab(id, p.profile.home ?? GATES[0], 1.25);
+    // Un personnage repris cesse d'être virtuel.
+    this.cabs.delete(id);
+    this.passengers.delete(id);
   }
 
   /** Le personnage quitté continue sa vie : il redevient virtuel, et sa course se termine normalement. */
@@ -105,13 +142,70 @@ export class Simulation {
   get speed(): number {
     const p = this.player && this.world.people.get(this.player.id);
     if (!p) return this.pace;
+    const ride = p.rideId ? this.world.rides.get(p.rideId) : null;
+    const check = ride?.watch?.check;
+    if (p.alarm && !p.alarm.duress) return 1;
+    if (check && (check.stage === 'asked' || check.stage === 'again') && !(p.role === 'driver' && check.driver)) return 1;
+    if (this.rush > this.now) return Math.max(this.pace, 24);
     if (p.role === 'client') {
-      const ride = p.rideId ? this.world.rides.get(p.rideId) : null;
       const waits = p.state === 'search' || p.state === 'request' || ride?.state === 'arrived' || ride?.state === 'door';
       return waits ? 1 : this.pace;
     }
     if (p.state === 'arrived') return 1;
-    return (p.state === 'free' || p.state === 'return') && requestsFor(this.world, p).length ? 1 : this.pace;
+    if ((p.state === 'free' || p.state === 'return') && requestsFor(this.world, p).length) return 1;
+    // Rejoindre un secteur conseillé, puis y attendre : rien à décider, le temps passe plus vite.
+    return p.going ? Math.max(this.pace, 16) : this.pace;
+  }
+
+  /** Voiture que la personne regarde : la sienne, ou celle qui vient la chercher et la conduit. */
+  private get watched(): Cab | null {
+    if (!this.player) return null;
+    if (this.player.driven) return this.player.driven;
+    const ride = this.world.rides.get(this.world.people.get(this.player.id)?.rideId ?? '');
+    return ride ? (this.cabs.get(ride.driverId) ?? null) : null;
+  }
+
+  /** Provoque une situation sur la course en cours. La veille, elle, ne sait pas que c'est un essai. */
+  provoke(what: Trouble): string | null {
+    const c = this.watched;
+    const ride = c && this.world.rides.get(this.world.people.get(c.id)?.rideId ?? '');
+    if (!c || ride?.state !== 'onboard') return 'Il faut être à bord pour essayer.';
+    const left = ride.track.meters - ride.meters;
+    if (ride.meters < 300 || left < 600)
+      return 'Trop près du départ ou de l’arrivée. Attendez un peu, ou reprenez un trajet plus long.';
+    if (what === 'early') return this.send(c.id, { kind: 'finish' }) ? null : 'La course ne peut pas s’arrêter maintenant.';
+    if (what === 'detour') {
+      const line = this.wander(ride, c);
+      if (!line) return 'Aucun détour possible ici. Attendez la prochaine rue.';
+      c.forced = line;
+      this.rush = this.now + 240_000;
+    } else if (what === 'stop') {
+      c.halt = this.now + 1_500_000;
+      this.rush = this.now + (WATCH.stop.seconds + 30) * 1000;
+    } else {
+      c.mute = this.now + 1_500_000;
+      this.rush = this.now + (WATCH.silence.seconds + 30) * 1000;
+    }
+    return null;
+  }
+  /** Un vrai détour : par un point écarté de la route, avec au moins un kilomètre de plus. */
+  private wander(ride: Ride, c: Cab): Line | null {
+    const at = this.world.people.get(c.id)?.at as Point;
+    const left = ride.track.meters - ride.meters;
+    const away = Math.atan2(ride.to.lat - at.lat, (ride.to.lon - at.lon) * 0.658);
+    let best: { line: Line; extra: number } | null = null;
+    for (const turn of [1.5, -1.5, 2.1, -2.1])
+      for (const r of [900, 1300]) {
+        const p = {
+          lat: at.lat + (Math.sin(away + turn) * r) / 111_320,
+          lon: at.lon + (Math.cos(away + turn) * r) / 73_200,
+        };
+        const [a, b] = [this.network.route(at, p), this.network.route(p, ride.to)];
+        const extra = a.meters + b.meters - left;
+        if (a.meters < 500 || extra < 1100 || extra > 5000 || (best && extra >= best.extra)) continue;
+        best = { line: [...a.line, ...b.line.slice(1)], extra };
+      }
+    return best?.line ?? null;
   }
 
   /** Avance de quelques secondes réelles. Rend le temps écoulé dans la simulation. */
@@ -127,6 +221,11 @@ export class Simulation {
     if (this.player?.driven) this.move(this.player.driven, s);
     else if (this.player) this.carry(this.player.id);
     if (this.player) this.stage(this.player);
+    for (const h of this.world.options.happenings ?? []) {
+      // Une sortie de spectacle remplit la rue de gens qui veulent rentrer.
+      if (this.now < h.from || this.now > h.to || !h.people) continue;
+      if (this.random() < ((h.people * SHARE[h.kind]) / ((h.to - h.from) / 1000)) * s) this.welcome(this.around(h.at, 260), true);
+    }
     if (this.cabs.size < this.size.drivers && this.random() < 0.08 * s) this.hire(false);
     if (this.passengers.size < this.size.clients && this.random() < 0.15 * s) this.welcome();
   }
@@ -153,9 +252,18 @@ export class Simulation {
 
   // Chauffeurs
 
-  private cab = (id: string, home: Address): Cab => ({
+  private cab = (id: string, home: Address, mood: number): Cab => ({
     id,
     home,
+    mood,
+    pilot: null,
+    log: blank(),
+    spare: 0,
+    ride: null,
+    halt: 0,
+    mute: 0,
+    forced: null,
+    answerAt: 0,
     speed: this.between(5.4, 7.6),
     think: this.now + this.between(60, 900) * 1000,
     line: null,
@@ -173,18 +281,50 @@ export class Simulation {
     // La lettre U n'est jamais attribuée en France : ces plaques ne peuvent appartenir à personne.
     const plate = `${two()}U-${Math.floor(this.between(100, 999))}-${two()}${two()}`;
     const note = this.random() < 0.6 ? this.pick(NOTES) : undefined;
+    const mood = this.between(0.2, 1.9) + (this.random() < 0.18 ? 0.8 : 0);
     this.world.join(
       id,
-      { role: 'driver', name: NAMES.drivers[n % NAMES.drivers.length], car: { ...car, plate }, home, note },
+      {
+        role: 'driver',
+        name: NAMES.drivers[n % NAMES.drivers.length],
+        car: { ...car, plate },
+        home,
+        note,
+        facts: this.factsFor(car, mood),
+      },
       this.now,
     );
     let at = this.somewhere();
     while (distanceM(at, home) < 2500) at = this.somewhere();
     this.world.position(id, at, this.now);
     this.send(id, { kind: 'online' });
-    const cab = this.cab(id, home);
+    const cab = this.cab(id, home, mood);
     if (returning) this.goHome(cab);
     this.cabs.set(id, cab);
+  }
+  /** Ce que la carte montre d'un chauffeur virtuel : tout est calculé par les moteurs, à partir de son passé et de sa voiture. */
+  private factsFor(car: Omit<CarCard, 'plate'>, mood: number): DriverFacts {
+    // Un sur dix débute : trop peu de kilomètres pour afficher un score.
+    const past = pastOf(mood, this.random() < 0.1 ? 60 : Math.round(this.between(140, 1_900)));
+    const drive = score(past.exposure, past.events);
+    const g = gramsPerKm(energyCard({ energy: car.energy ?? 'thermal', ...SPECS[car.model] }));
+    const paidM = this.between(250, 3_200) * 1000;
+    const emptyM = paidM * this.between(0.3, 0.85);
+    const all = paidM + emptyM;
+    return {
+      grams: [Math.round(g.direct), Math.round(g.upstream)],
+      score: drive.provisional ? null : drive.value,
+      class: drive.class,
+      green: greenStanding({
+        paidM,
+        emptyM,
+        zeroM: car.electric ? all : 0,
+        grams: (g.total * all) / 1000,
+        verified: true,
+      }).level,
+      costKm: car.electric ? 11 : 17,
+      social: SOCIAL.micro,
+    };
   }
   private goHome = (c: Cab) =>
     this.send(c.id, {
@@ -194,32 +334,106 @@ export class Simulation {
       maxDetourMin: this.pick([8, 10, 12, 15]),
     });
 
+  /** Tracé que suit une voiture dans sa situation. */
+  private path(c: Cab, d: Driver, ride: Ride | null): Line | null {
+    if (ride?.state === 'approach') return ride.approach.line;
+    if (ride?.state === 'onboard') return c.forced ?? ride.route.line;
+    if (ride) return null;
+    if (d.going && !d.going.arrivedAt && d.at) {
+      // Le conseil est suivi : la voiture prend la route du secteur, une seule fois.
+      const goal = d.going;
+      if (this.leading?.goal !== goal) this.leading = { goal, line: this.network.route(d.at, goal.at).line };
+      return this.leading.line;
+    }
+    return d.direction?.track?.line ?? null;
+  }
+  private leading: { goal: Driver['going']; line: Line } | null = null;
+
   /** Fait rouler une voiture sur le tracé de sa situation, ou la laisse garée. */
   private move(c: Cab, s: number): Driver | null {
     const d = this.world.people.get(c.id);
     if (d?.role !== 'driver' || !d.at) return null;
-    const ride = d.rideId ? this.world.rides.get(d.rideId) : null;
-    const line =
-      ride?.state === 'approach'
-        ? ride.approach.line
-        : ride?.state === 'onboard'
-          ? ride.route.line
-          : ride
-            ? null
-            : d.direction?.track?.line;
+    const ride = (d.rideId && this.world.rides.get(d.rideId)) || null;
+    this.sort(c, d, ride);
+    if (ride) this.react(c, ride);
+    const line = this.path(c, d, ride);
     if (line !== c.line) {
       c.line = line;
+      c.pilot = null;
       c.track = line ? new Track(line) : null;
       c.meters = c.track ? c.track.nearest([d.at.lon, d.at.lat]).meters : 0;
     }
-    if (!c.track) {
-      this.world.position(c.id, d.at, this.now);
+    const mine = c === this.watched;
+    if (mine) this.gauge = c.track ? { kmh: 0, limit: null } : null;
+    if (!c.track || this.now < c.halt) {
+      if (this.now >= c.mute) this.world.position(c.id, d.at, this.now);
       return d;
     }
-    c.meters = Math.min(c.track.meters, c.meters + c.speed * s);
+    if (mine) this.roll(c, s);
+    else c.meters = Math.min(c.track.meters, c.meters + c.speed * s);
     const [lon, lat] = c.track.at(c.meters);
-    this.world.position(c.id, { lon, lat }, this.now);
+    if (this.now >= c.mute) this.world.position(c.id, { lon, lat }, this.now);
     return d;
+  }
+
+  /** Roule seconde par seconde et garde ce que le téléphone du chauffeur mesure. */
+  private roll(c: Cab, s: number) {
+    const track = c.track as Track;
+    c.pilot ??= new Pilot(track.line, limitsOn(this.network, track.line), STYLES[styleOf(c.mood)], this.random, c.meters);
+    c.spare += s;
+    for (; c.spare >= 1 && !c.pilot.over; c.spare--) {
+      c.pilot.step();
+      c.log.samples.push(c.pilot.sample(this.now - Math.floor(c.spare - 1) * 1000));
+      c.log.limits.push(c.pilot.limit());
+      c.log.touches += c.pilot.touches;
+    }
+    if (c.pilot.over) {
+      c.spare = 0;
+      c.meters = track.meters;
+    } else c.meters = c.pilot.meters;
+    const limit = c.pilot.limit();
+    this.gauge = { kmh: Math.round(c.pilot.v * 3.6), limit: limit && { kmh: limit.kmh, sure: limit.sure } };
+  }
+  /** Range la conduite mesurée quand une course se termine, ou quand le chauffeur s'arrête. */
+  private sort(c: Cab, d: Driver, ride: Ride | null) {
+    const id = ride?.id ?? null;
+    const idle = d.state === 'off' || d.state === 'pause';
+    if (c.ride === id && !idle) return;
+    const ended = c.ride;
+    c.ride = id;
+    c.forced = null;
+    c.halt = 0;
+    c.mute = 0;
+    c.answerAt = 0;
+    // Quelques secondes de manœuvre avant une course lui appartiennent.
+    if (!ended && c.log.samples.length < 90 && !idle) return;
+    const { log } = c;
+    c.log = blank();
+    if (!log.samples.length) return;
+    const drive = analyse(log);
+    if (drive) this.onDrive(c.id, drive, ended);
+  }
+  /** Le conducteur virtuel répond aux vérifications, et la situation provoquée prend fin une fois la réponse donnée. */
+  private react(c: Cab, ride: Ride) {
+    const check = ride.watch?.check;
+    if (!check) {
+      if (c.answerAt) {
+        c.answerAt = 0;
+        c.halt = Math.min(c.halt, this.now + 8_000);
+        c.mute = 0;
+      }
+      return;
+    }
+    this.rush = 0;
+    if (!c.answerAt) {
+      c.answerAt = this.now + this.between(9, 16) * 1000;
+      // Le téléphone retrouve le réseau peu après la question.
+      if (check.kind === 'silence') c.mute = this.now + 6_000;
+    }
+    if (check.stage === 'silent' || check.stage === 'worried') c.halt = Math.min(c.halt, this.now + 45_000);
+    if (c.answerAt > this.now || check.driver || c === this.player?.driven) return;
+    const why = { detour: 'works', stop: 'jam', still: 'jam', silence: 'signal', elsewhere: 'asked' } as const;
+    this.send(c.id, { kind: 'explain', check: check.id, why: why[check.kind] });
   }
 
   private drive(c: Cab, s: number) {
@@ -261,7 +475,8 @@ export class Simulation {
 
   // Clients
 
-  private welcome(at?: Point): Passenger {
+  /** `keen` : la personne sort d'un spectacle ou d'un train et veut une voiture tout de suite. */
+  private welcome(at?: Point, keen = false): Passenger {
     const n = this.count++;
     const id = `s-cl${n}`;
     // Quatre personnes sur dix se trouvent près de quelques lieux animés.
@@ -270,11 +485,20 @@ export class Simulation {
       (this.random() < 0.42 ? this.around(PLACES[(Math.floor(this.random() * 6) * 7) % PLACES.length], 420) : this.somewhere());
     this.world.join(
       id,
-      { role: 'client', name: NAMES.clients[n % NAMES.clients.length], doorCheck: this.random() < 0.3 },
+      {
+        role: 'client',
+        name: NAMES.clients[n % NAMES.clients.length],
+        doorCheck: this.random() < 0.3,
+        trust: {
+          rides: Math.floor(this.random() ** 2 * 70),
+          since: new Date(this.now - this.between(20, 900) * 86_400_000).toISOString(),
+        },
+      },
       this.now,
     );
     this.world.position(id, from, this.now);
-    const p = { id, think: this.now + this.between(30, 1500) * 1000, tries: 0, stage: 'present' };
+    const think = this.now + (keen ? this.between(5, 60) : this.between(30, 1500)) * 1000;
+    const p = { id, think, tries: keen ? 9 : 0, stage: 'present' };
     this.passengers.set(id, p);
     return p;
   }
@@ -343,7 +567,12 @@ export class Simulation {
       player.calm = this.quiet(9);
       return;
     }
-    if (requestsFor(this.world, d).length) player.calm = this.quiet(9);
+    if (requestsFor(this.world, d).length) player.calm = this.quiet(12);
+    // En route vers un secteur conseillé, personne ne l'arrête. Sur place, l'attente tourne autour de celle qui était annoncée.
+    if (d.going && !d.going.arrivedAt) {
+      player.calm = this.now + this.between(0.5, 1.35) * Math.max(2, d.going.promised) * 60_000;
+      return;
+    }
     if (player.calm > this.now) return;
     player.calm = this.quiet(5);
     const p = this.welcome(this.around(d.at, 900));
@@ -355,13 +584,8 @@ export class Simulation {
     if (this.send(p.id, { kind: 'request', driverId: player.id })) p.stage = 'request';
   }
 
-  /** Profil tiré au hasard, pour la personne qui essaie l'application comme chauffeur. */
+  /** Profil de la personne qui essaie l'application comme chauffeur. */
   static driverProfile(name: string, home: Address): Profile {
-    return {
-      role: 'driver',
-      name,
-      home,
-      car: { model: 'Renault Mégane', color: 'bleue', plate: 'GU-482-RB', electric: true, seats: 4 },
-    };
+    return { role: 'driver', name, home, car: { ...CARS[0], plate: 'GU-482-RB' } };
   }
 }
