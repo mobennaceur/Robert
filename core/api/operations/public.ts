@@ -166,8 +166,8 @@ export const publicOps = {
       if (former.kind !== 'guest') fail('forbidden');
       const rides = await ctx.tx.find('ride', { clientId: former.id });
       for (const r of rides) await ctx.tx.update('ride', r.id, { clientId: mine.id });
-      for (const k of await ctx.tx.find('kilometer', { clientId: former.id }))
-        await ctx.tx.update('kilometer', k.id, { clientId: mine.id });
+      for (const p of await ctx.tx.find('point', { accountId: former.id }))
+        await ctx.tx.update('point', p.id, { accountId: mine.id });
       if (!mine.originKind)
         await ctx.tx.update('client', mine.id, {
           originKind: former.originKind,

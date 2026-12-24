@@ -8,6 +8,7 @@ import { DAY, iso, ms } from '../domain/time.ts';
 import { type Row, TABLES, type TableName } from '../store/schema.ts';
 import { fail } from './errors.ts';
 import type { Ctx } from './op.ts';
+import { carbonOf } from './standing.ts';
 
 export type Ride = Row<'ride'>;
 export type Driver = Row<'driver'>;
@@ -222,7 +223,7 @@ export async function rideView(ctx: Ctx, ride: Ride, viewer: Viewer) {
     due: Math.max(0, owed - ride.fundCredit),
     split: ride.split,
     energy: ride.energy,
-    co2G: ride.co2G,
+    carbon: ride.status === 'completed' ? carbonOf(ride) : null,
     remote: ride.remote,
   };
 }

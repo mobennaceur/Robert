@@ -1,7 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import type { RideView } from '../../../core/api/lib.ts';
-import { kmFor } from '../../../core/domain/loyalty.ts';
 import { NAME } from '../../design/brand.tsx';
 import { RideMap } from '../../design/map.tsx';
 import { StatusRibbon } from '../../design/ribbon.tsx';
@@ -242,16 +241,20 @@ function TripView({
 }
 
 function Earned({ ride: r }: { ride: RideView }) {
-  if (me.value?.client?.kind === 'company') return null;
-  const km = kmFor(r.distanceM, r.energy === 'electric');
+  const c = r.carbon;
+  if (!c) return null;
   return (
     <div class="section">
       <Row
         icon="gift"
         tone="orange"
-        title={`${km}\u00a0km ajoutés à votre compteur`}
-        text={r.co2G > 0 ? `${gco2(r.co2G)} de CO₂ évités par rapport à une voiture à essence` : undefined}
-        href="#/avantages"
+        title={`${gco2(c.total)} de CO₂ émis, estimation à ${Math.round(c.margin * 100)}\u00a0% près`}
+        text={
+          c.avoided > 0
+            ? `${gco2(c.avoided)} de moins que la même course dans une voiture à essence moyenne`
+            : 'Autant ou plus qu’une voiture à essence moyenne'
+        }
+        href={me.value?.client?.kind === 'company' ? undefined : '#/avantages'}
       />
     </div>
   );

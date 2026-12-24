@@ -63,23 +63,15 @@ export const PARAMS = {
   loyalty: {
     /** Part du revenu net de ROBERT versée à la cagnotte commune. Rien n'est promis au-delà. */
     fundShare: 0.1,
-    validityMonths: 12,
-    electricBonus: 0.2,
-    /** Magenta ouvre la réservation 60 jours à l'avance. Cyan réduit le prix des bons en kilomètres. */
+    /** Points gagnés sur douze mois. Magenta ouvre la réservation 60 jours à l'avance, cyan réduit le prix des avantages. */
     levels: [
       { id: 'orange', from: 0 },
-      { id: 'magenta', from: 100 },
-      { id: 'cyan', from: 300 },
+      { id: 'magenta', from: 200 },
+      { id: 'cyan', from: 600 },
     ],
     cyanDiscount: 0.25,
-    vouchers: {
-      waiting: { km: 200, cap: 500, months: 6 },
-      cancellation: { km: 600, cap: 1_500, months: 6 },
-    },
   },
   partners: { visitFee: 200, driverShare: 0.5, radiusM: 1_500 },
-  /** Émissions sur le cycle de vie, en grammes de CO2 équivalent par kilomètre (ICCT, juillet 2025, Union européenne). */
-  co2: { thermal: 235, hybrid: 188, plugin: 163, electric: 63 },
   /** Conditions de poursuite fixées pour le test terrain. */
   pilot: {
     drivers: 10,
@@ -97,7 +89,8 @@ export const PARAMS = {
 export const PREFERENCES = { music: 'none', talk: 'any', temperature: 21, notes: '' };
 export const CONSENTS = { offers: false, sights: false, at: null as string | null };
 
-export type Energy = keyof typeof PARAMS.co2;
+export const ENERGIES = ['electric', 'hybrid', 'plugin', 'thermal'] as const;
+export type Energy = (typeof ENERGIES)[number];
 export type Tariff = {
   base: number;
   perKm: number;

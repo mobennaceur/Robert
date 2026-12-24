@@ -1,14 +1,12 @@
 import { distanceM } from '../../domain/geo.ts';
-import { balance, fundCovers, level, missions, voucherKm } from '../../domain/loyalty.ts';
 import { PARAMS } from '../../domain/params.ts';
-import { addMonths, local } from '../../domain/time.ts';
+import { local } from '../../domain/time.ts';
 import { digits } from '../../ports.ts';
 import type { Row } from '../../store/schema.ts';
 import { fail } from '../errors.ts';
 import { must, myClient } from '../lib.ts';
 import { type Ctx, op } from '../op.ts';
 import { s } from '../schema.ts';
-import { yearKm } from './booking.ts';
 
 export const FLAGS = { loyalty: true, offers: true, sights: true } as const;
 export type Flag = keyof typeof FLAGS;
@@ -48,106 +46,6 @@ const offerView = (p: Row<'partner'>, away: number, offer?: Row<'offer'>) => ({
 });
 
 export const advantageOps = {
-  loyalty: op({
-    method: 'GET',
-    path: '/v1/loyalty',
-    role: 'client',
-    tag: 'Avantages',
-    summary: 'Kilomètres, niveau, missions du mois, bons et CO2 évité.',
-    input: s.obj({}),
-    run: async (ctx) => {
-      const client = await myClient(ctx);
-      const entries = await ctx.tx.find('kilometer', { clientId: client.id }, { order: [['at', 'desc']] });
-      const rides = await ctx.tx.find('ride', { clientId: client.id, status: 'completed' });
-      const vouchers = await ctx.tx.find('voucher', { clientId: client.id }, { order: [['createdAt', 'desc']], limit: 20 });
-      const fund = await fundTotals(ctx);
-      const km = balance(entries, ctx.now);
-      const overYear = await yearKm(ctx, client.id);
-      const soon = entries
-        .filter((e) => e.km > 0 && e.expiresAt > ctx.now)
-        .sort((a, b) => a.expiresAt.localeCompare(b.expiresAt))[0];
-      return {
-        enabled: (await flags(ctx)).loyalty && client.kind !== 'company',
-        km,
-        overYear,
-        level: level(overYear),
-        nextExpiry: soon?.expiresAt ?? null,
-        missions: missions(
-          rides.map((r) => ({ pickupAt: r.pickupAt, bookedAt: r.createdAt, energy: r.energy ?? '' })),
-          local(ctx.now).month,
-        ),
-        services: (Object.keys(PARAMS.loyalty.vouchers) as (keyof typeof PARAMS.loyalty.vouchers)[]).map((kind) => {
-          const v = PARAMS.loyalty.vouchers[kind];
-          const cost = voucherKm(kind, overYear);
-          return {
-            kind,
-            km: cost,
-            cap: v.cap,
-            months: v.months,
-            reachable: km >= cost,
-            covered: fundCovers(fund.total, fund.promised, v.cap),
-          };
-        }),
-        vouchers: vouchers.map((v) => ({
-          id: v.id,
-          kind: v.kind,
-          cap: v.cap,
-          expiresAt: v.expiresAt,
-          status: v.status === 'active' && v.expiresAt <= ctx.now ? 'expired' : v.status,
-          cost: v.cost,
-        })),
-        history: entries.slice(0, 30).map((e) => ({ id: e.id, kind: e.kind, km: e.km, at: e.at })),
-        co2: {
-          grams: rides.reduce((t, r) => t + r.co2G, 0),
-          distanceM: rides.reduce((t, r) => t + r.distanceM, 0),
-          electric: rides.filter((r) => r.energy === 'electric').length,
-          rides: rides.length,
-        },
-        fund,
-      };
-    },
-  }),
-  'vouchers.create': op({
-    method: 'POST',
-    path: '/v1/vouchers',
-    role: 'client',
-    tag: 'Avantages',
-    summary: 'Échange des kilomètres contre un bon, si la cagnotte commune peut le payer.',
-    input: s.obj({ kind: s.oneOf(['waiting', 'cancellation']) }),
-    run: async (ctx, i) => {
-      if (!(await flags(ctx)).loyalty) fail('forbidden');
-      const client = await myClient(ctx, true);
-      const rule = PARAMS.loyalty.vouchers[i.kind];
-      const entries = await ctx.tx.find('kilometer', { clientId: client.id });
-      const cost = voucherKm(i.kind, await yearKm(ctx, client.id));
-      if (balance(entries, ctx.now) < cost) fail('not_enough_km');
-      const fund = await fundTotals(ctx);
-      if (!fundCovers(fund.total, fund.promised, rule.cap)) fail('fund_empty');
-      const id = ctx.id();
-      const expiresAt = addMonths(ctx.now, rule.months);
-      await ctx.tx.insert('voucher', {
-        id,
-        clientId: client.id,
-        kind: i.kind,
-        cap: rule.cap,
-        status: 'active',
-        rideId: null,
-        cost: 0,
-        createdAt: ctx.now,
-        expiresAt,
-      });
-      await ctx.tx.insert('kilometer', {
-        id: ctx.id(),
-        clientId: client.id,
-        rideId: null,
-        kind: 'voucher',
-        km: -cost,
-        at: ctx.now,
-        expiresAt,
-      });
-      return { id };
-    },
-  }),
   'offers.forRide': op({
     method: 'GET',
     path: '/v1/rides/{id}/offers',

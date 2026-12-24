@@ -6,11 +6,16 @@ import { Ctx, type Op } from './op.ts';
 import { accountOps, tokenHash } from './operations/account.ts';
 import { advantageOps } from './operations/advantages.ts';
 import { bookingOps } from './operations/booking.ts';
+import { driveOps } from './operations/drive.ts';
 import { driverOps } from './operations/driver.ts';
 import { drivingOps } from './operations/driving.ts';
+import { greenOps } from './operations/green.ts';
 import { incomeOps } from './operations/income.ts';
+import { lifeOps } from './operations/life.ts';
 import { opsOps } from './operations/ops.ts';
+import { pointsOps } from './operations/points.ts';
 import { publicOps } from './operations/public.ts';
+import { safeOps } from './operations/safe.ts';
 
 /** Contrat complet de la plateforme. L'application, le serveur et la documentation s'appuient tous sur cette liste. */
 export const OPS = {
@@ -21,6 +26,11 @@ export const OPS = {
   ...drivingOps,
   ...incomeOps,
   ...advantageOps,
+  ...greenOps,
+  ...safeOps,
+  ...driveOps,
+  ...lifeOps,
+  ...pointsOps,
   ...opsOps,
 };
 export type OpName = keyof typeof OPS;

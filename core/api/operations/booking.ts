@@ -20,6 +20,7 @@ import {
   rideView,
 } from '../lib.ts';
 import { type Ctx, op } from '../op.ts';
+import { yearPoints } from '../points.ts';
 import { s } from '../schema.ts';
 import { phoneField } from './account.ts';
 
@@ -44,12 +45,6 @@ export function checkDate(now: string, pickupAt: string, loyal: boolean, notice:
   const days = loyal ? PARAMS.booking.maxDaysAheadLoyal : PARAMS.booking.maxDaysAhead;
   if (ms(pickupAt) - ms(now) > days * DAY) fail('too_far', { field: 'pickupAt' });
 }
-
-export const yearKm = async (ctx: Ctx, clientId: string) =>
-  (await ctx.tx.find('kilometer', { clientId, at: { gte: iso(ms(ctx.now) - 365 * DAY) } })).reduce(
-    (sum, k) => sum + Math.max(0, k.km),
-    0,
-  );
 
 /** Crée la course à partir d'un prix annoncé, fixe l'origine du client et lance la recherche. */
 export async function book(
@@ -109,7 +104,9 @@ export async function book(
     fundCredit: 0,
     split: null,
     energy: null,
-    co2G: 0,
+    emptyM: 0,
+    carbon: null,
+    safety: null,
     remote: driver?.remote ?? false,
     createdAt: ctx.now,
   };
@@ -255,7 +252,7 @@ export const bookingOps = {
         fail('forbidden', { message: 'Votre compte entreprise est en cours de validation.' });
       const quote = await ctx.tx.get('quote', i.quoteId);
       if (!quote) fail('quote_expired');
-      checkDate(ctx.now, quote!.pickupAt, (await yearKm(ctx, client.id)) >= PARAMS.loyalty.levels[1].from);
+      checkDate(ctx.now, quote!.pickupAt, (await yearPoints(ctx, client.id)) >= PARAMS.loyalty.levels[1].from);
       const own = client.company ?? `${ctx.me.firstName} ${ctx.me.lastName}`;
       const ride = await book(ctx, client, {
         quoteId: i.quoteId,

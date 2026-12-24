@@ -68,11 +68,12 @@ export function scenarios(makeStore: () => Promise<Store>) {
     assert.equal(invoice.totals.ttc, done.price + done.waitingFee);
     assert.equal(invoice.lines.length, 2);
 
-    const card = await w.call(claire, 'loyalty');
-    // Kilomètres du trajet électrique, plus 10 km pour la mission « heures creuses ».
-    assert.equal(card.km, Math.round((ride.distanceM / 1000) * 1.2) + 10);
-    assert.equal(card.missions.find((m) => m.id === 'offpeak')?.done, 1);
-    assert.ok(card.co2.grams > 0);
+    const card = await w.call(claire, 'points.wallet', { side: 'client' });
+    // Un point par kilomètre, un de plus sans échappement, et dix pour la mission « heures creuses ».
+    assert.equal(card.points, 2 * Math.round(ride.distanceM / 1000) + 10);
+    assert.deepEqual(card.missions.find((m) => m.id === 'offpeak')?.paid, true);
+    assert.equal(done.carbon?.direct, 0);
+    assert.ok((done.carbon?.upstream ?? 0) > 0 && (done.carbon?.avoided ?? 0) > 0);
     assert.equal(card.fund.total, done.split.fund);
     assert.equal((await w.call(claire, 'me')).favorite?.id, karim.id);
   });
@@ -207,18 +208,19 @@ export function scenarios(makeStore: () => Promise<Store>) {
     await assert.rejects(w.call(claire, 'rides.cancel', { id: late.id }), refuses('wrong_state'));
 
     await w.store.tx((tx) =>
-      tx.insert('kilometer', {
+      tx.insert('point', {
         id: 'k1',
-        clientId: claire,
+        accountId: claire,
+        side: 'client',
         rideId: null,
-        kind: 'ride',
-        km: 450,
+        kind: 'distance',
+        points: 1_100,
         at: w.at,
         expiresAt: '2028-04-06T10:00:00.000Z',
       }),
     );
     await w.store.tx((tx) => tx.insert('fund', { id: 'f1', rideId: null, voucherId: null, amount: 2_000, at: w.at }));
-    await w.call(claire, 'vouchers.create', { kind: 'cancellation' });
+    await w.call(claire, 'points.redeem', { side: 'client', id: 'cancellation' });
     const covered = await w.book(claire, { date: WED, hour: 15, driverId: karim.id });
     await w.accept(karim.id);
     w.goto(WED, 13);
@@ -231,22 +233,23 @@ export function scenarios(makeStore: () => Promise<Store>) {
     const w = await world();
     const karim = await w.driver('Karim');
     const claire = await w.client('Claire', { invitedBy: karim.slug });
-    await assert.rejects(w.call(claire, 'vouchers.create', { kind: 'waiting' }), refuses('not_enough_km'));
+    await assert.rejects(w.call(claire, 'points.redeem', { side: 'client', id: 'waiting' }), refuses('not_enough_points'));
     await w.store.tx((tx) =>
-      tx.insert('kilometer', {
+      tx.insert('point', {
         id: 'k1',
-        clientId: claire,
+        accountId: claire,
+        side: 'client',
         rideId: null,
-        kind: 'ride',
-        km: 250,
+        kind: 'distance',
+        points: 400,
         at: w.at,
         expiresAt: '2028-04-06T10:00:00.000Z',
       }),
     );
-    await assert.rejects(w.call(claire, 'vouchers.create', { kind: 'waiting' }), refuses('fund_empty'));
+    await assert.rejects(w.call(claire, 'points.redeem', { side: 'client', id: 'waiting' }), refuses('fund_empty'));
     await w.store.tx((tx) => tx.insert('fund', { id: 'f1', rideId: null, voucherId: null, amount: 700, at: w.at }));
-    await w.call(claire, 'vouchers.create', { kind: 'waiting' });
-    assert.equal((await w.call(claire, 'loyalty')).km, 50);
+    await w.call(claire, 'points.redeem', { side: 'client', id: 'waiting' });
+    assert.equal((await w.call(claire, 'points.wallet', { side: 'client' })).points, 50);
 
     const ride = await w.book(claire, { date: WED, hour: 10, driverId: karim.id });
     await w.accept(karim.id);
@@ -254,7 +257,7 @@ export function scenarios(makeStore: () => Promise<Store>) {
     assert.equal(done.waitingFee, 20 * 60);
     assert.equal(done.fundCredit, 500);
     assert.equal(done.due, done.price + 1_200 - 500);
-    const { fund, vouchers } = await w.call(claire, 'loyalty');
+    const { fund, vouchers } = await w.call(claire, 'points.wallet', { side: 'client' });
     assert.equal(fund.total, 700 - 500 + done.split.fund);
     assert.equal(vouchers[0].status, 'used');
   });
@@ -451,7 +454,7 @@ export function scenarios(makeStore: () => Promise<Store>) {
     await w.accept(karim.id);
     const done = await w.drive(karim.id, ride.id, { paid: false });
     assert.equal(done.split.companyFee, Math.round(ride.price * 0.06));
-    assert.equal((await w.call(hotel, 'loyalty')).km, 0, 'une entreprise ne cumule pas de kilomètres');
+    assert.equal((await w.call(hotel, 'points.wallet', { side: 'client' })).points, 0, 'une entreprise ne cumule pas de points');
     const month = await w.call(karim.id, 'driver.earnings', { month: '2027-04' });
     assert.equal(month.unpaid.length, 1);
     const statement = await w.call(hotel, 'rides.statement', { month: '2027-04' });
@@ -726,7 +729,7 @@ export function scenarios(makeStore: () => Promise<Store>) {
     await w.call(w.operator, 'ops.ticket', { id, answer: 'Nous vous rappelons aujourd’hui.' });
     assert.ok((await w.call(claire, 'notices.list')).some((n) => n.kind === 'answer'));
     await w.call(w.operator, 'ops.flags', { loyalty: false, offers: false, sights: true });
-    assert.equal((await w.call(claire, 'loyalty')).enabled, false);
+    assert.equal((await w.call(claire, 'points.wallet', { side: 'client' })).enabled, false);
     const home = await w.call(w.operator, 'ops.overview');
     assert.equal(home.checks.length, 7);
     assert.equal(home.checks.find((c) => c.id === 'rides')?.value, 0);

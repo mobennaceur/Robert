@@ -163,13 +163,23 @@ export async function openCard(platform: Platform, text: string): Promise<{ driv
         relayIds: [],
         position: null,
         usualHourly: null,
+        standing: null,
+        socialRate: null,
         commitment: null,
         remote: true,
         lastServedAt: null,
         createdAt: ctx.now,
         ...driver,
       });
-      await ctx.tx.insert('vehicle', { id: ctx.id(), driverId: id, ...vehicle });
+      await ctx.tx.insert('vehicle', {
+        id: ctx.id(),
+        driverId: id,
+        ...vehicle,
+        fuel: null,
+        per100: null,
+        odometer: null,
+        checkedAt: null,
+      });
     }
     return { driverId: id, slug, mine: false };
   });
@@ -256,7 +266,9 @@ export async function openRequest(platform: Platform, driverId: string, text: st
       fundCredit: 0,
       split: null,
       energy: null,
-      co2G: 0,
+      emptyM: 0,
+      carbon: null,
+      safety: null,
       remote: true,
     });
     // Sans serveur, la demande n'expire qu'à l'heure du départ : le client attend une réponse par message.

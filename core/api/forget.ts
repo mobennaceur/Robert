@@ -32,6 +32,11 @@ export async function forget(ctx: Ctx, id: string) {
   });
   for (const n of await tx.find('notice', { kind: { in: ['submitted', 'company'] } }, { only: ['id', 'data'] }))
     if (n.data.about === id) await tx.remove('notice', n.id);
+  for (const t of ['point', 'voucher', 'share', 'alarm'] as const)
+    for (const r of await tx.find(t, { accountId: id }, { only: ['id'] })) await tx.remove(t, r.id);
+  // Un dossier d'incident survit à un compte, sans nom ni message : l'autre personne y a droit.
+  for (const i of await tx.find('incident', { accountId: id }, { only: ['id'] }))
+    await tx.update('incident', i.id, { text: 'Message effacé avec le compte.', context: {} });
   if (await tx.get('client', id)) await forgetClient(ctx, id);
   if (await tx.get('driver', id)) await forgetDriver(ctx, id);
 }
@@ -45,8 +50,7 @@ async function forgetNotices(ctx: Ctx, rides: { id: string }[]) {
 
 async function forgetClient(ctx: Ctx, id: string) {
   const { tx } = ctx;
-  for (const t of ['place', 'kilometer', 'voucher'] as const)
-    for (const r of await tx.find(t, { clientId: id }, { only: ['id'] })) await tx.remove(t, r.id);
+  for (const r of await tx.find('place', { clientId: id }, { only: ['id'] })) await tx.remove('place', r.id);
   await tx.update('client', id, {
     company: null,
     siren: null,
@@ -79,7 +83,8 @@ async function forgetDriver(ctx: Ctx, id: string) {
     await tx.remove('scan', d.id);
     await tx.remove('document', d.id);
   }
-  for (const v of await tx.find('vehicle', { driverId: id }, { only: ['id'] })) await tx.remove('vehicle', v.id);
+  for (const t of ['vehicle', 'motion', 'trip', 'expense', 'upkeep', 'shift', 'interest'] as const)
+    for (const r of await tx.find(t, { driverId: id }, { only: ['id'] })) await tx.remove(t, r.id);
   const name = 'Chauffeur parti';
   await tx.update('driver', id, {
     slug: ctx.id(),
@@ -101,6 +106,8 @@ async function forgetDriver(ctx: Ctx, id: string) {
     position: null,
     usualHourly: null,
     commitment: null,
+    standing: null,
+    socialRate: null,
   });
   const rides = await tx.find('ride', { driverId: id }, { only: ['id', 'driverCard'] });
   await forgetNotices(ctx, rides);

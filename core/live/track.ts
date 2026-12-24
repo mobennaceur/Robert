@@ -18,17 +18,24 @@ export class Track {
   private gap(a: readonly number[], b: readonly number[]) {
     return Math.hypot((b[0] - a[0]) * this.mLon, (b[1] - a[1]) * M_LAT);
   }
-  at(m: number): LngLat {
-    const { sums, line } = this;
-    if (line.length < 2) return [line[0][0], line[0][1]];
-    const d = Math.max(0, Math.min(this.meters, m));
+  /** Rang du segment qui contient cette distance. */
+  segment(m: number): number {
+    const { sums } = this;
     let a = 0;
     let b = sums.length - 1;
     while (b - a > 1) {
       const c = (a + b) >> 1;
-      if (sums[c] <= d) a = c;
+      if (sums[c] <= m) a = c;
       else b = c;
     }
+    return a;
+  }
+  at(m: number): LngLat {
+    const { sums, line } = this;
+    if (line.length < 2) return [line[0][0], line[0][1]];
+    const d = Math.max(0, Math.min(this.meters, m));
+    const a = this.segment(d);
+    const b = a + 1;
     const k = sums[b] > sums[a] ? (d - sums[a]) / (sums[b] - sums[a]) : 0;
     return [line[a][0] + (line[b][0] - line[a][0]) * k, line[a][1] + (line[b][1] - line[a][1]) * k];
   }

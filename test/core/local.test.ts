@@ -70,7 +70,7 @@ describe('deux téléphones reliés par des liens', () => {
     await assert.rejects(finishRemote(phoneA.platform, claire, ride.id), refuses('wrong_state'));
     phoneA.goto(WED, 11);
     await finishRemote(phoneA.platform, claire, ride.id);
-    assert.ok((await phoneA.call(claire, 'loyalty')).km > 0);
+    assert.ok((await phoneA.call(claire, 'points.wallet', { side: 'client' })).points > 0);
   });
 
   test('refus : le client peut chercher un autre chauffeur', async () => {
@@ -147,7 +147,7 @@ describe('banc d’essai', () => {
       assert.equal(trips.filter((r) => r.status === 'completed').length, 5);
       assert.equal(trips.filter((r) => r.status === 'confirmed').length, 1, `${date} ${hour} h`);
       assert.equal((await w.call(karim.id, 'driver.proposals')).length, 1);
-      assert.ok((await w.call(claire.id, 'loyalty')).km > 80);
+      assert.ok((await w.call(claire.id, 'points.wallet', { side: 'client' })).points > 80);
       assert.equal((await w.call(hotel.id, 'rides.list')).length, 2);
       const home = await w.call('operator', 'ops.overview');
       assert.ok(home.pilot.excluded >= 12);

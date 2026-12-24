@@ -44,7 +44,11 @@ const TEXTS = {
   company: (d: any) => ['Entreprise à valider', d.company],
   ticket: (d: any) => ['Nouveau signalement', d.subject],
   answer: (d: any) => ['Réponse à votre signalement', d.answer],
-  mission: (d: any) => ['Mission accomplie', `${d.km}\u00a0km ajoutés à votre compteur.`],
+  mission: (d: any) => ['Mission accomplie', `${d.points} points de plus. ${d.what}.`],
+  challenge: (d: any) => ['Défi du mois réussi', `${d.km} km sans échappement, tous ensemble. ${d.points} points pour vous.`],
+  contest: (d: any) => [d.kept ? 'Événement de conduite maintenu' : 'Événement de conduite retiré', d.answer],
+  incident: (d: any) => [`Dossier ${d.number}, gravité ${d.severity}`, d.label],
+  incident_answer: (d: any) => [`Réponse à votre dossier ${d.number}`, d.text],
   reminder: (d: any) => ['Départ dans une heure', `${d.from}, ${at(d.pickupAt)}.`],
 } satisfies Record<string, (d: any) => [string, string]>;
 

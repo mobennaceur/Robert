@@ -333,7 +333,9 @@ export const drivingOps = {
         fundCredit: 0,
         split: null,
         energy: null,
-        co2G: 0,
+        emptyM: 0,
+        carbon: null,
+        safety: null,
         remote: false,
         createdAt: ctx.now,
       };

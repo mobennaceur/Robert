@@ -1,13 +1,13 @@
 import { type DocumentState, documentLabel, missing } from '../domain/compliance.ts';
 import { answerBy, type Candidate, rank } from '../domain/dispatch.ts';
 import { invoiceNumber, totals } from '../domain/invoice.ts';
-import { co2Saved, kmFor, MISSIONS, missions } from '../domain/loyalty.ts';
 import { euros } from '../domain/notices.ts';
 import { PARAMS } from '../domain/params.ts';
 import { split, takeRate, waitingFee } from '../domain/pricing.ts';
 import { cancelFee, waitedMin } from '../domain/ride.ts';
 import { fits } from '../domain/schedule.ts';
 import { addMonths, local, minutesBetween } from '../domain/time.ts';
+import { footprint } from '../green/carbon.ts';
 import type { Row } from '../store/schema.ts';
 import {
   ACTIVE,
@@ -22,6 +22,10 @@ import {
   type Ride,
 } from './lib.ts';
 import type { Ctx } from './op.ts';
+import { forgetDrives } from './operations/drive.ts';
+import { tidySafety } from './operations/safe.ts';
+import { creditRide, settleChallenge, settleMissions } from './points.ts';
+import { energyCardOf, refreshStanding, type Standing } from './standing.ts';
 
 /** Ce qu'il faut savoir d'un chauffeur pour lui proposer une course. */
 type Facts = { documents: DocumentState[]; vehicle: Row<'vehicle'> | undefined; rides: Awaited<ReturnType<typeof promised>> };
@@ -175,15 +179,15 @@ export const commissionUsed = async (ctx: Ctx, driverId: string, month: string) 
 /** Utilise un bon de fidélité s'il en existe un, dans la limite de son plafond. La cagnotte rembourse le chauffeur. */
 async function useVoucher(
   ctx: Ctx,
-  clientId: string,
-  kind: 'waiting' | 'cancellation',
+  accountId: string,
+  kind: 'waiting' | 'cancellation' | 'ride',
   amount: number,
   rideId: string,
 ): Promise<number> {
   if (amount <= 0) return 0;
   const [voucher] = await ctx.tx.find(
     'voucher',
-    { clientId, kind, status: 'active', expiresAt: { gt: ctx.now } },
+    { accountId, kind, status: 'active', expiresAt: { gt: ctx.now } },
     { order: [['expiresAt', 'asc']], limit: 1 },
   );
   if (!voucher) return 0;
@@ -204,7 +208,10 @@ export async function complete(
   const times = { ...ride.times, completed: ctx.now };
   const waited = Math.ceil(waitedMin(ride.pickupAt, times.arrived ?? ride.pickupAt, times.onboard ?? ride.pickupAt));
   const fee = end.waiveWaiting ? 0 : waitingFee(ride.tariff, waited);
-  const fundCredit = await useVoucher(ctx, client.id, 'waiting', fee, ride.id);
+  // Un avantage couvre l'attente, ou une part d'un trajet électrique. Le chauffeur touche son prix entier dans tous les cas.
+  const fundCredit =
+    (await useVoucher(ctx, client.id, 'waiting', fee, ride.id)) +
+    (ride.energy === 'electric' ? await useVoucher(ctx, client.id, 'ride', ride.price, ride.id) : 0);
   const month = local(ctx.now).month;
   const origin = originOf(client, driver.id);
   const introducer = origin === 'peer' && client.originDriverId ? await ctx.tx.get('driver', client.originDriverId) : undefined;
@@ -232,8 +239,13 @@ export async function complete(
   if (shares.fund)
     await ctx.tx.insert('fund', { id: ctx.id(), rideId: ride.id, voucherId: null, amount: shares.fund, at: ctx.now });
 
+  const emptyM = ride.emptyM || (await approachOf(ctx, ride));
+  const passengers = (ride.options as { passengers?: number }).passengers ?? 1;
+  const carbon = footprint({ paidM: ride.distanceM, emptyM, passengers, card: await energyCardOf(ctx, driver.id) });
   const patch: Partial<Ride> = {
     status: 'completed',
+    emptyM,
+    carbon,
     times,
     waitedMin: waited,
     waitingFee: fee,
@@ -242,48 +254,26 @@ export async function complete(
     originKind: origin,
     payMethod: end.method,
     paid: end.paid,
-    co2G: co2Saved(ride.distanceM, ride.energy ?? 'thermal'),
   };
   await ctx.tx.update('ride', ride.id, patch);
   const done = { ...ride, ...patch } as Ride;
   await ctx.tx.update('driver', driver.id, { lastServedAt: ctx.now, position: null });
-  await creditKm(ctx, done);
+  // Les points suivent la classe de conduite déjà prouvée : une course ne se note pas elle-même.
+  await creditRide(ctx, done, driver.standing as Standing | null, client.kind === 'company');
+  if (client.kind !== 'company') await settleMissions(ctx, client.id, 'client', ride.id);
+  if (!driver.remote) {
+    await settleMissions(ctx, driver.id, 'driver', ride.id);
+    await refreshStanding(ctx, driver.id);
+  }
   await issueInvoice(ctx, done, driver);
   await notify(ctx, ride.clientId, 'completed', { number: ride.number }, ride.id);
   return done;
 }
 
-async function creditKm(ctx: Ctx, ride: Ride) {
-  const client = (await ctx.tx.get('client', ride.clientId)) as Client;
-  if (client.kind === 'company') return;
-  const expiresAt = addMonths(ctx.now, PARAMS.loyalty.validityMonths);
-  const km = kmFor(ride.distanceM, ride.energy === 'electric');
-  await ctx.tx.insert('kilometer', {
-    id: ctx.id(),
-    clientId: client.id,
-    rideId: ride.id,
-    kind: 'ride',
-    km,
-    at: ctx.now,
-    expiresAt,
-  });
-  const month = local(ride.pickupAt).month;
-  const rides = await ctx.tx.find('ride', { clientId: client.id, status: 'completed' });
-  const facts = rides.map((r) => ({ pickupAt: r.pickupAt, bookedAt: r.createdAt, energy: r.energy ?? '' }));
-  for (const m of missions(facts, month)) {
-    const id = `mission:${client.id}:${month}:${m.id}`;
-    if (m.done < m.target || (await ctx.tx.get('kilometer', id))) continue;
-    await ctx.tx.insert('kilometer', {
-      id,
-      clientId: client.id,
-      rideId: ride.id,
-      kind: 'mission',
-      km: m.km,
-      at: ctx.now,
-      expiresAt,
-    });
-    await notify(ctx, client.id, 'mission', { km: MISSIONS.find((x) => x.id === m.id)!.km }, ride.id);
-  }
+/** Kilomètres à vide jusqu'au client, quand la course n'a pas été suivie en direct : ceux que l'agenda avait prévus. */
+async function approachOf(ctx: Ctx, ride: Ride): Promise<number> {
+  const mine = await ctx.tx.find('proposal', { rideId: ride.id, driverId: ride.driverId! }, { only: ['approachKm'], limit: 1 });
+  return Math.round((mine[0]?.approachKm ?? 0) * 1000);
 }
 
 async function issueInvoice(ctx: Ctx, ride: Ride, driver: Driver) {
@@ -379,5 +369,8 @@ export async function tick(ctx: Ctx): Promise<{ expired: number }> {
     await ctx.tx.insert('setting', { id: key, value: true });
     await notify(ctx, d.driverId, 'expiring', { document: documentLabel(d.kind), on: d.expiresOn });
   }
+  await settleChallenge(ctx);
+  await forgetDrives(ctx);
+  await tidySafety(ctx);
   return { expired };
 }

@@ -5,13 +5,14 @@ import { answerBy, rank } from '../../core/domain/dispatch.ts';
 import { distanceM, inFrance, lineLength, pointAt, simplify } from '../../core/domain/geo.ts';
 import { invoiceNumber, totals } from '../../core/domain/invoice.ts';
 import { pack, unpack } from '../../core/domain/links.ts';
-import { balance, co2Saved, fundCovers, kmFor, level, missions, voucherKm } from '../../core/domain/loyalty.ts';
 import { PARAMS } from '../../core/domain/params.ts';
 import { gateZero } from '../../core/domain/pilot.ts';
 import { price, sectorFloor, split, takeRate, waitingFee } from '../../core/domain/pricing.ts';
 import { canAdvance, cancelFee, STATUSES, waitedMin } from '../../core/domain/ride.ts';
 import { defaultWeekly, fits } from '../../core/domain/schedule.ts';
 import { addDays, addMonths, fromLocal, isNight, local } from '../../core/domain/time.ts';
+import { covers } from '../../core/rewards/cost.ts';
+import { balance, clientMissions, level, priceIn } from '../../core/rewards/ledger.ts';
 
 const tariff = { ...PARAMS.defaultTariff };
 const noon = fromLocal('2027-04-06', 12 * 60);
@@ -198,15 +199,11 @@ describe('agenda', () => {
 
 describe('fidélité', () => {
   const at = (d: string) => `${d}T10:00:00.000Z`;
-  test('un kilomètre crédité par kilomètre, 20 % de plus en électrique', () => {
-    assert.equal(kmFor(15_400, false), 15);
-    assert.equal(kmFor(15_000, true), 18);
-  });
   test('les dépenses consomment d’abord ce qui expire le plus tôt', () => {
     const entries = [
-      { id: '1', km: 100, at: at('2027-01-01'), expiresAt: at('2028-01-01') },
-      { id: '2', km: 150, at: at('2027-03-01'), expiresAt: at('2028-03-01') },
-      { id: '3', km: -120, at: at('2027-04-01'), expiresAt: at('2027-10-01') },
+      { id: '1', points: 100, at: at('2027-01-01'), expiresAt: at('2028-01-01') },
+      { id: '2', points: 150, at: at('2027-03-01'), expiresAt: at('2028-03-01') },
+      { id: '3', points: -120, at: at('2027-04-01'), expiresAt: at('2027-10-01') },
     ];
     assert.equal(balance(entries, at('2027-04-02')), 130);
     assert.equal(balance(entries, at('2028-02-01')), 130);
@@ -214,36 +211,32 @@ describe('fidélité', () => {
   });
   test('un solde expiré ne paie rien', () => {
     const entries = [
-      { id: '1', km: 100, at: at('2026-01-01'), expiresAt: at('2027-01-01') },
-      { id: '2', km: 50, at: at('2027-02-01'), expiresAt: at('2028-02-01') },
+      { id: '1', points: 100, at: at('2026-01-01'), expiresAt: at('2027-01-01') },
+      { id: '2', points: 50, at: at('2027-02-01'), expiresAt: at('2028-02-01') },
     ];
     assert.equal(balance(entries, at('2027-03-01')), 50);
   });
   test('un bon n’est promis que si la cagnotte couvre aussi les bons déjà délivrés', () => {
-    assert.ok(fundCovers(1_000, 500, 500));
-    assert.ok(!fundCovers(1_000, 501, 500));
+    assert.ok(covers(1_000, 500, 500));
+    assert.ok(!covers(1_000, 501, 500));
   });
   test('niveaux et missions', () => {
-    assert.deepEqual(level(99), { id: 'orange', next: { id: 'magenta', missing: 1 } });
-    assert.deepEqual(level(300), { id: 'cyan', next: null });
-    assert.deepEqual([voucherKm('waiting', 299), voucherKm('waiting', 300), voucherKm('cancellation', 300)], [200, 150, 450]);
+    assert.deepEqual(level(199), { id: 'orange', next: { id: 'magenta', missing: 1 } });
+    assert.deepEqual(level(600), { id: 'cyan', next: null });
+    assert.deepEqual([priceIn(400, 599), priceIn(400, 600)], [400, 300]);
+    const ride = (day: string, hour: number, booked: string) => ({
+      pickupAt: fromLocal(day, hour * 60),
+      bookedAt: fromLocal(booked, 600),
+      electric: true,
+      zeroM: 7_600,
+      shared: hour === 18,
+    });
     const rides = [
-      { pickupAt: fromLocal('2027-04-06', 11 * 60), bookedAt: fromLocal('2027-04-01', 600), energy: 'electric' },
-      { pickupAt: fromLocal('2027-04-07', 18 * 60), bookedAt: fromLocal('2027-04-07', 600), energy: 'electric' },
-      { pickupAt: fromLocal('2027-03-07', 11 * 60), bookedAt: fromLocal('2027-03-01', 600), energy: 'electric' },
+      ride('2027-04-06', 11, '2027-04-01'),
+      ride('2027-04-07', 18, '2027-04-07'),
+      ride('2027-03-07', 11, '2027-03-01'),
     ];
-    assert.deepEqual(
-      missions(rides, '2027-04').map((m) => [m.id, m.done]),
-      [
-        ['electric', 2],
-        ['early', 1],
-        ['offpeak', 1],
-      ],
-    );
-  });
-  test('le CO2 évité se compare à une voiture thermique', () => {
-    assert.equal(co2Saved(10_000, 'electric'), 1_720);
-    assert.equal(co2Saved(10_000, 'thermal'), 0);
+    assert.deepEqual(clientMissions(rides, '2027-04'), { electric: 2, lowCarbon: 15, shared: 1, early: 1, offpeak: 1 });
   });
 });
 

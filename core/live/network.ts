@@ -19,6 +19,8 @@ export class Network {
   private cost: Float64Array;
   private meters: Float64Array;
   private lines: Line[] = [];
+  private kinds: number[] = [];
+  private streetsAt: Map<number, [to: number, kind: number][]> | null = null;
   private grid = new Map<number, number[]>();
   private mLon: number;
   // Tableaux de travail du calcul d'itinéraire, réutilisés d'un appel à l'autre.
@@ -54,6 +56,7 @@ export class Network {
       let m = 0;
       for (let k = 1; k < line.length; k++) m += this.gap(line[k - 1], line[k]);
       this.lines.push(line);
+      this.kinds.push(kind);
       this.meters[e] = m;
       // Chaque carrefour coûte deux secondes et demie : l'itinéraire préfère les axes aux ruelles.
       this.cost[e] = m / SPEED[kind] + 2.5;
@@ -84,6 +87,29 @@ export class Network {
   /** Rues à dessiner quand le fond de carte en ligne ne répond pas : une ligne par tronçon, avec son importance. */
   streets(): { line: Line; axis: boolean }[] {
     return this.lines.map((line, e) => ({ line, axis: this.meters[e] / Math.max(0.1, this.cost[e] - 2.5) > 5 }));
+  }
+
+  /** Importance de la rue entre deux points voisins d'un tracé : 0 pour une ruelle, 2 pour un axe. Rien si le segment n'en fait pas partie. */
+  kind(a: readonly number[], b: readonly number[]): number | null {
+    const key = (p: readonly number[]) => Math.round((p[0] - 2.2) * 1e5) * 65_536 + Math.round((p[1] - 48.8) * 1e5);
+    if (!this.streetsAt) {
+      const at = new Map<number, [number, number][]>();
+      const put = (from: number, to: number, kind: number) => {
+        const list = at.get(from);
+        if (list) list.push([to, kind]);
+        else at.set(from, [[to, kind]]);
+      };
+      this.lines.forEach((line, e) => {
+        for (let i = 1; i < line.length; i++) {
+          const [p, q] = [key(line[i - 1]), key(line[i])];
+          put(p, q, this.kinds[e]);
+          put(q, p, this.kinds[e]);
+        }
+      });
+      this.streetsAt = at;
+    }
+    const to = key(b);
+    return this.streetsAt.get(key(a))?.find(([q]) => q === to)?.[1] ?? null;
   }
 
   private gap(a: readonly number[], b: readonly number[]) {

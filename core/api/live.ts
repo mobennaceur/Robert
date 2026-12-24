@@ -134,7 +134,9 @@ async function begin(ctx: Ctx, step: RideStep) {
     fundCredit: 0,
     split: null,
     energy: card.energy,
-    co2G: 0,
+    emptyM: 0,
+    carbon: null,
+    safety: null,
     remote: false,
     createdAt: at,
   });

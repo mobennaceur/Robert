@@ -115,7 +115,16 @@ export async function acceptFile(platform: Platform, driverId: string): Promise<
       base: driver.base ?? P.bercy,
     });
     if (!(await ctx.tx.find('vehicle', { driverId }, { limit: 1 }))[0])
-      await ctx.tx.insert('vehicle', { id: ctx.id(), driverId, plate: 'ES-000-AI', ...CARS[0] });
+      await ctx.tx.insert('vehicle', {
+        id: ctx.id(),
+        driverId,
+        plate: 'ES-000-AI',
+        ...CARS[0],
+        fuel: null,
+        per100: null,
+        odometer: null,
+        checkedAt: null,
+      });
   });
 }
 

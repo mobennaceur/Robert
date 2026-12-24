@@ -49,6 +49,8 @@ const emptyDriver = (ctx: Ctx, name: string): Row<'driver'> => ({
   commitment: null,
   remote: false,
   lastServedAt: null,
+  standing: null,
+  socialRate: null,
   createdAt: ctx.now,
 });
 
@@ -156,8 +158,19 @@ export const driverOps = {
     run: async (ctx, i) => {
       const driver = await myDriver(ctx, true);
       const v = await vehicleOf(ctx, driver.id);
-      if (v) await ctx.tx.update('vehicle', v.id, i);
-      else await ctx.tx.insert('vehicle', { id: ctx.id(), driverId: driver.id, ...i });
+      // Une autre voiture, ou une autre énergie : le contrôle de la carte grise est à refaire.
+      const same = v?.plate === i.plate && v.energy === i.energy;
+      if (v) await ctx.tx.update('vehicle', v.id, same ? i : { ...i, fuel: null, per100: null, odometer: null, checkedAt: null });
+      else
+        await ctx.tx.insert('vehicle', {
+          id: ctx.id(),
+          driverId: driver.id,
+          ...i,
+          fuel: null,
+          per100: null,
+          odometer: null,
+          checkedAt: null,
+        });
       return { saved: true };
     },
   }),
