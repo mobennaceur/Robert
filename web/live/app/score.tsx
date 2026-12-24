@@ -10,7 +10,7 @@ import { Figures } from '../ui/figures.tsx';
 import { CLASS, comma, KIND, PART, percent } from '../ui/names.ts';
 import { Head } from '../ui/parts.tsx';
 import { Evolution, Meter, Part, Row } from '../ui/plots.tsx';
-import { plural } from '../ui/words.ts';
+import { dayMonth, plural } from '../ui/words.ts';
 
 type Book = Output<'drive.score'>;
 type Seen = Book['events'][number];
@@ -185,7 +185,7 @@ export function ScoreSheet() {
             list={d.weeks.map((w) => ({
               ...w,
               key: w.from,
-              label: `semaine du ${new Date(w.from).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}`,
+              label: `semaine du ${dayMonth(w.from)}`,
             }))}
           />
         </Part>

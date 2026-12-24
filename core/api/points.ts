@@ -1,7 +1,7 @@
-import { addMonths, DAY, iso, local, ms } from '../domain/time.ts';
+import { addMonths, DAY, iso, local, minutesBetween, ms } from '../domain/time.ts';
 import type { Footprint } from '../green/carbon.ts';
 import { clientMissions, driverMissions } from '../rewards/ledger.ts';
-import { CHALLENGE, EARN, earn, type Line, MISSIONS, type MissionId, type Side } from '../rewards/rules.ts';
+import { CARE, type Care, CHALLENGE, EARN, earn, type Line, MISSIONS, type MissionId, type Side } from '../rewards/rules.ts';
 import type { Row } from '../store/schema.ts';
 import { notify, type Ride } from './lib.ts';
 import type { Ctx } from './op.ts';
@@ -26,6 +26,24 @@ export const yearPoints = async (ctx: Ctx, accountId: string, side: Side = 'clie
     0,
   );
 
+/**
+ * Service et sécurité d'une course. La carte les a relevés pendant la course ; pour une réservation à l'avance, l'horaire suffit :
+ * voiture à l'heure du rendez-vous, client prêt dans les trois minutes.
+ */
+function careIn(ride: Ride): Care | null {
+  const { care } = (ride.options as { live?: { care?: Care | null } }).live ?? {};
+  if (care !== undefined) return care;
+  const { arrived, onboard } = ride.times;
+  if (!arrived || !onboard) return null;
+  const late = minutesBetween(ride.pickupAt, arrived);
+  const since = ms(arrived) > ms(ride.pickupAt) ? arrived : ride.pickupAt;
+  return {
+    onTime: late <= CARE.lateMin,
+    ready: minutesBetween(since, onboard) <= CARE.readyMin,
+    answered: { client: false, driver: false },
+    home: false,
+  };
+}
 const isShared = (options: Ride['options']) => (options as { live?: { kind?: string } })?.live?.kind === 'return';
 const monthStart = (now: string) => iso(ms(`${local(now).month}-01T00:00:00Z`) - 3 * 3_600_000);
 
@@ -39,6 +57,7 @@ export async function creditRide(ctx: Ctx, ride: Ride, standing: Standing | null
     totalPerKm: f.total / km,
     shared: isShared(ride.options),
     drive: standing?.class ?? null,
+    care: careIn(ride),
   };
   const put = async (accountId: string, side: Side, lines: Line[]) => {
     for (const l of lines) await write(ctx, accountId, side, l.reason, l.points, ride.id);
@@ -78,6 +97,9 @@ export async function missionsOf(ctx: Ctx, accountId: string, side: Side) {
       returns: rides.filter((r) => isShared(r.options)).length,
       km: exposure.meters / 1000,
       score: exposure.meters ? score.low : null,
+      shifts: (await ctx.tx.find('shift', { driverId: accountId, startedAt: { gte: from } })).filter(
+        (x) => local(x.startedAt).month === month,
+      ),
     });
   }
   return MISSIONS.filter((m) => m.side === side).map((m) => ({ ...m, done: Math.min(m.target, done[m.id] ?? 0) }));

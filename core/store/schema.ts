@@ -324,6 +324,8 @@ export const TABLES = {
     paidM: 'int',
     emptyM: 'int',
     rides: 'int',
+    /** Plus longue conduite sans vraie pause pendant ce service. */
+    longestS: 'int',
   },
   /** Lien de suivi remis à un proche. L'identifiant est le secret du lien. */
   share: {

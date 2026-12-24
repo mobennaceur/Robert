@@ -7,6 +7,11 @@ export function euros(cents: number): string {
 }
 /** Sans centimes : pour un gain ou un revenu horaire, l'euro suffit. */
 export const round = (cents: number) => `${Math.round(cents / 100)}\u00a0€`;
+/** « 25 décembre », et « 1er octobre » le premier du mois. Une date sans heure se lit à midi : elle ne glisse pas d'un jour. */
+export const dayMonth = (at: string | number) => {
+  const d = new Date(typeof at === 'string' && at.length === 10 ? `${at}T12:00:00Z` : at);
+  return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }).replace(/^1 /, '1er ');
+};
 export const clock = (t: number) => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 export const minutes = (n: number) => (n <= 1 ? '1 minute' : `${n} minutes`);
 export const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;

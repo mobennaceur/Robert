@@ -344,6 +344,49 @@ test('une course complète, de la recherche à la porte fermée', () => {
   assert.match(d.notice!.text, /à l’intérieur/);
 });
 
+test('la ponctualité, les réponses aux vérifications et la porte refermée comptent pour les deux', () => {
+  const w = city();
+  w.driver('d1', NORD);
+  w.client('c1', MARTYRS, { ...camille, doorCheck: true } as Profile);
+  w.search('c1');
+  w.ok('c1', { kind: 'request', driverId: 'd1' });
+  w.ok('d1', { kind: 'take', requestId: w.d('d1').requests[0].id });
+  w.drive('d1', straight(NORD, MARTYRS));
+  w.ok('c1', { kind: 'aboard' });
+  w.drive('d1', straight(MARTYRS, { lat: 48.872, lon: 2.3 }));
+  const check = w.c('c1').ride?.safe.check?.id as string;
+  w.ok('d1', { kind: 'explain', check, why: 'works' });
+  w.ok('c1', { kind: 'answer', check, says: 'fine' });
+  w.ok('d1', { kind: 'finish' });
+  w.ok('c1', { kind: 'home' });
+  assert.deepEqual(w.world.journal().find((s) => s.state === 'done')?.care, {
+    onTime: true,
+    ready: true,
+    answered: { client: true, driver: true },
+    home: true,
+  });
+  const points = (view: { last: { points: { reason: string; points: number }[] } | null }) =>
+    (view.last?.points ?? []).filter((p) => p.reason === 'service' || p.reason === 'safety').map((p) => p.points);
+  assert.deepEqual(points(w.d('d1')), [2, 3]);
+  assert.deepEqual(points(w.c('c1')), [1, 3]);
+});
+
+test('un retard à l’approche et un client qui se fait attendre ne donnent pas de point de service', () => {
+  const w = city();
+  w.driver('d1', NORD);
+  w.client('c1');
+  w.search('c1');
+  w.ok('c1', { kind: 'request', driverId: 'd1' });
+  w.ok('d1', { kind: 'take', requestId: w.d('d1').requests[0].id });
+  w.pass(1_200, { d1: NORD, c1: MARTYRS });
+  w.drive('d1', straight(NORD, MARTYRS));
+  w.pass(240, { d1: MARTYRS, c1: MARTYRS });
+  w.ok('d1', { kind: 'start' });
+  w.drive('d1', straight(MARTYRS, ITALIE), 200);
+  const care = w.world.journal().find((s) => s.state === 'done')?.care;
+  assert.deepEqual([care?.onTime, care?.ready, care?.home], [false, false, false]);
+});
+
 test('sans confirmation à la porte, le chauffeur est averti avant de repartir', () => {
   const w = city();
   w.driver('d1', MARTYRS);
@@ -776,6 +819,7 @@ test('le service terminé rejoint le carnet de bord, et une vraie pause efface l
     shifts.reduce((t, s) => t + s.onlineS, 0),
     900,
   );
+  assert.equal(Math.max(...shifts.map((s) => s.longestS)), 900);
   const rest = (minutes: number) => {
     for (let i = 0; i < minutes * 2; i++) {
       w.world.alive('d1', w.now);

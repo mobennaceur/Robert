@@ -2,7 +2,7 @@ import { distanceM, type Point } from '../domain/geo.ts';
 import { energyCard, footprint, gramsPerKm } from '../green/carbon.ts';
 import { REFERENCE } from '../green/factors.ts';
 import { rideLeaves } from '../life/costs.ts';
-import { earn, type Line as PointLine, type Side } from '../rewards/rules.ts';
+import { type Care, earn, type Line as PointLine, type Side } from '../rewards/rules.ts';
 import { Watch } from '../safe/watch.ts';
 import type { CarCard, DriverFacts, Profile, Role, RouteInfo, SafeView } from './protocol.ts';
 import { LIVE, type Ride } from './state.ts';
@@ -34,8 +34,8 @@ export function forecast(f: DriverFacts, paidM: number, emptyM: number) {
     reference: Math.round(REFERENCE_KM * km),
   };
 }
-export const pointsFor = (side: Side, f: DriverFacts, paidM: number, shared: boolean): PointLine[] =>
-  earn(side, { paidM, directPerKm: f.grams[0], totalPerKm: f.grams[0] + f.grams[1], shared, drive: f.class });
+export const pointsFor = (side: Side, f: DriverFacts, paidM: number, shared: boolean, care: Care | null = null): PointLine[] =>
+  earn(side, { paidM, directPerKm: f.grams[0], totalPerKm: f.grams[0] + f.grams[1], shared, drive: f.class, care });
 
 /** Kilomètres d'une course et ce qu'elle laisse vraiment au chauffeur. */
 export const leavesOf = (f: DriverFacts, ride: { price: number; net: number; meters: number }) =>

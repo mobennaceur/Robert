@@ -5,7 +5,7 @@ import { client, driver, kind, role, show } from '../state/app.ts';
 import { split } from '../state/where.ts';
 import { Dock } from '../ui/dock.tsx';
 import { Head } from '../ui/parts.tsx';
-import { clock, euros, kilometers } from '../ui/words.ts';
+import { clock, dayMonth, euros, kilometers } from '../ui/words.ts';
 
 /**
  * Courses terminées, gardées dans le téléphone. Celles d'une simulation ou d'un salon d'essai ne vivent que le temps de la visite :
@@ -61,7 +61,7 @@ export function TripsSheet() {
               </span>
               <span class="prix">{euros(e.clientPays)}</span>
               <small>
-                {new Date(e.at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}, {clock(e.at)}, avec {e.name}
+                {dayMonth(e.at)}, {clock(e.at)}, avec {e.name}
               </small>
               <small>{kilometers(e.meters)}</small>
               {e.sponsor && (

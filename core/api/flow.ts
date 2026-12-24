@@ -12,6 +12,7 @@ import type { Row } from '../store/schema.ts';
 import {
   ACTIVE,
   type Client,
+  commissionUsed,
   type Driver,
   driverCard,
   groupBy,
@@ -173,9 +174,6 @@ const entry = (ctx: Ctx, driverId: string, rideId: string | null, kind: string, 
   amount === 0
     ? Promise.resolve()
     : ctx.tx.insert('ledger', { id: ctx.id(), driverId, rideId, kind, amount, month: local(ctx.now).month, at: ctx.now });
-
-export const commissionUsed = async (ctx: Ctx, driverId: string, month: string) =>
-  -(await ctx.tx.find('ledger', { driverId, month, kind: 'commission' })).reduce((sum, l) => sum + l.amount, 0);
 
 /** Utilise un bon de fidélité s'il en existe un, dans la limite de son plafond. La cagnotte rembourse le chauffeur. */
 async function useVoucher(

@@ -1,13 +1,14 @@
 import type { Output } from '../../../core/api/index.ts';
-import { EARN, type RewardId } from '../../../core/rewards/rules.ts';
+import { PARAMS } from '../../../core/domain/params.ts';
+import { CARE, EARN, type RewardId } from '../../../core/rewards/rules.ts';
 import { role, say, show } from '../state/app.ts';
 import { act, useDesk } from '../state/desk.ts';
 import { Act, Dock } from '../ui/dock.tsx';
 import { Figures } from '../ui/figures.tsx';
-import { CLASS, comma, LEVEL, POINT } from '../ui/names.ts';
+import { CLASS, comma, LEVEL, POINT, percent } from '../ui/names.ts';
 import { Head } from '../ui/parts.tsx';
 import { Meter, Part, Row } from '../ui/plots.tsx';
-import { euros, plural } from '../ui/words.ts';
+import { dayMonth, euros, plural } from '../ui/words.ts';
 
 type Wallet = Output<'points.wallet'>;
 const TIER = { orange: 'Orange', magenta: 'Magenta', cyan: 'Cyan' } as const;
@@ -16,7 +17,24 @@ const PERK = {
   magenta: 'Vous réservez jusqu’à 60 jours à l’avance.',
   cyan: 'Vos avantages coûtent un quart de points en moins.',
 } as const;
-const day = (at: string) => new Date(at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
+/** Un mouvement par course, avec le détail de ses points : cinq lignes éparses n'expliquent rien. */
+function moves(list: Wallet['history']) {
+  const out: { id: string; what: string; at: string; points: number; why: string[] }[] = [];
+  const rides = new Map<string, (typeof out)[number]>();
+  for (const h of list) {
+    const what = POINT[h.kind as keyof typeof POINT] ?? h.kind;
+    const ride = h.rideId && h.kind !== 'mission' ? h.rideId : null;
+    let line = ride ? rides.get(ride) : undefined;
+    if (!line) {
+      line = { id: h.id, what: ride ? 'Course' : what, at: h.at, points: 0, why: [] };
+      out.push(line);
+      if (ride) rides.set(ride, line);
+    }
+    line.points += h.points;
+    if (ride) line.why.push(`${what.toLowerCase()} ${h.points}`);
+  }
+  return out;
+}
 
 function Offer({ r, w }: { r: Wallet['rewards'][number]; w: Wallet }) {
   const missing = r.points - w.points;
@@ -100,7 +118,9 @@ export function RewardsSheet() {
                 mark="ok"
                 what={v.label}
                 note={
-                  v.code ? `Code ${v.code}, jusqu’au ${day(v.expiresAt)}` : `S’applique tout seul, jusqu’au ${day(v.expiresAt)}`
+                  v.code
+                    ? `Code ${v.code}, jusqu’au ${dayMonth(v.expiresAt)}`
+                    : `S’applique tout seul, jusqu’au ${dayMonth(v.expiresAt)}`
                 }
               />
             ))}
@@ -128,14 +148,16 @@ export function RewardsSheet() {
       </Part>
       <Part title="Derniers mouvements">
         <div class="rangs">
-          {w.history.slice(0, 10).map((h) => (
-            <Row
-              key={h.id}
-              what={POINT[h.kind as keyof typeof POINT] ?? h.kind}
-              note={day(h.at)}
-              value={h.points > 0 ? `+${h.points}` : `−${-h.points}`}
-            />
-          ))}
+          {moves(w.history)
+            .slice(0, 8)
+            .map((m) => (
+              <Row
+                key={m.id}
+                what={`${m.what}, ${dayMonth(m.at)}`}
+                note={m.why.length ? m.why.join(', ') : undefined}
+                value={m.points > 0 ? `+${m.points}` : `−${-m.points}`}
+              />
+            ))}
         </div>
       </Part>
       <button type="button" class="calme" onClick={() => show({ name: 'method', of: 'rewards' })}>
@@ -165,6 +187,25 @@ export function RewardsMethod() {
               value={`+${comma(EARN.drive.advanced)} à ${comma(EARN.drive.elite)}`}
             />
           )}
+          {side === 'driver' ? (
+            <Row
+              what="Arrivée à l’heure annoncée"
+              note={`${CARE.lateMin} minutes de marge, vérifiées par la carte`}
+              value={`+${EARN.onTime}`}
+            />
+          ) : (
+            <Row what="Prêt quand la voiture est là" note={`À bord dans les ${CARE.readyMin} minutes`} value={`+${EARN.ready}`} />
+          )}
+          <Row
+            what={side === 'driver' ? 'Explication donnée à une vérification' : 'Réponse à une vérification du trajet'}
+            note="Rassurante ou inquiète, la réponse vaut autant"
+            value={`+${EARN.answered}`}
+          />
+          <Row
+            what="Porte refermée et confirmée"
+            note={side === 'driver' ? 'Vous attendez, votre passager confirme' : 'Votre chauffeur attend, vous confirmez'}
+            value={`+${EARN.home}`}
+          />
         </div>
         <p class="doux">
           Au plus {EARN.maxPerRide} points par course. Un point expire après {EARN.months} mois.
@@ -178,8 +219,8 @@ export function RewardsMethod() {
       </Part>
       <Part title="La cagnotte">
         <p>
-          À chaque course, un dixième de ce que la plateforme garde rejoint une cagnotte commune. Un avantage n’est remis que si
-          elle le couvre déjà, en plus de tout ce qui a été promis.
+          À chaque course, {percent(PARAMS.loyalty.fundShare)} de ce que la plateforme garde rejoignent une cagnotte commune. Un
+          avantage n’est remis que si elle le couvre déjà, en plus de tout ce qui a été promis.
         </p>
         {w && (
           <div class="rangs">

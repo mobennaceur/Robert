@@ -1,5 +1,6 @@
 import { PARAMS } from '../domain/params.ts';
 import { local } from '../domain/time.ts';
+import { REST } from '../life/rest.ts';
 import type { MissionId } from './rules.ts';
 
 /** Livre de points : solde, niveau et missions. Aucune de ces règles ne touche à la base. */
@@ -50,10 +51,21 @@ export function clientMissions(rides: ClientRide[], month: string): Partial<Reco
     }),
   };
 }
-export type DriverMonth = { zeroM: number; returns: number; km: number; score: number | null };
+export type DriverMonth = {
+  zeroM: number;
+  returns: number;
+  km: number;
+  score: number | null;
+  /** Services du mois : durée, puis plus longue conduite sans vraie pause, en secondes. */
+  shifts: { onlineS: number; longestS: number }[];
+};
+/** Un service long commence à deux heures et demie. Dix minutes de tolérance laissent le temps de trouver où s'arrêter. */
+const LONG_S = 9_000;
+const REST_S = REST.dueMin * 60 + 600;
 /** Avancement des missions du mois pour un chauffeur. La conduite se juge sur deux cents kilomètres au moins. */
 export const driverMissions = (m: DriverMonth): Partial<Record<MissionId, number>> => ({
   zeroKm: Math.floor(m.zeroM / 1000),
   empty: m.returns,
   smooth: m.km >= 200 && m.score !== null ? m.score : 0,
+  rest: m.shifts.filter((x) => x.onlineS >= LONG_S && x.longestS <= REST_S).length,
 });

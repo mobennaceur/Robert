@@ -92,6 +92,10 @@ export async function fitFor(
   });
 }
 
+/** Commission déjà prélevée à un chauffeur dans le mois : elle s'arrête au plafond. */
+export const commissionUsed = async (ctx: Ctx, driverId: string, month: string) =>
+  0 - (await ctx.tx.find('ledger', { driverId, month, kind: 'commission' })).reduce((sum, l) => sum + l.amount, 0);
+
 export const vehicleOf = async (ctx: Ctx, driverId: string) =>
   (await ctx.tx.find('vehicle', { driverId }, { limit: 1 }))[0] ?? null;
 

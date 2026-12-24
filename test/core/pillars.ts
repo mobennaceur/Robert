@@ -5,7 +5,7 @@ import { recordShift } from '../../core/api/operations/life.ts';
 import { iso, ms } from '../../core/domain/time.ts';
 import type { DriveEvent } from '../../core/drive/events.ts';
 import { FACTORS, REFERENCE } from '../../core/green/factors.ts';
-import { balanceOf } from '../../core/rewards/cost.ts';
+import { balanceOf, programme } from '../../core/rewards/cost.ts';
 import { EARN, earn, total } from '../../core/rewards/rules.ts';
 import type { Store } from '../../core/store/store.ts';
 import { World } from './world.ts';
@@ -275,6 +275,7 @@ export function pillars(makeStore: () => Promise<Store>) {
         paidM: 60_000,
         emptyM: 40_000,
         rides: 1,
+        longestS: 5_400,
       }),
     );
     const full = await w.call(karim.id, 'life.overview', period);
@@ -314,6 +315,7 @@ export function pillars(makeStore: () => Promise<Store>) {
         paidM: 30_000,
         emptyM: 10_000,
         rides: 1,
+        longestS: 5_400,
       }),
     );
     await w.call(karim.id, 'life.settings', { socialRate: 0.2 });
@@ -321,8 +323,17 @@ export function pillars(makeStore: () => Promise<Store>) {
     const period = { from: WED, to: WED };
     const alone = await w.call(karim.id, 'life.overview', period);
     assert.equal(alone.platforms.length, 1);
+    assert.deepEqual(alone.cap, { used: 0, max: 24_900 });
     // Un relevé de deux jours : la moitié tombe dans la période regardée.
-    const week = { from: '2027-04-06', to: WED, fares: 40_000, fees: 10_000, onlineS: 57_600, meters: 400_000, rides: 20 };
+    const week = {
+      from: '2027-04-06',
+      to: WED,
+      fares: 40_000,
+      fees: 10_000,
+      onlineS: 57_600,
+      meters: 400_000,
+      rides: 20,
+    };
     const added = await w.call(karim.id, 'life.elsewhereAdd', { platform: ' Plateforme A ', ...week });
     const all = await w.call(karim.id, 'life.overview', period);
     assert.equal(all.activity.fares, alone.activity.fares + 20_000);
@@ -407,6 +418,7 @@ export function pillars(makeStore: () => Promise<Store>) {
         paidM: 12_000,
         emptyM: 8_000,
         rides: 2,
+        longestS: 3_300,
       });
       // Une coupure de dix minutes ne coupe pas le service en deux.
       await recordShift(ctx, karim.id, {
@@ -416,6 +428,7 @@ export function pillars(makeStore: () => Promise<Store>) {
         paidM: 10_000,
         emptyM: 5_000,
         rides: 1,
+        longestS: 5_400,
       });
     });
     const log = await w.call(karim.id, 'life.days', { from: '2027-04-06', to: '2027-04-06' });
@@ -495,6 +508,20 @@ test('points : en moyenne, une course finance toujours les points qu’elle dist
           const b = balanceOf(price, { paidM: km * 1000, directPerKm, totalPerKm: directPerKm + 10, shared, drive });
           assert.ok(b.expected <= b.in, `${km} km, ${directPerKm} g, ${shared}, ${drive} : ${b.expected} pour ${b.in}`);
         }
+});
+test('points : la cagnotte paie le programme entier, clients personnels compris', () => {
+  const p = programme();
+  const cover = (x: number) => p.fund / x;
+  assert.ok(cover(p.cost.central) >= 1.2, `usage attendu : ${cover(p.cost.central).toFixed(2)}`);
+  // Si presque tous les points étaient échangés, un avantage sur cinq attendrait que la cagnotte se remplisse. Aucune perte.
+  assert.ok(cover(p.cost.high) >= 0.75, `usage maximal : ${cover(p.cost.high).toFixed(2)}`);
+});
+test('points : l’heure tenue et la vigilance paient chacun pour ce qu’il a fait', () => {
+  const facts = { paidM: 6_000, directPerKm: 150, totalPerKm: 190, shared: false, drive: null };
+  const care = { onTime: true, ready: false, answered: { client: true, driver: false }, home: true };
+  const of = (side: 'client' | 'driver') => Object.fromEntries(earn(side, { ...facts, care }).map((l) => [l.reason, l.points]));
+  assert.deepEqual(of('driver'), { distance: 6, service: 2, safety: 1 });
+  assert.deepEqual(of('client'), { distance: 6, safety: 3 });
 });
 test('points : une course plafonne à soixante points, et chaque ligne reste un entier', () => {
   const lines = earn('driver', { paidM: 48_000, directPerKm: 0, totalPerKm: 10, shared: true, drive: 'elite' });

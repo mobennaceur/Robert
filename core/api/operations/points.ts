@@ -13,6 +13,8 @@ import { s } from '../schema.ts';
 import type { Standing } from '../standing.ts';
 import { flags, fundTotals } from './advantages.ts';
 
+/** Une course donne jusqu'à cinq lignes : de quoi montrer les quinze dernières en entier. */
+const HISTORY = 80;
 const side = () => s.oneOf(['client', 'driver']);
 const mine = async (ctx: Ctx, as: Side) => {
   if (!ctx.me.roles.includes(as)) fail('forbidden');
@@ -84,7 +86,7 @@ export const pointsOps = {
             expiresAt: v.expiresAt,
             status: v.status === 'active' && v.expiresAt <= ctx.now ? 'expired' : v.status,
           })),
-        history: entries.slice(0, 40).map((e) => ({ id: e.id, kind: e.kind, points: e.points, at: e.at, rideId: e.rideId })),
+        history: entries.slice(0, HISTORY).map((e) => ({ id: e.id, kind: e.kind, points: e.points, at: e.at, rideId: e.rideId })),
         /** D'où vient l'argent des avantages : la personne peut vérifier que la promesse est tenue. */
         fund: { ...fund, share: PARAMS.loyalty.fundShare },
       };

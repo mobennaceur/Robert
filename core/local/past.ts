@@ -69,6 +69,12 @@ export async function writePast(town: Town, cast: Cast, random: () => number): P
       [from.lon, from.lat],
       [to.lon, to.lat],
     ];
+    const care = {
+      onTime: random() < 0.8,
+      ready: random() < 0.85,
+      answered: { client: false, driver: false },
+      home: random() < 0.9,
+    };
     const step = (state: RideStep['state'], when: number): RideStep => ({
       id,
       state,
@@ -84,6 +90,7 @@ export async function writePast(town: Town, cast: Cast, random: () => number): P
       signal: 0,
       emptyM,
       safety: null,
+      care: state === 'done' ? care : null,
     });
     const id = `s-passe-${count++}`;
     at(t, (ctx) => recordStep(ctx, step('approach', t)));
@@ -126,6 +133,8 @@ export async function writePast(town: Town, cast: Cast, random: () => number): P
     odometer += km;
     battery += km;
     const shift = { startedAt: start, endedAt: end, onlineS: (end - start) / 1000 - 1_500, paidM, emptyM, rides };
+    // Presque toujours une vraie pause avant deux heures.
+    const longestS = Math.round(random() < 0.85 ? between(5_200, 7_600) : between(8_200, 10_400));
     at(end + 60_000, (ctx) =>
       ctx.tx.insert('shift', {
         id: ctx.id(),
@@ -136,6 +145,7 @@ export async function writePast(town: Town, cast: Cast, random: () => number): P
         paidM: Math.round(paidM),
         emptyM: Math.round(emptyM),
         rides,
+        longestS,
       }),
     );
     // Sa conduite s'assouplit au fil des semaines : le score le montre, il n'est écrit nulle part.

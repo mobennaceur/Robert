@@ -40,6 +40,7 @@ import type {
 import { aheadOf, type CityTiles, drawCity, emptyTile } from './sight.ts';
 import {
   type Client,
+  careOf,
   type Driver,
   LIVE,
   lastSeen,
@@ -275,11 +276,14 @@ export class World implements State {
     }
     if (o.kind === 'answer') {
       if (p.role !== 'client' || !ride?.watch?.answer(o.check, o.says, now)) return no('Cette question n’a plus d’objet.');
+      // Toute réponse compte, rassurante ou non : l'inquiétude ne doit rien coûter.
+      ride.care.client = true;
       this.touch(ride.driverId);
       return yes;
     }
     if (o.kind === 'explain') {
       if (p.role !== 'driver' || !ride?.watch?.explain(o.check, o.why, now)) return no('Cette question n’a plus d’objet.');
+      ride.care.driver = true;
       this.touch(ride.clientId);
       return yes;
     }
@@ -338,6 +342,7 @@ export class World implements State {
       case 'home': {
         if (ride?.state !== 'door') return no('La course n’est pas terminée.');
         this.tell(ride.driverId, `${c.profile.name} est à l’intérieur.`);
+        ride.care.home = true;
         this.close(ride, 'done', now);
         return yes;
       }
@@ -399,7 +404,7 @@ export class World implements State {
         if (ride) return no('Une course est en cours.');
         if (!d.at) return no('Votre position est inconnue. Autorisez la localisation.');
         d.state = d.direction ? 'return' : 'free';
-        d.shift ??= { since: now, onlineS: d.day.onlineS, emptyM: d.day.emptyM, paidM: d.day.paidM, rides: d.day.rides };
+        d.shift ??= opened(d, now);
         d.advice = null;
         this.stir(d);
         return yes;
@@ -427,7 +432,7 @@ export class World implements State {
           tiles: [],
         };
         if (!ride) d.state = 'return';
-        d.shift ??= { since: now, onlineS: d.day.onlineS, emptyM: d.day.emptyM, paidM: d.day.paidM, rides: d.day.rides };
+        d.shift ??= opened(d, now);
         this.aim(d);
         this.stir(d);
         return yes;
@@ -509,10 +514,11 @@ export class World implements State {
     d.restS = 0;
     d.day.onlineS += elapsedS;
     d.day.streakS += elapsedS;
+    if (d.shift) d.shift.longestS = Math.max(d.shift.longestS, d.day.streakS);
     // Toutes les dix minutes, le service en cours rejoint le carnet : un arrêt du serveur n'en perd presque rien.
     if (d.shift && now - d.shift.since > 600_000 && !d.rideId) {
       this.endShift(d, now);
-      d.shift = { since: now, onlineS: d.day.onlineS, emptyM: d.day.emptyM, paidM: d.day.paidM, rides: d.day.rides };
+      d.shift = opened(d, now);
     }
   }
   private endShift(d: Driver, now: number) {
@@ -528,6 +534,7 @@ export class World implements State {
       paidM: day.paidM - x.paidM,
       emptyM: day.emptyM - x.emptyM,
       rides: day.rides - x.rides,
+      longestS: x.longestS,
     });
   }
   /** La course avance-t-elle comme prévu ? Une question part au passager, et une demande d'explication au chauffeur. */
@@ -710,6 +717,8 @@ export class World implements State {
       drivenM: 0,
       fix: null,
       relay: null,
+      promisedMin: r.proposal?.waitMin ?? Math.max(1, Math.round(this.minutes(from, r.from))),
+      care: { client: false, driver: false, home: false },
       offM: 0,
       guide: null,
       askedAt: 0,
@@ -838,7 +847,7 @@ export class World implements State {
       net,
       sponsor: ride.sponsor,
       carbon: done ? receipt(d.profile.car, facts, Math.round(ride.route.meters), Math.round(ride.emptyM)) : null,
-      points: done ? pointsFor(side, facts, ride.route.meters, ride.kind === 'return') : [],
+      points: done ? pointsFor(side, facts, ride.route.meters, ride.kind === 'return', careOf(ride)) : [],
       awayM: awayOf(ride, d ?? null),
       checks: ride.watch?.facts.filter((f) => f.what === 'asked').length ?? 0,
     });
@@ -900,6 +909,7 @@ export class World implements State {
       by,
       emptyM,
       safety,
+      care: state === 'done' ? careOf(ride) : null,
     });
     if (d?.role === 'driver') this.settle(d);
     this.touch(clientId);
@@ -927,6 +937,9 @@ export class World implements State {
       drivenM: 0,
       fix: null,
       relay: null,
+      // L'heure annoncée n'a pas survécu au redémarrage : la ponctualité de cette course ne sera pas jugée.
+      promisedMin: 0,
+      care: { client: false, driver: false, home: false },
       offM: 0,
       guide: null,
       askedAt: 0,
@@ -1034,4 +1047,13 @@ const awayOf = (ride: Ride, d: Driver | null) => {
   const m = Math.round(distanceM(seen.at, ride.to) / 10) * 10;
   return m > WATCH.elsewhere.offM ? m : 0;
 };
+/** Service qui s'ouvre, avec les compteurs du moment : le carnet de bord garde les différences. */
+const opened = (d: Driver, now: number) => ({
+  since: now,
+  onlineS: d.day.onlineS,
+  emptyM: d.day.emptyM,
+  paidM: d.day.paidM,
+  rides: d.day.rides,
+  longestS: d.day.streakS,
+});
 const day = (now: number) => new Date(now).toISOString().slice(0, 10);

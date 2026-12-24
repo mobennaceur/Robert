@@ -3,14 +3,14 @@ import { useState } from 'preact/hooks';
 import type { Output } from '../../../core/api/index.ts';
 import { EXPENSES, type ExpenseKind } from '../../../core/life/costs.ts';
 import { saveFile } from '../../platform/native.ts';
-import { driver, say, send, session, show } from '../state/app.ts';
+import { driver, kind, say, send, session, show } from '../state/app.ts';
 import { act, useDesk } from '../state/desk.ts';
 import { Act, Dock } from '../ui/dock.tsx';
 import { Figures } from '../ui/figures.tsx';
 import { CLASS, LEVEL } from '../ui/names.ts';
 import { Choice, Head, Switch, Text } from '../ui/parts.tsx';
 import { Cascade, Meter, Part, Row } from '../ui/plots.tsx';
-import { euros, kilometers, lasting, minutes, plural, round } from '../ui/words.ts';
+import { dayMonth, euros, kilometers, lasting, minutes, plural, round } from '../ui/words.ts';
 import { Advice } from './advice.tsx';
 import { EnergyNearby } from './energy.tsx';
 
@@ -134,7 +134,7 @@ function Profit() {
           />
         </div>
       </Part>
-      <Platforms list={d.platforms} />
+      <Platforms list={d.platforms} capped={d.cap.used >= d.cap.max} />
       {now?.advice && now.state === 'free' && (
         <Part title="Où attendre maintenant">
           <Advice a={now.advice} d={now} />
@@ -158,7 +158,7 @@ function Profit() {
 }
 
 /** Ce que laisse vraiment chaque plateforme, à coûts égaux. Aucune autre application ne montre cette ligne à un chauffeur. */
-function Platforms({ list }: { list: Output<'life.overview'>['platforms'] }) {
+function Platforms({ list, capped }: { list: Output<'life.overview'>['platforms']; capped: boolean }) {
   const { data: old } = useDesk('life.elsewhere', {});
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
@@ -199,6 +199,7 @@ function Platforms({ list }: { list: Output<'life.overview'>['platforms'] }) {
           value={p.perHour === null ? 'trop peu d’heures' : euros(p.perHour)}
           note={[
             p.taken === null ? null : `${Math.round(p.taken * 100)}\u00a0% prélevés`,
+            p.mine && capped ? 'plafond du mois atteint' : null,
             `${String(p.hours).replace('.', ',')} h en ligne`,
             plural(p.rides, 'course', 'courses'),
           ]
@@ -206,7 +207,10 @@ function Platforms({ list }: { list: Output<'life.overview'>['platforms'] }) {
             .join(', ')}
         />
       ))}
-      <p class="doux">Après prélèvement, énergie, entretien et cotisations, avant les charges fixes.</p>
+      <p class="doux">
+        Après prélèvement, énergie, entretien et cotisations, avant les charges fixes.
+        {kind.value === 'simulation' && ' Dans la simulation, les relevés sont fictifs. Le calcul est celui du service.'}
+      </p>
       {!open ? (
         <button type="button" class="calme" onClick={() => setOpen(true)}>
           Ajouter ma semaine sur une autre plateforme
@@ -241,8 +245,7 @@ function Platforms({ list }: { list: Output<'life.overview'>['platforms'] }) {
               <span class="quoi">
                 {e.platform}
                 <small>
-                  {new Date(`${e.from}T12:00:00Z`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })},{' '}
-                  {round(e.fares)}
+                  {dayMonth(e.from)}, {round(e.fares)}
                 </small>
               </span>
               <button type="button" class="calme" onClick={() => act('life.elsewhereRemove', { id: e.id })}>
@@ -354,7 +357,7 @@ function Spend() {
                 key={e.id}
                 what={EXPENSES[e.kind as keyof typeof EXPENSES]?.label ?? e.kind}
                 note={[
-                  new Date(`${e.on}T12:00:00Z`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }),
+                  dayMonth(e.on),
                   e.quantity ? `${String(e.quantity).replace('.', ',')} ${e.carrier === 'electricity' ? 'kWh' : 'L'}` : null,
                   e.every ? 'chaque mois' : null,
                 ]
@@ -409,9 +412,8 @@ function Dates() {
       </div>
       {d.deadlines.some((x) => x.kind === 'tax') && (
         <p>
-          Encaissé depuis le{' '}
-          {new Date(`${d.turnover.since}T12:00:00Z`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}, toutes
-          plateformes réunies : <b>{euros(d.turnover.amount)}</b>. C’est ce montant qui se déclare, prélèvements compris.
+          Encaissé depuis le {dayMonth(d.turnover.since)}, toutes plateformes réunies : <b>{euros(d.turnover.amount)}</b>. C’est
+          ce montant qui se déclare, prélèvements compris.
         </p>
       )}
       {!d.deadlines.some((x) => x.kind === 'upkeep') && (

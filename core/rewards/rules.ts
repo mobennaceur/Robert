@@ -33,6 +33,12 @@ export const EARN = {
   sharedKm: 0.5,
   /** Conduite, pour le chauffeur, selon la classe prouvée de son score. */
   drive: { safe: 0, advanced: 0.2, expert: 0.4, elite: 0.6 } satisfies Record<DriveClass, number>,
+  /** Qualité de service : le chauffeur arrive à l'heure annoncée, le client est prêt quand la voiture est là. */
+  onTime: 2,
+  ready: 1,
+  /** Sécurité : répondre à une vérification du trajet, puis confirmer que la porte s'est refermée. */
+  answered: 2,
+  home: 1,
   maxPerRide: 60,
   months: 12,
 } as const;
@@ -46,7 +52,18 @@ export type RideFacts = {
   shared: boolean;
   /** Classe de conduite du chauffeur, prouvée avant cette course. */
   drive: DriveClass | null;
+  care?: Care | null;
 };
+/** Service et sécurité, lus dans l'horaire de la course : des faits datés, jamais un avis donné par quelqu'un. */
+export type Care = {
+  onTime: boolean;
+  ready: boolean;
+  /** Qui a répondu à une vérification du trajet. */
+  answered: { client: boolean; driver: boolean };
+  home: boolean;
+};
+/** Marges : deux minutes sur l'heure annoncée par la carte, trois pour rejoindre la voiture. */
+export const CARE = { lateMin: 2, readyMin: 3 } as const;
 
 /** Points d'une course, ligne par ligne. Chaque ligne s'affiche telle quelle : la personne sait d'où vient chaque point. */
 export function earn(side: Side, f: RideFacts): Line[] {
@@ -56,6 +73,12 @@ export function earn(side: Side, f: RideFacts): Line[] {
   else if (f.totalPerKm <= EARN.lowGrams) lines.push({ reason: 'low', points: km * EARN.lowKm });
   if (f.shared) lines.push({ reason: 'shared', points: km * EARN.sharedKm });
   if (side === 'driver' && f.drive && EARN.drive[f.drive]) lines.push({ reason: 'smooth', points: km * EARN.drive[f.drive] });
+  if (f.care) {
+    const { onTime, ready, answered, home } = f.care;
+    lines.push({ reason: 'service', points: side === 'driver' ? (onTime ? EARN.onTime : 0) : ready ? EARN.ready : 0 });
+    // La porte se referme parce que l'un a attendu et que l'autre a confirmé : le point va aux deux.
+    lines.push({ reason: 'safety', points: (answered[side] ? EARN.answered : 0) + (home ? EARN.home : 0) });
+  }
   const out = lines.map((l) => ({ ...l, points: Math.round(l.points) })).filter((l) => l.points > 0);
   const total = out.reduce((t, l) => t + l.points, 0);
   if (total <= EARN.maxPerRide) return out;
@@ -73,7 +96,7 @@ export const total = (lines: Line[]) => lines.reduce((t, l) => t + l.points, 0);
 
 // Missions
 
-export type MissionId = 'electric' | 'early' | 'offpeak' | 'shared' | 'zeroKm' | 'empty' | 'smooth' | 'lowCarbon';
+export type MissionId = 'electric' | 'early' | 'offpeak' | 'shared' | 'zeroKm' | 'empty' | 'smooth' | 'lowCarbon' | 'rest';
 export type Mission = {
   id: MissionId;
   side: Side;
@@ -91,6 +114,13 @@ export const MISSIONS: Mission[] = [
   { id: 'zeroKm', side: 'driver', target: 500, points: 60, serves: 'Cinq cents kilomètres sans émission à l’échappement' },
   { id: 'empty', side: 'driver', target: 5, points: 50, serves: 'Cinq retours vendus au lieu de rouler à vide' },
   { id: 'smooth', side: 'driver', target: 85, points: 60, serves: 'Un score de conduite de 85 à la fin du mois' },
+  {
+    id: 'rest',
+    side: 'driver',
+    target: 5,
+    points: 40,
+    serves: 'Cinq longs services, avec une vraie pause toutes les deux heures',
+  },
 ];
 
 /** Défi collectif du mois : toute la communauté avance ensemble, chacun est récompensé si l'objectif est atteint. */
@@ -113,11 +143,12 @@ export type Reward = {
   green?: GreenLevel;
   drive?: DriveClass;
 };
+/** Règle du catalogue : un avantage payé par la cagnotte coûte au moins un point par centime de sa valeur maximale. */
 export const REWARDS: Reward[] = [
   {
     id: 'waiting',
     side: 'client',
-    points: 350,
+    points: 500,
     cap: 500,
     paidBy: 'fund',
     months: 6,
@@ -127,7 +158,7 @@ export const REWARDS: Reward[] = [
   {
     id: 'ride',
     side: 'client',
-    points: 400,
+    points: 300,
     cap: 300,
     paidBy: 'fund',
     months: 6,
@@ -137,7 +168,7 @@ export const REWARDS: Reward[] = [
   {
     id: 'cancellation',
     side: 'client',
-    points: 1_000,
+    points: 1_500,
     cap: 1_500,
     paidBy: 'fund',
     months: 6,

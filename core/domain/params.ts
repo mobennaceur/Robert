@@ -61,13 +61,13 @@ export const PARAMS = {
     taxiGuarantee: 2_000,
   },
   loyalty: {
-    /** Part du revenu net de ROBERT versée à la cagnotte commune. Rien n'est promis au-delà. */
-    fundShare: 0.1,
+    /** Part du revenu net de ROBERT versée à la cagnotte commune. Rien n'est promis au-delà. Équilibre vérifié par `programme()`. */
+    fundShare: 0.12,
     /** Points gagnés sur douze mois. Magenta ouvre la réservation 60 jours à l'avance, cyan réduit le prix des avantages. */
     levels: [
       { id: 'orange', from: 0 },
-      { id: 'magenta', from: 200 },
-      { id: 'cyan', from: 600 },
+      { id: 'magenta', from: 300 },
+      { id: 'cyan', from: 1_200 },
     ],
     cyanDiscount: 0.25,
   },

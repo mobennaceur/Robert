@@ -1,5 +1,6 @@
 import type { Address, Line, Point } from '../domain/geo.ts';
 import type { Happening, Outcome } from '../life/position.ts';
+import { CARE, type Care } from '../rewards/rules.ts';
 import type { Alarm, Closing, Level } from '../safe/alarm.ts';
 import type { Fact, Watch } from '../safe/watch.ts';
 import type { Nearby } from './nearby.ts';
@@ -84,7 +85,7 @@ export type Driver = Person & {
   passed: Set<string>;
   day: DriverView['day'];
   /** Début du service en cours et compteurs déjà portés au carnet de bord. */
-  shift: { since: number; onlineS: number; emptyM: number; paidM: number; rides: number } | null;
+  shift: { since: number; onlineS: number; emptyM: number; paidM: number; rides: number; longestS: number } | null;
   /** Repos en cours, en secondes. Quinze minutes effacent la fatigue comptée. */
   restS: number;
   advice: { at: number; view: AdviceView } | null;
@@ -141,6 +142,10 @@ export type Ride = {
   fix: Point | null;
   /** Dernière position donnée par le téléphone du passager, à bord, quand celui du chauffeur se tait. */
   relay: { at: Point; t: number } | null;
+  /** Attente annoncée au client quand il a choisi cette voiture, en minutes. */
+  promisedMin: number;
+  /** Qui a répondu à une vérification, et si le client a confirmé être rentré. */
+  care: { client: boolean; driver: boolean; home: boolean };
   /** Écart au trajet prévu, itinéraire de remplacement et dernier recalcul demandé. */
   offM: number;
   guide: { route: RouteInfo; track: Track } | null;
@@ -166,6 +171,8 @@ export type RideStep = {
   emptyM: number;
   /** Vérifications de la course, et distance entre la descente et la destination. */
   safety: { facts: Fact[]; extraM: number; awayM: number } | null;
+  /** Qualité de service et sécurité, une fois la course finie. */
+  care: Care | null;
 };
 /** Événement qui n'est pas une étape de course : alerte, levée d'alerte, service terminé. L'hôte l'enregistre. */
 export type Signal =
@@ -190,6 +197,8 @@ export type Signal =
       paidM: number;
       emptyM: number;
       rides: number;
+      /** Plus longue conduite sans vraie pause, en secondes. */
+      longestS: number;
     };
 
 export type WorldOptions = {
@@ -226,6 +235,17 @@ export type State = {
   minutes(a: Point, b: Point): number;
 };
 
+/** Service et sécurité d'une course, lus dans son horaire. */
+export function careOf(ride: Ride): Care {
+  const { approach, arrived, onboard } = ride.at;
+  const min = (a: number | undefined, b: number | undefined) => (a && b ? (b - a) / 60_000 : Number.POSITIVE_INFINITY);
+  return {
+    onTime: min(approach, arrived) <= ride.promisedMin + CARE.lateMin,
+    ready: min(arrived, onboard) <= CARE.readyMin,
+    answered: { client: ride.care.client, driver: ride.care.driver },
+    home: ride.care.home,
+  };
+}
 /** Dernière position connue de la voiture, et le téléphone qui la donne. */
 export function lastSeen(ride: Ride, d: Driver | null): { at: Point; t: number; by: 'driver' | 'client' } | null {
   if (ride.relay && ride.relay.t > (d?.fixT ?? 0)) return { ...ride.relay, by: 'client' };

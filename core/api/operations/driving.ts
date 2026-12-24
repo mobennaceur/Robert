@@ -5,13 +5,14 @@ import { canAdvance, type Status } from '../../domain/ride.ts';
 import { approachMin } from '../../domain/schedule.ts';
 import { DAY, iso, local, minutesBetween, ms } from '../../domain/time.ts';
 import { fail } from '../errors.ts';
-import { commissionUsed, complete, confirm, propose, release, withdraw } from '../flow.ts';
+import { complete, confirm, propose, release, withdraw } from '../flow.ts';
 import {
   ACTIVE,
   audit,
   BRIEF,
   brief,
   type Client,
+  commissionUsed,
   type Driver,
   fitFor,
   inTurn,

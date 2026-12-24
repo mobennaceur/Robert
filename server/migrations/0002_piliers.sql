@@ -92,7 +92,8 @@ CREATE TABLE "shift" (
   "online_s" integer NOT NULL,
   "paid_m" integer NOT NULL,
   "empty_m" integer NOT NULL,
-  "rides" integer NOT NULL
+  "rides" integer NOT NULL,
+  "longest_s" integer NOT NULL
 );
 
 CREATE TABLE "elsewhere" (

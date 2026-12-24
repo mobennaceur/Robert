@@ -10,7 +10,7 @@ import { Figures } from '../ui/figures.tsx';
 import { carbon, carbonParts, comma, LEVEL, percent } from '../ui/names.ts';
 import { Choice, Head, Text } from '../ui/parts.tsx';
 import { type Bar, Bars, Meter, Part, Row } from '../ui/plots.tsx';
-import { kilometers, plural } from '../ui/words.ts';
+import { dayMonth, kilometers, plural } from '../ui/words.ts';
 
 const BASIS = {
   purchases: 'mesurée sur les recharges et les pleins notés par le chauffeur',
@@ -65,7 +65,7 @@ const Rides = ({ list }: { list: RideLine[] }) => (
       {list.slice(0, 8).map((r) => (
         <Row
           key={r.id}
-          what={new Date(`${r.day}T12:00:00Z`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}
+          what={dayMonth(r.day)}
           note={`${kilometers(r.paidM)} avec client, ${kilometers(r.emptyM)} à vide`}
           value={carbon(r.total)}
           onClick={() => show({ name: 'carbon', ride: r.id })}

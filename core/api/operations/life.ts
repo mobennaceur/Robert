@@ -1,3 +1,4 @@
+import { PARAMS } from '../../domain/params.ts';
 import { addDays, DAY, iso, local, ms } from '../../domain/time.ts';
 import { type CostCard, costCard, EXPENSE_KINDS, EXPENSES, type ExpenseKind, perKm, profit, SOCIAL } from '../../life/costs.ts';
 import { deadlines, USUAL } from '../../life/deadlines.ts';
@@ -5,7 +6,7 @@ import { compare, during, type Elsewhere } from '../../life/elsewhere.ts';
 import { NAME } from '../../name.ts';
 import type { Row } from '../../store/schema.ts';
 import { fail } from '../errors.ts';
-import { type Driver, must, myDriver, notify } from '../lib.ts';
+import { commissionUsed, type Driver, must, myDriver, notify } from '../lib.ts';
 import { type Ctx, op } from '../op.ts';
 import { s } from '../schema.ts';
 import { energyCardOf, refreshStanding } from '../standing.ts';
@@ -179,6 +180,8 @@ export const lifeOps = {
         activity: activityOnly,
         /** Ce que laisse chaque plateforme par heure, avec les mêmes coûts partout. */
         platforms: compare(sources, costs),
+        /** Prélèvement du mois en cours et son plafond : au-delà, le chauffeur garde tout. */
+        cap: { used: await commissionUsed(ctx, driver.id, local(ctx.now).month), max: PARAMS.fees.monthlyCap },
         /** Prix payés par les clients depuis le début du trimestre : c'est ce montant qui se déclare, prélèvements compris. */
         turnover: { since: quarterOf(today), amount: await turnover(ctx, driver.id, quarterOf(today), today) },
         profit: profit(mine, costs),
@@ -497,9 +500,10 @@ export const lifeOps = {
 export async function recordShift(
   ctx: Ctx,
   driverId: string,
-  x: { startedAt: number; endedAt: number; onlineS: number; paidM: number; emptyM: number; rides: number },
+  x: { startedAt: number; endedAt: number; onlineS: number; paidM: number; emptyM: number; rides: number; longestS: number },
 ) {
   if (x.onlineS < 60) return;
+  const longestS = Math.round(x.longestS);
   const [last] = await ctx.tx.find('shift', { driverId }, { order: [['endedAt', 'desc']], limit: 1 });
   const row = { onlineS: Math.round(x.onlineS), paidM: Math.round(x.paidM), emptyM: Math.round(x.emptyM), rides: x.rides };
   if (last && x.startedAt - ms(last.endedAt) < 20 * 60_000 && x.startedAt >= ms(last.startedAt))
@@ -509,8 +513,17 @@ export async function recordShift(
       paidM: last.paidM + row.paidM,
       emptyM: last.emptyM + row.emptyM,
       rides: last.rides + row.rides,
+      longestS: Math.max(last.longestS, longestS),
     });
-  else await ctx.tx.insert('shift', { id: ctx.id(), driverId, startedAt: iso(x.startedAt), endedAt: iso(x.endedAt), ...row });
+  else
+    await ctx.tx.insert('shift', {
+      id: ctx.id(),
+      driverId,
+      startedAt: iso(x.startedAt),
+      endedAt: iso(x.endedAt),
+      ...row,
+      longestS,
+    });
   const [v] = await ctx.tx.find('vehicle', { driverId }, { limit: 1 });
   if (v?.odometer) await ctx.tx.update('vehicle', v.id, { odometer: Math.round(v.odometer + (row.paidM + row.emptyM) / 1000) });
 }

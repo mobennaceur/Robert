@@ -12,7 +12,7 @@ import { canAdvance, cancelFee, STATUSES, waitedMin } from '../../core/domain/ri
 import { defaultWeekly, fits } from '../../core/domain/schedule.ts';
 import { addDays, addMonths, fromLocal, isNight, local } from '../../core/domain/time.ts';
 import { covers } from '../../core/rewards/cost.ts';
-import { balance, clientMissions, level, priceIn } from '../../core/rewards/ledger.ts';
+import { balance, clientMissions, driverMissions, level, priceIn } from '../../core/rewards/ledger.ts';
 
 const tariff = { ...PARAMS.defaultTariff };
 const noon = fromLocal('2027-04-06', 12 * 60);
@@ -221,9 +221,9 @@ describe('fidélité', () => {
     assert.ok(!covers(1_000, 501, 500));
   });
   test('niveaux et missions', () => {
-    assert.deepEqual(level(199), { id: 'orange', next: { id: 'magenta', missing: 1 } });
-    assert.deepEqual(level(600), { id: 'cyan', next: null });
-    assert.deepEqual([priceIn(400, 599), priceIn(400, 600)], [400, 300]);
+    assert.deepEqual(level(299), { id: 'orange', next: { id: 'magenta', missing: 1 } });
+    assert.deepEqual(level(1_200), { id: 'cyan', next: null });
+    assert.deepEqual([priceIn(400, 1_199), priceIn(400, 1_200)], [400, 300]);
     const ride = (day: string, hour: number, booked: string) => ({
       pickupAt: fromLocal(day, hour * 60),
       bookedAt: fromLocal(booked, 600),
@@ -237,6 +237,15 @@ describe('fidélité', () => {
       ride('2027-03-07', 11, '2027-03-01'),
     ];
     assert.deepEqual(clientMissions(rides, '2027-04'), { electric: 2, lowCarbon: 15, shared: 1, early: 1, offpeak: 1 });
+  });
+  test('un long service ne compte que s’il porte une vraie pause toutes les deux heures', () => {
+    const shifts = [
+      { onlineS: 5 * 3600, longestS: 110 * 60 },
+      { onlineS: 5 * 3600, longestS: 150 * 60 },
+      { onlineS: 2 * 3600, longestS: 60 * 60 },
+    ];
+    const month = { zeroM: 0, returns: 0, km: 0, score: null, shifts };
+    assert.equal(driverMissions(month).rest, 1);
   });
 });
 

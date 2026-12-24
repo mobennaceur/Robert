@@ -139,7 +139,7 @@ export async function recordStep(ctx: Ctx, step: RideStep): Promise<void> {
     else if (step.by === 'client')
       await notify(ctx, step.driverId, 'live_cancelled', { client: ride.passenger.name.split(' ')[0] }, ride.id);
   } else {
-    const facts = { options, emptyM, safety };
+    const facts = { options: { ...options, live: { ...options.live, care: step.care } }, emptyM, safety };
     await ctx.tx.update('ride', ride.id, facts);
     // Le prix de la carte est ferme : l'attente à la prise en charge n'y ajoute rien.
     await complete(ctx, { ...ride, ...facts } as Ride, { method: 'onboard', paid: false, waiveWaiting: true });
@@ -229,6 +229,7 @@ export async function openSteps(ctx: Ctx): Promise<{ step: RideStep; client: Pro
         price: r.price,
         emptyM: r.emptyM,
         safety: null,
+        care: null,
       },
       client: { role: 'client', name: r.passenger.name.split(' ')[0], phone: r.passenger.phone ?? undefined, doorCheck: true },
       driver: {

@@ -23,12 +23,12 @@ class Together(Case):
         p.place = at
         return p
 
-    def move(self, p, to, steps=6):
+    def move(self, p, to, steps=6, every=2_200):
         """Avance à une vitesse de voiture : le monde refuse un saut impossible."""
         a = p.place
         for k in range(1, steps + 1):
             p.context.set_geolocation({'latitude': a[0] + (to[0] - a[0]) * k / steps, 'longitude': a[1] + (to[1] - a[1]) * k / steps})
-            p.page.wait_for_timeout(2_200)
+            p.page.wait_for_timeout(every)
         p.place = to
 
     def panel(self, p, name, timeout=20_000):
@@ -134,6 +134,8 @@ class Together(Case):
             self.tap(c, 'Je n’ai plus besoin d’aide')
             self.tap(c, 'Je suis en sécurité')
             self.panel(c, 'À bord')
+            # La voiture roule trente secondes : le téléphone de Nadia mesure sa conduite.
+            self.move(d, (48.8720, 2.3630), steps=30, every=1_000)
         self.ride(c, d, 'Nadia', aboard)
         alarms = api('GET', '/v1/safe', camille['token'])['alarms']
         self.assertEqual([a['closing'] for a in alarms], ['safe'])
@@ -142,6 +144,14 @@ class Together(Case):
         expect(c.page.locator('.rangs').last).to_contain_text('Sans échappement', timeout=20_000)
         d.page.locator('.rail').get_by_role('button', name='Green').click()
         expect(d.page.locator('.defile')).to_contain_text('STARTER', timeout=20_000, ignore_case=True)
+        # La conduite mesurée par le téléphone est arrivée sur le serveur, sans sa trace.
+        d.page.locator('.rail').get_by_role('button', name='Score').click()
+        expect(d.page.locator('.defile')).to_contain_text('Dernières conduites', timeout=25_000)
+        expect(d.page.locator('.defile')).to_contain_text('Aucun service relié : la vitesse n’est pas jugée')
+        last = api('GET', '/v1/driver/score', nadia['token'])['last']
+        self.assertEqual(len(last), 1)
+        self.assertGreater(last[0]['km'], 0.3)
+        self.assertTrue(last[0]['rideId'])
         # La course figure dans les trajets du client et dans les revenus du chauffeur.
         c.page.goto(c.root + 'activite.html#/trajets')
         expect(c.page.locator('body')).to_contain_text('Gare de Lyon')
