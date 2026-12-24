@@ -116,6 +116,10 @@ export function readOrder(v: unknown): Order | null {
     const how = oneOf(v.how, REPLIES.how);
     return how && { kind: 'calm', how };
   }
+  if (v.kind === 'noted') {
+    const name = text(v.name, 40);
+    return name ? { kind: 'noted', name } : null;
+  }
   if (v.kind === 'answer') {
     const [check, says] = [id(v.check), oneOf(v.says, REPLIES.says)];
     return check && says ? { kind: 'answer', check, says } : null;

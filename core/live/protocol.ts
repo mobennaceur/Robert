@@ -86,7 +86,9 @@ export type Order =
   | { kind: 'explain'; check: string; why: Reason }
   /** Alerte et levée d'alerte, à tout moment, par l'un ou par l'autre. Jamais montrées à l'autre personne. */
   | { kind: 'alarm'; level: Level }
-  | { kind: 'calm'; how: Closing };
+  | { kind: 'calm'; how: Closing }
+  /** Un proche a vu l'alerte : son téléphone a répondu à celui de la personne, qui le dit au monde. */
+  | { kind: 'noted'; name: string };
 
 export type Reply = { ok: true } | { ok: false; reason: string };
 

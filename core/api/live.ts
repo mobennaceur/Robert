@@ -90,6 +90,11 @@ export async function recordSignal(ctx: Ctx, s: Signal): Promise<void> {
     return;
   }
   const open = await ctx.tx.get('alarm', s.id);
+  if (s.t === 'noted') {
+    if (open && !open.seen.some((x: { name: string }) => x.name === s.name))
+      await ctx.tx.update('alarm', s.id, { seen: [...open.seen, { name: s.name, at: iso(s.at) }] });
+    return;
+  }
   if (s.t === 'calm') {
     // Levée sous contrainte, l'alerte reste ouverte : un proche ou l'équipe la referme.
     if (open) await ctx.tx.update('alarm', s.id, { closing: s.how, closedAt: s.how === 'duress' ? null : iso(s.at) });

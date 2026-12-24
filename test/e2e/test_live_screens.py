@@ -92,8 +92,30 @@ class LiveScreens(Case):
         expect(p.page.locator('.offre').first).to_be_visible(timeout=20_000)
         self.look(p, 'propositions')
 
+    def pillars(self, p, names):
+        """Chaque pilier, en haut puis en bas de sa page, et les règles qu'il affiche."""
+        rail = p.page.locator('.rail')
+        for name, title, method in names:
+            rail.get_by_role('button', name=name).click()
+            expect(p.page.locator('.defile h1')).to_have_text(title)
+            expect(p.page.locator('.defile .mesure, .defile .partie').first).to_be_visible(timeout=30_000)
+            self.look(p, name.lower())
+            p.page.locator('.defile').evaluate('e => e.scrollTo(0, e.scrollHeight)')
+            self.look(p, name.lower() + '-bas')
+            if method:
+                self.tap(p, method)
+                self.look(p, name.lower() + '-regles')
+        rail.get_by_role('button').first.click()
+
     def client(self, light, **options):
         p = self.city('client', light, **options)
+        self.pillars(p, [('Green', 'Green', 'Comment c’est calculé'), ('Safe', 'Safe', 'Ce que Safe fait'), ('Rewards', 'Rewards', 'Qui paie')])
+        self.tap(p, 'Essayer Green')
+        self.look(p, 'essais')
+        self.tap(p, 'Fermer')
+        self.tap(p, 'Demander de l’aide')
+        self.look(p, 'aide')
+        self.tap(p, 'Fermer')
         self.sheets(p)
         self.search(p)
         for _ in range(5):
@@ -116,13 +138,24 @@ class LiveScreens(Case):
         self.tap(p, 'Je suis à l’intérieur')
         self.panel(p, 'Course terminée')
         self.look(p, 'bilan')
-        self.tap(p, 'Voir mes trajets')
+        self.tap(p, 'Voir le calcul')
+        self.look(p, 'bilan-carbone')
+        self.tap(p, 'Fermer')
+        self.tap(p, 'Terminer')
+        self.tap(p, 'Mon espace')
+        self.tap(p, 'Mes trajets')
         self.look(p, 'trajets')
         self.done(p)
 
     def driver(self, light, **options):
         p = self.city('driver', light, **options)
         self.look(p, 'hors-ligne')
+        self.pillars(p, [('Life', 'Driver Life', None), ('Score', 'Driver Score', 'Comment il est mesuré'), ('Green', 'Green', None), ('Rewards', 'Rewards', None)])
+        p.page.locator('.rail').get_by_role('button', name='Life').click()
+        for tab in ('Dépenses', 'Échéances', 'Avantages'):
+            p.page.get_by_role('button', name=tab, exact=True).click()
+            self.look(p, tab.lower())
+        p.page.locator('.rail').get_by_role('button').first.click()
         self.tap(p, 'Me mettre en ligne')
         self.panel(p, 'Autour de moi')
         self.look(p, 'en-ligne')
@@ -142,6 +175,7 @@ class LiveScreens(Case):
         self.panel(p, 'Course terminée', timeout=200_000)
         self.look(p, 'bilan')
         self.tap(p, 'Continuer')
+        self.tap(p, 'Mon espace')
         self.tap(p, 'Ma journée')
         self.look(p, 'journee')
         self.done(p)

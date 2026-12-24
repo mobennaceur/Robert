@@ -256,6 +256,10 @@ export class World implements State {
       p.alarm = o.how === 'duress' ? { ...p.alarm, duress: true } : null;
       return yes;
     }
+    if (o.kind === 'noted') {
+      this.seenBy(p.id, o.name, now);
+      return yes;
+    }
     if (o.kind === 'answer') {
       if (p.role !== 'client' || !ride?.watch?.answer(o.check, o.says, now)) return no('Cette question n’a plus d’objet.');
       this.touch(ride.driverId);
@@ -545,6 +549,7 @@ export class World implements State {
     const p = this.people.get(personId);
     if (!p?.alarm || p.alarm.seen.some((x) => x.name === name)) return;
     p.alarm = { ...p.alarm, seen: [...p.alarm.seen, { name, at: now }] };
+    this.events.push({ t: 'noted', id: p.alarm.id, personId, name, at: now });
     this.touch(personId);
   }
 

@@ -199,6 +199,9 @@ test('une alerte s’enregistre avec sa position, et une levée sous contrainte 
   assert.deepEqual(await s.order({ kind: 'alarm', level: 'danger' }), { ok: true });
   let book = await s.town.run(s.id, 'safe.overview', {});
   assert.ok(book.alarms[0].place && book.alarms[0].rideId === s.c().ride!.id && !book.alarms[0].closedAt);
+  await s.order({ kind: 'noted', name: 'Sofia' });
+  book = await s.town.run(s.id, 'safe.overview', {});
+  assert.equal(book.alarms[0].seen[0].name, 'Sofia');
   await s.order({ kind: 'calm', how: 'duress' });
   book = await s.town.run(s.id, 'safe.overview', {});
   assert.deepEqual([book.alarms[0].closing, book.alarms[0].closedAt], ['duress', null]);

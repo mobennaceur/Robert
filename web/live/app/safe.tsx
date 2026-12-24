@@ -78,7 +78,8 @@ export function SosSheet() {
   const real = relatives.filter((r) => r.phone);
   const start = async (level: 'watch' | 'danger') => {
     if (!(await send({ kind: 'alarm', level }))) return;
-    if (m?.ride) void openSharing();
+    // Une alerte de simulation ne sort du téléphone que si la personne a partagé son trajet elle-même.
+    if (m?.ride) void openSharing(!played());
   };
   if (!alarm)
     return (
@@ -118,7 +119,7 @@ export function SosSheet() {
           <Row
             mark="wait"
             what={
-              s?.link
+              s?.link || s?.state === 'local'
                 ? 'Le lien de suivi montre l’alerte'
                 : m?.ride
                   ? 'Lien de suivi indisponible : envoyez un message'
@@ -262,7 +263,7 @@ export function ShareSheet() {
     <Dock tone="union" lit={s?.followers.length ? 1 : 0.5} label="Partager" tall>
       <Head title="Partager mon trajet" onClose={() => show(null)} />
       <p role="status">
-        {s?.failed
+        {s?.state === 'failed'
           ? 'Aucun relais ne répond. Le message part sans lien de suivi, avec la voiture et l’heure d’arrivée.'
           : s?.link
             ? s.followers.length

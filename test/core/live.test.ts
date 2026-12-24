@@ -679,8 +679,14 @@ test('l’inquiétude du passager et son alerte ne se voient jamais sur l’écr
   assert.ok(!/worried|danger/.test(JSON.stringify(w.d('d1'))));
   const [signal] = w.world.signals();
   assert.ok(signal.t === 'alarm' && signal.rideId && signal.place, 'la position part avec l’alerte');
-  w.world.seenBy('c1', 'Sofia', w.now);
-  assert.equal(w.c('c1').alarm?.seen[0].name, 'Sofia');
+  // Le proche répond depuis son téléphone ; la réponse n'est comptée qu'une fois.
+  w.ok('c1', { kind: 'noted', name: 'Sofia' });
+  w.ok('c1', { kind: 'noted', name: 'Sofia' });
+  assert.deepEqual(
+    w.c('c1').alarm?.seen.map((s) => s.name),
+    ['Sofia'],
+  );
+  assert.equal(w.world.signals().filter((s) => s.t === 'noted').length, 1);
   // Sous contrainte, l'écran se referme mais l'alerte reste ouverte pour les proches.
   w.ok('c1', { kind: 'calm', how: 'duress' });
   assert.equal(w.c('c1').alarm, null);

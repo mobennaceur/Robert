@@ -5,7 +5,7 @@ import { type Beacon, beaconText, beaconTopics, newBeacon, Seal } from '../../..
 import { type FromRelative, snapshotOf } from '../../../core/safe/share.ts';
 import { pocket } from '../../platform/storage.ts';
 import { clock } from '../ui/words.ts';
-import { city, client, driver, kind, me, profile, say, server, session } from './app.ts';
+import { client, driver, kind, me, profile, say, send, server, session } from './app.ts';
 import { act } from './desk.ts';
 import { type Mqtt, openMqtt } from './mqtt.ts';
 import { ownRelay } from './room.ts';
@@ -37,7 +37,13 @@ export const setGuard = (change: Partial<Guard>) => {
 // Partage en cours
 
 export type Follower = { name: string; openedAt: number | null; alarmSeenAt: number | null };
-export type Sharing = { rideId: string; link: string | null; followers: Follower[]; failed: boolean };
+/** `local` : la proche inventée suit la course sans qu'aucun message ne quitte le téléphone. Le relais ne s'ouvre qu'à la demande. */
+export type Sharing = {
+  rideId: string;
+  link: string | null;
+  followers: Follower[];
+  state: 'local' | 'opening' | 'ready' | 'failed';
+};
 export const sharing = signal<Sharing | null>(null);
 const SEND_MS = 3_000;
 
@@ -79,7 +85,10 @@ const heard = (m: FromRelative) => {
     lastFollower.value = { name: m.name, at: session.value?.now() ?? now };
     say(`${m.name} suit votre trajet.`);
   }
-  if (m.t === 'seen' && !old?.alarmSeenAt) say(`${m.name} a vu votre alerte.`);
+  if (m.t === 'seen' && !old?.alarmSeenAt) {
+    say(`${m.name} a vu votre alerte.`);
+    if (alarmNow() || forced) void send({ kind: 'noted', name: m.name });
+  }
 };
 
 /** Dernière photographie, renvoyée quelque temps après l'arrivée pour que le proche voie la fin. */
@@ -130,13 +139,16 @@ function again(b: Beacon, s: Seal) {
 }
 const page = (rest: string) => new URL(`proche.html#${rest}`, document.baseURI).href;
 
-/** Prépare le lien de la course en cours, une seule fois par course. */
-export async function openSharing(): Promise<Sharing | null> {
+/** Prépare le lien de la course en cours, une seule fois par course. `reach` : ouvrir vraiment un chemin vers un autre téléphone. */
+export async function openSharing(reach = true): Promise<void> {
   const ride = rideNow();
-  if (!ride) return sharing.value;
-  if (sharing.value?.rideId === ride.id && !sharing.value.failed) return sharing.value;
-  closeSharing();
-  sharing.value = { rideId: ride.id, link: null, followers: [], failed: false };
+  if (!ride) return;
+  const old = sharing.value?.rideId === ride.id ? sharing.value : null;
+  if (old && (!reach || old.state === 'opening' || old.state === 'ready')) return;
+  if (!old) closeSharing();
+  const followers = old?.followers ?? [];
+  sharing.value = { rideId: ride.id, link: null, followers, state: reach ? 'opening' : 'local' };
+  if (!reach) return;
   let link: string | null = null;
   if (kind.value === 'server') {
     const made = await act('safe.share', { id: ride.id, name: 'Proche' });
@@ -147,13 +159,12 @@ export async function openSharing(): Promise<Sharing | null> {
         link = page(`/s/${beaconText(beacon as Beacon)}`);
         break;
       }
-  if (sharing.value?.rideId !== ride.id) return null;
-  sharing.value = { ...sharing.value, link, failed: !link };
+  if (sharing.value?.rideId !== ride.id) return;
+  sharing.value = { ...sharing.value, link, state: link ? 'ready' : 'failed' };
   if (link && beacon) {
     void publish();
     timer = setInterval(() => void publish(), SEND_MS);
   }
-  return sharing.value;
 }
 export function closeSharing() {
   clearInterval(timer);
@@ -182,6 +193,16 @@ effect(() => {
   if (sharing.peek()?.link) void publish();
 });
 
+// Une nouvelle alerte attend de nouvelles réponses : avoir vu la précédente ne compte pas.
+let alarmId = '';
+effect(() => {
+  const id = (client.value ?? driver.value)?.alarm?.id ?? '';
+  if (!id || id === alarmId) return;
+  alarmId = id;
+  const s = sharing.peek();
+  if (s) sharing.value = { ...s, followers: s.followers.map((f) => ({ ...f, alarmSeenAt: null })) };
+});
+
 /** La proche inventée de la simulation ouvre le lien, puis voit l'alerte. Un vrai proche, lui, répond depuis son téléphone. */
 effect(() => {
   const s = sharing.value;
@@ -189,12 +210,7 @@ effect(() => {
   const known = s.followers.find((f) => f.name === SOFIA.name);
   if (!known) setTimeout(() => sharing.value?.rideId === s.rideId && heard({ t: 'hello', name: SOFIA.name }), 5_000);
   const a = (client.value ?? driver.value)?.alarm;
-  if (known && a && !known.alarmSeenAt)
-    setTimeout(() => {
-      heard({ t: 'seen', name: SOFIA.name });
-      const c = city.peek();
-      c?.sim.world.seenBy(c.player, SOFIA.name, c.sim.now);
-    }, 6_000);
+  if (known && a && !known.alarmSeenAt) setTimeout(() => heard({ t: 'seen', name: SOFIA.name }), 6_000);
 });
 // Le partage automatique part dès que la voiture se met en route.
 let offered = '';
@@ -202,7 +218,7 @@ effect(() => {
   const ride = client.value?.ride;
   if (!ride || offered === ride.id || !guard().auto || !guard().relatives.length) return;
   offered = ride.id;
-  void openSharing();
+  void openSharing(kind.value !== 'simulation');
 });
 
 // Textes

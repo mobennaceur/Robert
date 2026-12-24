@@ -177,6 +177,7 @@ export type Signal =
       at: number;
     }
   | { t: 'calm'; id: string; personId: string; how: Closing; at: number }
+  | { t: 'noted'; id: string; personId: string; name: string; at: number }
   | {
       t: 'shift';
       driverId: string;
