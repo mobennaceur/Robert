@@ -1,5 +1,4 @@
-import { geoplateforme } from '../../../core/adapters/geoplateforme.ts';
-import { photon } from '../../../core/adapters/photon.ts';
+import { publicGeo } from '../../../core/adapters/geo.ts';
 import { type Address, distanceM, type Point } from '../../../core/domain/geo.ts';
 import { findPlaces, PLACES } from '../../../core/live/places.ts';
 import { pocket } from '../../platform/storage.ts';
@@ -19,31 +18,32 @@ export const remember = (world: string, a: Address) =>
 /** Paris intra-muros : les seules rues que la simulation connaît. */
 export const inParis = (p: Point) => p.lat > 48.815 && p.lat < 48.903 && p.lon > 2.249 && p.lon < 2.417;
 
-export type Found = { list: Address[]; source: 'service' | 'secours' | 'connus' };
+const geo = publicGeo();
+export type Found = { list: Address[]; source: 'service' | 'connus' };
 /**
- * Recherche d'adresse : le service public d'abord, un second service s'il ne répond pas, puis les lieux connus.
+ * Recherche d'adresse : les lieux connus tout de suite, puis les services publics.
  * La personne voit toujours une réponse, et sait quand elle est incomplète.
  */
 export async function search(text: string, near: Point, only: (p: Point) => boolean): Promise<Found> {
   const known = findPlaces(text);
-  const mix = (list: Address[]) => {
-    const kept = list.filter(only);
-    return [...known, ...kept.filter((a) => !known.some((k) => distanceM(k, a) < 150))].slice(0, 7);
-  };
   try {
-    return { list: mix(await geoplateforme.search(text, near)), source: 'service' };
+    const kept = (await geo.search(text, near)).filter(only);
+    return {
+      list: [...known, ...kept.filter((a) => !known.some((k) => distanceM(k, a) < 150))].slice(0, 7),
+      source: 'service',
+    };
   } catch {
-    try {
-      return { list: mix(await photon.search(text, near)), source: 'secours' };
-    } catch {
-      return { list: known, source: 'connus' };
-    }
+    return { list: known, source: 'connus' };
   }
 }
+/** Oublie les lieux recherchés, dans la simulation comme dans le réel. */
+export const forgetPlaces = () => {
+  for (const world of ['simulation', 'real']) pocket.set(`lieux.${world}`, null);
+};
 export async function nameOf(p: Point): Promise<Address> {
   const close = PLACES.find((x) => distanceM(x, p) < 90);
   if (close) return { label: close.label, lat: p.lat, lon: p.lon };
-  const found = await geoplateforme.reverse(p).catch(() => photon.reverse(p).catch(() => null));
+  const found = await geo.reverse(p).catch(() => null);
   return { label: found?.label ?? 'Point choisi sur la carte', lat: p.lat, lon: p.lon };
 }
 /** « 12 Rue des Martyrs, 75009 Paris » se lit mieux en deux temps. */

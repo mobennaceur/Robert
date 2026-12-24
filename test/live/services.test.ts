@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { geoplateforme } from '../../core/adapters/geoplateforme.ts';
+import { osrm } from '../../core/adapters/osrm.ts';
+import { photon } from '../../core/adapters/photon.ts';
 import { makeWikipedia } from '../../core/adapters/wikipedia.ts';
 import { distanceM } from '../../core/domain/geo.ts';
 
@@ -31,6 +33,18 @@ test('IGN : un itinéraire donne une distance, une durée et un tracé', async (
   assert.ok(r.durationS > 900 && r.durationS < 5_400, String(r.durationS));
   assert.ok(r.line.length > 10 && r.line.length < 2_000, String(r.line.length));
   assert.equal(r.estimated, false);
+});
+
+test('Photon : le service d’adresses de secours répond', async () => {
+  const [station] = await photon.search('gare de lyon paris', VINCENNES);
+  assert.ok(distanceM(station, { lat: 48.8443, lon: 2.3743 }) < 900, JSON.stringify(station));
+  assert.match((await photon.reverse(VINCENNES))?.label ?? '', /Vincennes|Paris/);
+});
+
+test('OSRM : le service d’itinéraires de secours répond', async () => {
+  const r = await osrm.route(VINCENNES, DEFENSE);
+  assert.ok(r.distanceM > 15_000 && r.distanceM < 30_000, String(r.distanceM));
+  assert.ok(r.line.length > 10);
 });
 
 /** Le site publié, puis l'application iPhone, dont les pages ont une adresse à elles. */

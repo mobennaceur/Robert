@@ -42,7 +42,7 @@ const home = (kind) => `<!DOCTYPE html>
 <html lang="fr" data-app="${kind}" data-lumiere="nuit">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-visual">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="${CSP}">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow">

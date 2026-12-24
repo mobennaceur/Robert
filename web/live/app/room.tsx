@@ -3,6 +3,7 @@ import type { Role } from '../../../core/live/protocol.ts';
 import { type Invitation, invitationText } from '../../../core/live/room.ts';
 import { share } from '../../platform/native.ts';
 import { enterSimulation, invited, joinRoom, mine, openRoom, role, room, say, session, set, show } from '../state/app.ts';
+import { ownRelay, setRelay } from '../state/room.ts';
 import { Code } from '../ui/code.tsx';
 import { Act, Dock } from '../ui/dock.tsx';
 import { Choice, Head, Text } from '../ui/parts.tsx';
@@ -53,6 +54,7 @@ function Who() {
 /** Salon à plusieurs téléphones : ouverture, invitation et fermeture. */
 export function RoomSheet() {
   const [busy, setBusy] = useState(false);
+  const [more, setMore] = useState(!!ownRelay.value);
   const r = room.value;
   const guest = invited.value;
   const tone = role.value === 'client' ? 'chaud' : 'froid';
@@ -122,6 +124,20 @@ export function RoomSheet() {
       >
         {busy ? 'Ouverture…' : 'Ouvrir un salon'}
       </Act>
+      {more ? (
+        <Text
+          label="Adresse de votre relais MQTT, vide pour un relais public"
+          value={ownRelay.value}
+          mode="url"
+          max={120}
+          placeholder="wss://relais.exemple.fr/mqtt"
+          onChange={setRelay}
+        />
+      ) : (
+        <button type="button" class="calme" onClick={() => setMore(true)}>
+          Utiliser mon propre relais
+        </button>
+      )}
     </Dock>
   );
 }

@@ -1,4 +1,4 @@
-import { geoplateforme, orRough } from '../../core/adapters/geoplateforme.ts';
+import { publicGeo } from '../../core/adapters/geo.ts';
 import { makeWikipedia } from '../../core/adapters/wikipedia.ts';
 import { Platform } from '../../core/api/index.ts';
 import { makeClock, operator } from '../../core/local/device.ts';
@@ -30,7 +30,7 @@ export async function openLocal(emit: (e: AppEvent) => void): Promise<Local> {
     // Aucun mot de passe en mode autonome : le verrou est celui du téléphone.
     hash: async () => '',
     verify: async () => false,
-    geo: orRough(geoplateforme),
+    geo: publicGeo(),
     sights: makeWikipedia(),
     emit,
     log: (level, message, data) => {

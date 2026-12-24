@@ -1,5 +1,5 @@
 import { signal } from '@preact/signals';
-import { geoplateforme, orRough } from '../../../core/adapters/geoplateforme.ts';
+import { publicGeo } from '../../../core/adapters/geo.ts';
 import type { Point } from '../../../core/domain/geo.ts';
 import { readMessage } from '../../../core/live/check.ts';
 import { Host, type Wire } from '../../../core/live/host.ts';
@@ -10,12 +10,13 @@ import { pocket } from '../../platform/storage.ts';
 import { type Mqtt, openMqtt } from './mqtt.ts';
 import type { OpenPipe } from './session.ts';
 
-/** Un relais à soi remplace les relais publics quand son adresse est rangée dans le téléphone. Les essais automatiques s'en servent. */
-const relays = (): readonly string[] => {
-  const own = pocket.get('relais');
-  return own ? [own] : RELAYS;
+/** Un relais à soi remplace les relais publics quand son adresse est rangée dans le téléphone. */
+export const ownRelay = signal(pocket.get('relais') ?? '');
+export const setRelay = (address: string) => {
+  ownRelay.value = address.trim();
+  pocket.set('relais', ownRelay.value || null);
 };
-const geo = orRough(geoplateforme);
+const geo = publicGeo();
 const route = async (a: Point, b: Point): Promise<RouteInfo> => {
   const r = await geo.route(a, b);
   return { line: r.line, meters: Math.max(1, r.distanceM), seconds: Math.max(1, r.durationS), estimated: r.estimated };
@@ -36,7 +37,7 @@ export class RoomHost {
   private closed = false;
   private last = Date.now();
 
-  private constructor(keys: HostKeys, relay: number, display: Display) {
+  private constructor(keys: HostKeys, relay: string, display: Display) {
     this.keys = keys;
     this.invitation = { room: keys.room, relay, key: keys.publicKey };
     const world = new World({ realm: 'real', display, route: (a, b, done) => void route(a, b).then(done) });
@@ -47,9 +48,8 @@ export class RoomHost {
   /** Ouvre un salon sur le premier relais qui répond. */
   static async open(display: Display): Promise<RoomHost | null> {
     const keys = await HostKeys.make();
-    const list = relays();
-    for (let i = 0; i < list.length; i++) {
-      const room = new RoomHost(keys, i, display);
+    for (const relay of ownRelay.value ? [ownRelay.value] : RELAYS) {
+      const room = new RoomHost(keys, relay, display);
       if (await room.connect()) return room;
       room.close();
     }
@@ -57,7 +57,7 @@ export class RoomHost {
   }
   private connect(): Promise<boolean> {
     return new Promise((ok) => {
-      const relay = openMqtt(relays()[this.invitation.relay], topics.toHost(this.invitation.room), {
+      const relay = openMqtt(this.invitation.relay, topics.toHost(this.invitation.room), {
         open: () => {
           this.state.value = 'open';
           ok(true);
@@ -155,7 +155,7 @@ export const guestPipe =
       .then((k) => {
         if (over) return;
         keys = k;
-        relay = openMqtt(relays()[i.relay] ?? relays()[0], topics.toGuest(i.room, k.name), {
+        relay = openMqtt(i.relay, topics.toGuest(i.room, k.name), {
           open: () => hear.open(),
           message: (_, data) => {
             turn = turn.then(async () => {

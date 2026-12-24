@@ -1,5 +1,5 @@
-import { mine, profile, role, set, settings, show, world } from '../state/app.ts';
-import { split } from '../state/where.ts';
+import { mine, profile, role, say, set, settings, show, world } from '../state/app.ts';
+import { forgetPlaces, split } from '../state/where.ts';
 import { Dock } from '../ui/dock.tsx';
 import { Choice, Head, Switch, Text } from '../ui/parts.tsx';
 import { car } from '../ui/words.ts';
@@ -84,6 +84,16 @@ export function ProfileSheet() {
         <a class="calme" href="activite.html">
           {role.value === 'client' ? 'Réserver pour un autre jour' : 'Agenda, factures et clientèle'}
         </a>
+        <button
+          type="button"
+          class="calme"
+          onClick={() => {
+            forgetPlaces();
+            say('Vos derniers lieux sont effacés de ce téléphone.');
+          }}
+        >
+          Oublier mes derniers lieux
+        </button>
         <a class="calme" href="activite.html#/confidentialite">
           Confidentialité
         </a>

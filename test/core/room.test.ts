@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { GuestKeys, HostKeys, invitationText, readInvitation, topics } from '../../core/live/room.ts';
+import { GuestKeys, HostKeys, invitationText, RELAYS, readInvitation, topics } from '../../core/live/room.ts';
 import { openMqtt } from '../../web/live/state/mqtt.ts';
 import { openRelay } from '../relay.ts';
 
@@ -11,11 +11,14 @@ const until = async (check: () => unknown, ms = 3_000) => {
     await new Promise((ok) => setTimeout(ok, 5));
   }
 };
-const invite = (k: HostKeys) => ({ room: k.room, relay: 0, key: k.publicKey });
+const invite = (k: HostKeys, relay: string = RELAYS[0]) => ({ room: k.room, relay, key: k.publicKey });
 
 test('un lien d’invitation se relit à l’identique, et un lien abîmé est refusé', async () => {
   const i = invite(await HostKeys.make());
   assert.deepEqual(readInvitation(invitationText(i)), i);
+  const own = invite(await HostKeys.make(), 'wss://relais.exemple.fr/mqtt');
+  assert.deepEqual(readInvitation(invitationText(own)), own);
+  assert.equal(readInvitation(invitationText({ ...i, relay: 'https://ailleurs.exemple/vol' })), null, 'autre chose qu’un relais');
   assert.equal(readInvitation(invitationText(i).slice(1)), null);
   assert.equal(readInvitation('nimporte.0.quoi'), null);
 });

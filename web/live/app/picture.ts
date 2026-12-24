@@ -68,7 +68,7 @@ export function directions(): PublicDirection[] {
   return [...all.values()].filter((d) => d.line.length > 1);
 }
 /** Directions dont une partie se voit à l'écran. Compté par les étiquettes, qui connaissent le cadre. */
-export const waysSeen = signal(0);
+export const waysSeen = signal(-1);
 export function demand(): [present: number, searching: number, requesting: number, riding: number] {
   const sum: [number, number, number, number] = [0, 0, 0, 0];
   for (const t of driverTiles()) for (let i = 0; i < 4; i++) sum[i] += t.totals[i];

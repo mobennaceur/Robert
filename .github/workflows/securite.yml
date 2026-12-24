@@ -23,7 +23,11 @@ jobs:
           build-mode: none
           queries: security-extended
           # Les essais ne sont pas livrés, et ils manipulent exprès des données douteuses.
-          config: "paths-ignore: [test]"
+          # Les derniers lieux recherchés restent en clair dans le téléphone de la personne, qui peut les effacer : choix expliqué dans docs/SECURITY.md.
+          config: |
+            paths-ignore: [test]
+            query-filters:
+              - exclude: { id: js/clear-text-storage-of-sensitive-data }
       - uses: github/codeql-action/analyze@v4
         id: analyse
       - name: Lister les alertes

@@ -56,7 +56,7 @@ function Home() {
       <p class="phrase" aria-live="polite">
         {gps.value === 'refused' && !here.value ? (
           <>Votre téléphone refuse la localisation. Vous pouvez indiquer votre départ vous-même.</>
-        ) : link.value !== 'live' ? (
+        ) : link.value !== 'live' || ways < 0 ? (
           <>La ville arrive…</>
         ) : ways ? (
           <>

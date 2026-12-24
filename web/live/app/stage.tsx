@@ -140,7 +140,9 @@ function Tags({ city }: { city: City }) {
         el.style.opacity = show ? '1' : '0';
         el.style.pointerEvents = show && t.onClick ? 'auto' : 'none';
       }
-      if (waysSeen.value !== ways) waysSeen.value = ways;
+      // Avant la première image de la ville, rien n'est annoncé.
+      const known = !!session.value?.city.value.size;
+      if (known && waysSeen.value !== ways) waysSeen.value = ways;
     };
     place();
     const off = city.onMove(place);

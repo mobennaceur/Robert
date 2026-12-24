@@ -89,7 +89,11 @@ function Top() {
       )}
       {kind.value === 'room' && (
         <button type="button" class="monde essai" onClick={() => show({ name: 'room' })}>
-          {!room.value ? 'Essai à plusieurs' : room.value.guests.value ? `Essai à ${room.value.guests.value + 1}` : 'Salon ouvert'}
+          {!room.value
+            ? 'Essai à plusieurs'
+            : room.value.guests.value
+              ? `Essai à ${room.value.guests.value + 1}`
+              : 'Salon ouvert'}
         </button>
       )}
       <button type="button" class="moi" onClick={() => show({ name: 'me' })} aria-label="Mon espace">

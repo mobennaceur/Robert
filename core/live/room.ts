@@ -25,16 +25,33 @@ export const toBytes = (t: string): Bytes => {
 
 /** Relais publics d'essai, dans l'ordre où ils sont tentés. Aucun compte, aucune garantie : ils ne conviennent pas à un service. */
 export const RELAYS = [
+  // Port 443 : le seul que laissent passer certains réseaux d'entreprise ou d'hôtel.
+  'wss://mqtt.eclipseprojects.io/mqtt',
   'wss://broker.emqx.io:8084/mqtt',
   'wss://broker.hivemq.com:8884/mqtt',
   'wss://test.mosquitto.org:8081/mqtt',
 ] as const;
 
-export type Invitation = { room: string; relay: number; key: string };
-export const invitationText = (i: Invitation) => `${i.room}.${i.relay}.${i.key}`;
+export type Invitation = { room: string; relay: string; key: string };
+/** Un relais public est désigné par son rang ; un relais à soi, par son adresse. */
+export function invitationText(i: Invitation) {
+  const rank = RELAYS.indexOf(i.relay as (typeof RELAYS)[number]);
+  return `${i.room}.${rank >= 0 ? rank : toText(utf8.encode(i.relay))}.${i.key}`;
+}
 export function readInvitation(t: string): Invitation | null {
-  const m = /^([\w-]{16})\.(\d)\.([\w-]{87})$/.exec(t);
-  return m ? { room: m[1], relay: Number(m[2]), key: m[3] } : null;
+  const m = /^([\w-]{16})\.([\w-]{1,200})\.([\w-]{87})$/.exec(t);
+  if (!m) return null;
+  let relay: string | undefined = RELAYS[/^\d$/.test(m[2]) ? Number(m[2]) : -1];
+  if (!relay)
+    try {
+      relay = text.decode(toBytes(m[2]));
+    } catch {
+      return null;
+    }
+  // Seule une adresse de relais est acceptée : un lien piégé n'ouvre rien d'autre.
+  return /^wss:\/\/[\w.-]+(:\d+)?\/[\w/.-]*$|^ws:\/\/(127\.0\.0\.1|localhost)(:\d+)?\/[\w/.-]*$/.test(relay)
+    ? { room: m[1], relay, key: m[3] }
+    : null;
 }
 export const topics = {
   toHost: (room: string) => `robert-essai/${room}/h`,
