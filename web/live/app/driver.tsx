@@ -81,26 +81,29 @@ function Counts() {
 const park = (lat: number, lon: number) => `https://maps.apple.com/?q=parking&sll=${lat.toFixed(5)},${lon.toFixed(5)}`;
 
 /** Où attendre. Un trajet à vide coûte au chauffeur : quand il ne se justifie pas, l'écran le dit aussi. */
-function Sector({ hint }: { hint: NonNullable<DriverView['hint']> }) {
-  const { searching, free, worth } = hint;
-  const [lon, lat] = worth || !here.value ? hint.at : at(here.value);
+function Sector({ hint }: { hint: DriverView['hint'] }) {
+  const go = hint?.worth ? hint : null;
+  const spot = go?.at ?? (here.value && at(here.value));
+  const reason = () => {
+    if (!hint) return 'Personne ne cherche à moins de 10 minutes.';
+    if (!go) return `Le plus demandé est à ${minutes(hint.minutes)}, pour ${plural(hint.searching, 'recherche', 'recherches')}.`;
+    if (!go.free) return 'Aucun chauffeur libre sur place.';
+    return `${plural(go.free, 'chauffeur libre est', 'chauffeurs libres sont')} déjà sur place.`;
+  };
   return (
     <div>
       <h2>
-        {worth
-          ? `${plural(searching, 'personne cherche', 'personnes cherchent')} à ${minutes(hint.minutes)} d’ici`
+        {go
+          ? `${plural(go.searching, 'personne cherche', 'personnes cherchent')} à ${minutes(go.minutes)} d’ici`
           : 'Aucun secteur ne vaut le trajet'}
       </h2>
       <p class="doux">
-        {worth
-          ? free
-            ? `${plural(free, 'chauffeur libre est', 'chauffeurs libres sont')} déjà sur place. `
-            : 'Aucun chauffeur libre sur place. '
-          : `Le plus demandé est à ${minutes(hint.minutes)}, pour ${plural(searching, 'recherche', 'recherches')}. `}
-        Attendez hors de la rue : un VTC ne peut pas y patienter sans réservation.{' '}
-        <a href={park(lat, lon)} target="_blank" rel="noopener noreferrer">
-          {worth ? 'Voir les parkings de ce secteur' : 'Voir les parkings autour de vous'}
-        </a>
+        {reason()} Attendez hors de la rue : un VTC ne peut pas y patienter sans réservation.{' '}
+        {spot && (
+          <a href={park(spot[1], spot[0])} target="_blank" rel="noopener noreferrer">
+            {go ? 'Voir les parkings de ce secteur' : 'Voir les parkings autour de vous'}
+          </a>
+        )}
       </p>
     </div>
   );
@@ -130,7 +133,7 @@ function Free({ d }: { d: DriverView }) {
           </p>
         </div>
       ) : (
-        d.hint && <Sector hint={d.hint} />
+        <Sector hint={d.hint} />
       )}
       <div class="actions">
         {d.direction ? (
