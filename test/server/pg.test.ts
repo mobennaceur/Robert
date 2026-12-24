@@ -2,11 +2,13 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { Contention, Duplicate } from '../../core/store/store.ts';
 import { PgStore } from '../../server/pg-store.ts';
+import { pillars } from '../core/pillars.ts';
 import { scenarios } from '../core/scenarios.ts';
 import { World } from '../core/world.ts';
 import { freshPool, skip } from './database.ts';
 
 describe('parcours sur PostgreSQL', { skip }, () => scenarios(async () => new PgStore(await freshPool())));
+describe('cinq piliers sur PostgreSQL', { skip }, () => pillars(async () => new PgStore(await freshPool())));
 
 test('une contrainte d’unicité remonte sous la même forme que dans le magasin en mémoire', { skip }, async () => {
   const store = new PgStore(await freshPool());

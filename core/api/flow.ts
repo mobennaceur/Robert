@@ -23,7 +23,7 @@ import {
 } from './lib.ts';
 import type { Ctx } from './op.ts';
 import { forgetDrives } from './operations/drive.ts';
-import { tidySafety } from './operations/safe.ts';
+import { endShares, tidySafety } from './operations/safe.ts';
 import { creditRide, settleChallenge, settleMissions } from './points.ts';
 import { energyCardOf, refreshStanding, type Standing } from './standing.ts';
 
@@ -266,6 +266,7 @@ export async function complete(
     await refreshStanding(ctx, driver.id);
   }
   await issueInvoice(ctx, done, driver);
+  await endShares(ctx, ride.id);
   await notify(ctx, ride.clientId, 'completed', { number: ride.number }, ride.id);
   return done;
 }
