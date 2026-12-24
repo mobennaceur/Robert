@@ -8,7 +8,7 @@
 | Temps réel | États, visibilité, prix des retours, messages malformés, coupures, simulation, chiffrement du salon | `test/core/{live,host,simulation,room}.test.ts` |
 | Parcours complets | Les mêmes scénarios sur le magasin en mémoire et sur PostgreSQL | `test/core/scenarios.ts` |
 | Serveur | API, droits, limites, transactions simultanées, migrations, commandes, exemple de la documentation, 1 800 requêtes tordues ; une course entière par WebSocket, jusqu'à la facture | `test/server/` |
-| Navigateurs | Carte du client et du chauffeur, deux comptes sur un serveur, salon chiffré, mode connecté, coupures de réseau, tous les écrans | `test/e2e/` avec Chromium et WebKit, le moteur de Safari |
+| Navigateurs | Carte du client et du chauffeur, deux comptes sur un serveur, salon chiffré, mode connecté, coupures de réseau, passage d'une version à la suivante, tous les écrans | `test/e2e/` avec Chromium et WebKit, le moteur de Safari |
 | iPhone simulé | Application installée : une course sur la carte de chaque côté, une réservation jusqu'à la facture, réouverture, texte agrandi, puis le site dans Safari | `test/ios/`, sur une machine Apple de GitHub |
 | Déploiement | Image construite, HTTPS, sauvegarde puis restauration | `.github/workflows/controles.yml` |
 | Sécurité | CodeQL, qui échoue à la première alerte, et bibliothèques vulnérables | `.github/workflows/securite.yml` et `controles.yml` |
@@ -21,13 +21,13 @@ Mesurés sur les machines de GitHub, sauf mention contraire.
 
 | Niveau | Résultat |
 |---|---|
-| Règles métier, moteur temps réel, parcours en mémoire | 149 essais, tous réussis |
+| Règles métier, moteur temps réel, parcours en mémoire | 150 essais, tous réussis |
 | Serveur sur PostgreSQL 17, dont 7 essais par WebSocket | 64 essais, tous réussis |
-| Chromium | Mesure en cours |
-| WebKit, le moteur de Safari | Mesure en cours |
+| Chromium | 33 essais, tous réussis |
+| WebKit, le moteur de Safari | 32 essais réussis. Un essai est ignoré : la coupure du réseau ne se simule qu'avec Chromium |
 | Accessibilité de « Mon activité » | 36 écrans dans les deux thèmes, aucune anomalie aux règles automatiques WCAG 2.2 niveau AA |
 | Accessibilité de la carte | 14 écrans du client et 10 du chauffeur, de jour, de nuit, sur un écran de 320 points et avec un texte agrandi deux fois. Aucune anomalie, aucun débordement |
-| iPhone 17 Pro simulé, iOS 26.2 | Mesure en cours |
+| iPhone 17 Pro simulé, iOS 26.2 | 21 étapes, toutes réussies : une course de chaque côté de la carte, une réservation jusqu'à la facture, réouverture, texte agrandi, Safari |
 | Vraie carte, dans Chromium et WebKit | Accueil et propositions affichés de jour et de nuit sur le fond en ligne, tracé visible sur le trajet de « Mon activité » |
 | Services publics | IGN, Photon, OSRM, OpenFreeMap et Wikipédia répondent. Deux relais publics sur quatre transmettent un message |
 | Déploiement | Image construite, HTTPS, sauvegarde, puis restauration dans une base vide |

@@ -7,8 +7,10 @@ ROBERT est un nom de travail ; il est écrit à un seul endroit, `core/name.ts`.
 <p>
 <img src="docs/images/carte.webp" width="156" alt="Accueil : la carte de nuit, les retours ouverts en rubans, et une question, où allez-vous">
 <img src="docs/images/propositions.webp" width="156" alt="Trois propositions pour la place de la Bastille, dont deux chauffeurs déjà sur la route">
-<img src="docs/images/approche.webp" width="156" alt="La voiture approche, quatre minutes d'attente">
-<img src="docs/images/signal.webp" width="156" alt="Signal de rencontre : trois rubans colorés, le prénom du client et le lieu">
+<img src="docs/images/approche.webp" width="156" alt="La voiture approche, six minutes d'attente">
+<img src="docs/images/signal.webp" width="156" alt="Signal de rencontre : trois rubans colorés, la plaque et le modèle">
+<img src="docs/images/a-bord.webp" width="156" alt="À bord : heure d'arrivée et reste du trajet">
+<img src="docs/images/demande.webp" width="156" alt="Côté chauffeur : le gain net d'une demande et son effet sur l'heure de travail">
 </p>
 
 *Captures d'un iPhone 17 Pro simulé, dans la ville de simulation. Cette machine n'a pas d'accélération graphique : le fond de carte est ici le plan de secours, dessiné par l'application.*

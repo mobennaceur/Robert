@@ -3,7 +3,7 @@ name: iPhone
 on:
   push:
     branches: [main, essai]
-    paths-ignore: ["**.md", "server/**", "docs/**"]
+    paths-ignore: ["**.md", "server/**", "docs/**", "test/core/**", "test/server/**", "test/e2e/**", "test/live/**"]
   workflow_dispatch:
     inputs:
       testflight: { description: "Envoyer sur TestFlight", type: boolean, default: false }

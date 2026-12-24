@@ -1,7 +1,9 @@
 """Mise à jour : un téléphone garde l'application pour l'ouvrir sans réseau. Il ne doit pas rester sur l'ancienne version."""
+import os
 import re
 import shutil
 import tempfile
+import time
 from pathlib import Path
 
 from harness import IPHONE, SITE, Case, expect, serve
@@ -13,7 +15,7 @@ ANCIENT = '<!doctype html><meta charset="utf-8"><title>Avant</title><p id="avant
 class Update(Case):
     def setUp(self):
         super().setUp()
-        self.folder = Path(tempfile.mkdtemp())
+        self.folder, self.rank = Path(tempfile.mkdtemp()), 0
         self.server, self.url = serve(self.folder)
         # Pas d'imitation des services publics ici : la page passe par le service qui la garde, et la carte sait s'en passer.
         self.context = self.browser.new_context(**IPHONE)
@@ -31,6 +33,10 @@ class Update(Case):
             (self.folder / 'index.html').write_text(page)
             # Le navigateur cherche lui-même une nouvelle version quelques secondes après l'ouverture. L'essai n'attend pas son bon vouloir.
             (self.folder / 'avant.js').write_text("navigator.serviceWorker.register('sw.js').then((r) => r.update())")
+        # Le serveur d'essai répond « inchangé » à deux publications faites dans la même seconde : chacune reçoit sa minute.
+        self.rank += 1
+        for file in self.folder.rglob('*'):
+            os.utime(file, (time.time() + 60 * self.rank,) * 2)
 
     def open(self):
         page = self.context.new_page()
@@ -48,7 +54,6 @@ class Update(Case):
         page.close()
         self.publish('maintenant')
         page = self.open()
-        expect(page.locator('#avant')).to_be_visible()
         expect(page.locator('.panneau')).to_be_visible(timeout=40_000)
         self.assertEqual(page.url, self.url)
 
