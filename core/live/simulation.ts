@@ -288,8 +288,8 @@ export class Simulation {
   }
   private search(id: string, to: Address) {
     const at = this.world.people.get(id)?.at as Point;
-    const near = PLACES.find((x) => distanceM(x, at) < 900);
-    const from = { label: near ? `Secteur ${near.label}` : 'Point de départ', ...at };
+    const near = PLACES.reduce((a, b) => (distanceM(b, at) < distanceM(a, at) ? b : a));
+    const from = { label: `Secteur ${near.label}`, ...at };
     return this.send(id, { kind: 'search', from, to }, this.route(from, to));
   }
 

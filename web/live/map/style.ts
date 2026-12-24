@@ -28,8 +28,8 @@ export const LIGHT = {
     water: '#A9CFF8',
     green: '#CBE8D8',
     built: '#E4E2F2',
-    wall: '#D2CFE8',
-    roof: '#DEDBF0',
+    wall: '#DAD6F0',
+    roof: '#E9E6F8',
     minor: '#FBFAFF',
     middle: '#FFFFFF',
     major: '#FFFFFF',
@@ -229,7 +229,7 @@ export function cityStyle(theme: Theme, network: Network | null, online: boolean
     light: {
       anchor: 'map',
       position: [1.3, 210, 38],
-      intensity: theme === 'nuit' ? 0.32 : 0.22,
+      intensity: theme === 'nuit' ? 0.32 : 0.12,
       color: theme === 'nuit' ? '#AFC2FF' : '#FFFFFF',
     },
     sky:
