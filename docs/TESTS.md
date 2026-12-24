@@ -5,34 +5,54 @@
 | Niveau | Contenu | Où |
 |---|---|---|
 | Règles métier | Prix, commissions, agenda, attribution, fidélité, factures, liens échangés entre téléphones | `test/core/` |
+| Temps réel | États, visibilité, prix des retours, messages malformés, coupures, simulation, chiffrement du salon | `test/core/{live,host,simulation,room}.test.ts` |
 | Parcours complets | Les mêmes scénarios sur le magasin en mémoire et sur PostgreSQL | `test/core/scenarios.ts` |
-| Serveur | API, droits, limites, transactions simultanées, migrations, commandes, exemple de la documentation, 1 800 requêtes tordues | `test/server/` |
-| Navigateurs | Deux téléphones qui échangent, mode connecté, coupures de réseau, tous les écrans | `test/e2e/` avec Chromium et WebKit, le moteur de Safari |
-| iPhone simulé | Application installée, services réels, une course de la demande à la facture, réouverture, puis le site dans Safari | `test/ios/`, sur une machine Apple de GitHub |
+| Serveur | API, droits, limites, transactions simultanées, migrations, commandes, exemple de la documentation, 1 800 requêtes tordues ; une course entière par WebSocket, jusqu'à la facture | `test/server/` |
+| Navigateurs | Carte du client et du chauffeur, deux comptes sur un serveur, salon chiffré, mode connecté, coupures de réseau, tous les écrans | `test/e2e/` avec Chromium et WebKit, le moteur de Safari |
+| iPhone simulé | Application installée : une course sur la carte de chaque côté, une réservation jusqu'à la facture, réouverture, texte agrandi, puis le site dans Safari | `test/ios/`, sur une machine Apple de GitHub |
 | Déploiement | Image construite, HTTPS, sauvegarde puis restauration | `.github/workflows/controles.yml` |
 | Sécurité | CodeQL, qui échoue à la première alerte, et bibliothèques vulnérables | `.github/workflows/securite.yml` et `controles.yml` |
-| Services publics | IGN, OpenFreeMap et Wikipédia répondent sous la forme attendue | `test/live/`, chaque semaine |
-| Vraie carte | Un trajet ouvert dans Chromium et WebKit, avec le vrai fond de carte | `test/live/carte.py`, chaque semaine |
+| Services publics | IGN, Photon, OSRM, OpenFreeMap, Wikipédia et les relais du salon répondent sous la forme attendue | `test/live/`, chaque semaine |
+| Vraie carte | L'accueil, de jour et de nuit, et un trajet, dans Chromium et WebKit, avec le vrai fond de carte | `test/live/carte.py`, chaque semaine |
 
-## Résultats du 23 décembre 2026
+## Résultats du 24 décembre 2026, version 0.3.0
 
 Mesurés sur les machines de GitHub, sauf mention contraire.
 
 | Niveau | Résultat |
 |---|---|
-| Règles métier et parcours en mémoire | 90 essais, tous réussis |
-| Serveur et parcours sur PostgreSQL 17 | 57 essais, tous réussis, comme sur PostgreSQL 16 |
-| Chromium | 17 parcours, tous réussis |
-| WebKit | 16 parcours réussis, 1 ignoré : la coupure du réseau ne se simule qu'avec Chromium |
-| Accessibilité | 36 écrans dans les deux thèmes, aucune anomalie aux règles automatiques WCAG 2.2 niveau AA |
-| Texte agrandi deux fois, écran de 320 points | Aucun débordement |
-| iPhone 17 Pro simulé, iOS 26.2 | 14 étapes, toutes réussies : services réels, une course de la demande à la facture, partage de fichiers, réouverture, texte agrandi, puis le site ouvert dans Safari. Captures dans la branche `screens` |
+| Règles métier, moteur temps réel, parcours en mémoire | 149 essais, tous réussis |
+| Serveur sur PostgreSQL 17, dont 7 essais par WebSocket | 64 essais, tous réussis |
+| Chromium | Mesure en cours |
+| WebKit, le moteur de Safari | Mesure en cours |
+| Accessibilité de « Mon activité » | 36 écrans dans les deux thèmes, aucune anomalie aux règles automatiques WCAG 2.2 niveau AA |
+| Accessibilité de la carte | 14 écrans du client et 10 du chauffeur, de jour, de nuit, sur un écran de 320 points et avec un texte agrandi deux fois. Aucune anomalie, aucun débordement |
+| iPhone 17 Pro simulé, iOS 26.2 | Mesure en cours |
+| Vraie carte, dans Chromium et WebKit | Mesure en cours |
+| Services publics | IGN, Photon, OSRM, OpenFreeMap et Wikipédia répondent. Deux relais publics sur quatre transmettent un message |
 | Déploiement | Image construite, HTTPS, sauvegarde, puis restauration dans une base vide |
-| Services publics | IGN, OpenFreeMap et Wikipédia répondent sous la forme attendue |
-| Vraie carte | Affichée avec le trajet dans Chromium 153 et dans WebKit 26.6, le moteur de Safari, sous Linux |
 | Bibliothèques et analyse du code | Aucune vulnérabilité connue, aucune alerte CodeQL |
 
-**Charge.** Vingt appels simultanés sur une base de 200 chauffeurs, 3 000 clients et 20 000 courses, avec deux cœurs de processeur. La moitié des profils se lit en moins de 36 millisecondes, 95 % en moins de 77. Une réservation avec son chauffeur prend 105 millisecondes, 132 au pire dans 95 % des cas ; une recherche dans tout le réseau, 220 et 269. Les autres mesures sont dans [ARCHITECTURE.md](ARCHITECTURE.md).
+### Charge du temps réel
+
+Mesurée avec `test/server/charge-live.ts` : un serveur dans son propre processus, et des milliers de téléphones qui parlent le protocole de l'application. Un quart sont des chauffeurs qui roulent, les autres des clients. Des recherches, des demandes et des courses entières se déroulent pendant la mesure. La base est remplacée par une attente de 3 ms. La machine a deux cœurs, partagés entre le serveur et les faux téléphones.
+
+| Téléphones reliés | Réponse à un ordre, 95 % sous | Battement du monde, 95 % sous | Processeur | Mémoire | Données reçues par téléphone |
+|---:|---:|---:|---:|---:|---:|
+| 500 | 8 ms | 10 ms | 2 % | 150 Mo | 54 Ko par minute |
+| 2 000 | 37 ms | 49 ms | 5 % | 184 Mo | 88 Ko par minute |
+| 5 000 | 132 ms | 163 ms | 14 % | 283 Mo | 107 Ko par minute |
+| 9 000 | 318 ms | 397 ms | 33 % | 356 Mo | 146 Ko par minute |
+
+Aucune connexion perdue. Le processeur est compté pour un cœur. Tous ces téléphones sont dans Paris : c'est le cas le plus dense.
+
+Avant réglage, la même mesure donnait à 2 000 téléphones un battement de 198 ms et 1 Mo par minute et par téléphone. Trois changements expliquent l'écart : ranger les personnes par cases, écrire les positions en deux nombres, envoyer la ville par tiers.
+
+**Ce que la mesure ne dit pas.** Le réseau mobile, la base de données sous cette charge et une journée entière de fonctionnement n'ont pas été mesurés.
+
+### Charge de « Mon activité »
+
+Vingt appels simultanés sur une base de 200 chauffeurs, 3 000 clients et 20 000 courses, avec deux cœurs de processeur. La moitié des profils se lit en moins de 36 millisecondes, 95 % en moins de 77. Une réservation avec son chauffeur prend 105 millisecondes, 132 au pire dans 95 % des cas ; une recherche dans tout le réseau, 220 et 269. Les autres mesures sont dans [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Ce que les essais ont trouvé
 
@@ -54,9 +74,21 @@ Ces défauts existaient dans le code et ne se voyaient pas à la lecture. Chacun
 | Dans WebKit, le trajet disparaissait à l'arrivée du fond de carte : le moteur garde à l'écran l'avant-dernière image | Vraie carte sous WebKit, capture regardée ; un essai mesure maintenant le tracé sur la capture |
 | Le soir, la course fictive de l'essai occupait le chauffeur à l'heure du trajet proposé au client | Parcours complet joué à 19 heures ; il l'est maintenant pour chaque heure du jour |
 | Un signal perdu pendant une veille n'était jamais rattrapé | Relecture, puis essai de coupure du serveur |
+| Un chauffeur qui venait de se connecter apparaissait à sa position du moment, sans les 20 secondes de retard annoncées | Relecture pendant la mesure de charge |
+| Juste après une dépose, la voiture se montrait devant l'adresse du client | Même relecture ; un voile de trois minutes la cache |
+| À 2 000 téléphones, chacun recevait 1 Mo par minute | Mesure de charge |
+| Le service d'adresses de l'IGN n'a pas répondu, et la recherche avec lui | iPhone simulé ; un second service prend maintenant le relais |
+| Sans accélération graphique, les rues étaient dessinées deux fois trop grandes sous les rubans | Parcours joué sans WebGL |
+| Sur un téléphone lent, les premières lettres d'une destination pouvaient s'effacer | WebKit |
+| Le ruban d'une course dépassait derrière la voiture : la perspective faussait les longueurs | Captures regardées une à une |
+| La carte ignorait la taille de texte de l'iPhone | iPhone simulé |
+| Sur iPhone, le sol de la carte de secours virait au noir en cours d'usage | iPhone simulé, captures regardées |
+| Une étiquette neuve passait un instant par le coin de l'écran, sur la marque | Contrôle d'accessibilité |
+| Au retour de « Choisir sur la carte », un téléphone lent restait collé à la rue et n'affichait plus aucun retour | Navigateurs, sur une machine lente |
 
 ## Ce qui n'est pas vérifié
 
+- **Le salon entre deux vrais téléphones.** Il fonctionne entre deux navigateurs avec un relais local, et deux relais publics répondent depuis GitHub. Un réseau d'entreprise peut les bloquer.
 - **Aucun iPhone réel.** L'essai se fait sur un simulateur d'Apple, avec le même moteur Safari. La réception des notifications, la qualité du GPS dans une voiture et l'autonomie restent à constater sur un vrai téléphone.
 - **Le fond de carte sur un iPhone.** Il s'affiche dans WebKit sous Linux. Les machines Apple de GitHub, elles, n'ont qu'une puce graphique virtuelle : Safari y perd le dessin accéléré même pour un simple triangle. Si la carte manque sur un vrai téléphone, le tracé du trajet reste affiché. C'est le premier point à regarder.
 - **Aucun utilisateur réel.** Personne d'extérieur n'a encore réservé ni conduit avec cette application.
@@ -80,7 +112,8 @@ ROBERT_BROWSER=webkit python -m unittest discover -v -s test/e2e
 
 node --test "test/live/*.test.ts"          # appelle les vrais services publics
 python test/live/carte.py build/carte      # ouvre un trajet sur la vraie carte
-node test/server/charge.ts                 # mesure de charge, une minute
+node test/server/charge.ts                 # charge de « Mon activité », une minute
+node test/server/charge-live.ts 5000 30    # charge du temps réel : téléphones, secondes
 ```
 
 L'essai sur iPhone simulé demande un Mac avec Xcode : `npm run ios`, puis les commandes de `.github/workflows/iphone.yml`. Sans Mac, poussez la branche `essai` : GitHub lance tous les contrôles sans rien publier, et range les captures dans la branche `screens`.
@@ -96,9 +129,10 @@ L'essai sur iPhone simulé demande un Mac avec Xcode : `npm run ios`, puis les c
 | 3 | Réserver par lien entre les deux téléphones | Le chauffeur voit la demande, le client la réponse |
 | 4 | Scanner le code du chauffeur avec un téléphone Android | La page de réservation s'ouvre |
 | 5 | Ouvrir un trajet | Le fond de carte apparaît sous le tracé |
-| 6 | Faire une vraie course de quelques kilomètres, serveur connecté | Le client voit la voiture avancer |
-| 7 | Ouvrir Waze pendant l'approche, puis revenir | Le suivi s'arrête, puis reprend. La carte est toujours là |
-| 8 | Verrouiller le téléphone du client et accepter la course | La notification arrive |
-| 9 | Imprimer la facture et la preuve de réservation | Toutes les mentions sont lisibles |
-| 10 | Agrandir le texte dans les réglages de l'iPhone | Les écrans suivent, rien n'est coupé |
-| 11 | Sauvegarder, effacer l'application, reprendre la sauvegarde | Les données sont de retour |
+| 6 | Ouvrir un salon entre deux iPhones, l'un client, l'autre chauffeur | Le chauffeur apparaît après 20 secondes, la demande arrive, les deux signaux sont identiques |
+| 7 | Faire une vraie course de quelques kilomètres, serveur connecté | Le client voit la voiture avancer, la facture est produite |
+| 8 | Ouvrir Waze pendant l'approche, puis revenir | Le suivi s'arrête, puis reprend. La carte est toujours là |
+| 9 | Verrouiller le téléphone du client et accepter la course | La notification arrive |
+| 10 | Imprimer la facture et la preuve de réservation | Toutes les mentions sont lisibles |
+| 11 | Agrandir le texte dans les réglages de l'iPhone | Les écrans suivent, rien n'est coupé |
+| 12 | Sauvegarder, effacer l'application, reprendre la sauvegarde | Les données sont de retour |

@@ -85,6 +85,16 @@ data: {"accountId":"…","kind":"confirmed","rideId":"…","notice":{"title":"Co
 
 Le signal dit ce qui a bougé. L'état complet se relit par l'opération correspondante. Une ligne de service arrive toutes les 25 secondes ; un client qui n'a rien reçu depuis une minute doit rouvrir le flux et relire ses données.
 
+## Carte en direct
+
+`GET /v1/live` ouvre une connexion WebSocket. Le premier message présente la personne avec le jeton de sa session :
+
+```json
+{ "t": "hello", "v": 2, "session": "<jeton>", "profile": { "role": "client", "name": "Camille" }, "at": [2.3402, 48.8799] }
+```
+
+Le nom, la voiture et les droits sont relus dans la base ; seul le rôle demandé est retenu. Viennent ensuite les positions, le cadre visible et les ordres. Les messages, leurs limites et les règles de visibilité sont dans [REALTIME_ARCHITECTURE.md](REALTIME_ARCHITECTURE.md#messages), et leur forme exacte dans `core/live/protocol.ts`. Le numéro de version change dès qu'un message change de forme.
+
 ## Récupérer ses données
 
 `GET /v1/me/export` renvoie à toute personne la totalité de ses données. Un chauffeur exporte aussi ses courses, ses factures et sa clientèle : elles lui appartiennent, qu'il reste ou qu'il parte. L'équipe exporte les tables comptables avec `GET /v1/ops/exports/{table}`, et chaque export est inscrit au journal.

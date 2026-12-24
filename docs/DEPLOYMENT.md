@@ -55,13 +55,21 @@ docker compose run --rm robert node server/cli.ts cles
 
 Recopiez les deux clés dans `.env`, ajoutez une adresse e-mail dans `ROBERT_PUSH_CONTACT`, puis relancez `docker compose up -d`. Sur iPhone, les notifications demandent que l'application soit installée sur l'écran d'accueil.
 
+### Régler la carte
+
+`ROBERT_DISPLAY`, dans `.env`, choisit ce qu'un client voit avant de réserver : `directions`, `network` ou `exact`. La valeur par défaut, `network`, est prévue pour la France. Lisez [COMPLIANCE.md](COMPLIANCE.md) avant d'en changer.
+
+La carte utilise une connexion WebSocket à l'adresse `/v1/live`. Caddy la transmet sans réglage. Avec un autre frontal, autorisez cette adresse et un délai d'inactivité d'au moins une minute.
+
+Une machine à deux cœurs tient plusieurs milliers de téléphones reliés. Les mesures sont dans [TESTS.md](TESTS.md#charge-du-temps-réel).
+
 ### Mettre à jour
 
 ```bash
 git pull && docker compose up -d --build
 ```
 
-Les migrations de la base s'appliquent au démarrage. Pour revenir en arrière : `git checkout v0.2.0`, puis la même commande. Une version ne supprime jamais une donnée dont la précédente a besoin.
+Les migrations de la base s'appliquent au démarrage. Pour revenir en arrière : `git checkout` suivi du numéro de l'envoi précédent, puis la même commande. Une version ne supprime jamais une donnée dont la précédente a besoin.
 
 ### Sauvegarde et restauration
 
@@ -137,6 +145,6 @@ Un passage par l'App Store demande en plus une adresse de politique de confident
 
 1. Mettez à jour `version` dans `package.json` et la section correspondante de `CHANGELOG.md`.
 2. Fusionnez dans `main` et attendez que les contrôles passent.
-3. Dans l'onglet Actions, ouvrez « Version », puis « Run workflow » : l'étiquette est posée et la version publiée. En ligne de commande : `git tag v0.2.0 && git push origin v0.2.0`.
+3. Dans l'onglet Actions, ouvrez « Version », puis « Run workflow » : l'étiquette est posée et la version publiée. En ligne de commande : `git tag v0.3.0 && git push origin v0.3.0`.
 
 GitHub rejoue les contrôles, puis publie la version avec ses notes, l'application prête à déposer sur n'importe quel hébergeur, la description de l'API et la liste des composants.

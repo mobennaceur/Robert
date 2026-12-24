@@ -12,7 +12,8 @@ Le propriétaire du dépôt active ce formulaire une fois, dans Settings, puis �
 |---|---|---|
 | Déplacements et domiciles des clients | Lecture par un tiers ou un autre utilisateur | Chaque opération vérifie que la course appartient à celui qui la demande. Une course d'autrui répond « introuvable », sans confirmer qu'elle existe. |
 | Numéros de téléphone | Collecte par un faux chauffeur ou un faux client | Partagés après l'accord du chauffeur, masqués le lendemain de la course |
-| Position des chauffeurs | Suivi permanent | Partagée du départ à la fin de la course, visible du seul client concerné, puis effacée |
+| Position des chauffeurs | Suivi permanent, repérage d'une adresse | Sur la carte publique : sans nom, avec 20 secondes de retard, cachée près des adresses d'une course. Position exacte pour le client de la course seulement. Jamais écrite |
+| Position des clients | Repérage d'une personne | Un secteur de 900 mètres, et un nombre à partir de cinq connectés. Le point exact va au chauffeur qui a accepté |
 | Pièces d'identité et cartes professionnelles | Fuite de la base | Accès réservé à l'équipe, chaque consultation inscrite au journal, rangement dans une table à part |
 | Factures et compte du chauffeur | Falsification, doublon | Émises par le serveur, figées, numérotées dans une transaction sérialisable |
 | Comptes | Essais de mots de passe, vol de session | Limite par adresse réseau, empreintes scrypt, jetons stockés sous forme d'empreinte |
@@ -27,13 +28,19 @@ Le propriétaire du dépôt active ce formulaire une fois, dans Settings, puis �
 
 **Navigateur.** La politique de sécurité interdit tout script et tout style qui ne viennent pas de l'application. Les textes saisis s'affichent comme du texte, ce que vérifie un essai avec du code malveillant. Le site ne se laisse pas inclure dans un autre.
 
+**Temps réel.** La connexion WebSocket vérifie la session du compte et l'origine de la page. Le nom, la voiture et les droits viennent de la base ; un téléphone ne peut pas les déclarer. Le prix est calculé par le serveur. Une connexion envoie au plus 30 messages par 10 secondes, de 4 Ko chacun ; au-delà elle ferme. Un essai envoie du bruit, des messages énormes et des rafales à chaque modification.
+
+**Salon d'essai.** Les messages entre téléphones sont chiffrés de bout en bout, ECDH P-256 puis AES-GCM. Le relais public voit l'adresse réseau des téléphones, l'heure et la taille des messages, jamais leur contenu. Une invitation donne accès au salon : elle s'envoie aux personnes attendues, et le salon disparaît quand l'organisateur ferme sa page. L'identité des invités n'est pas vérifiée.
+
+**Services appelés par le téléphone.** La recherche d'adresse envoie le texte saisi et un point arrondi au kilomètre à l'IGN, puis à Photon si l'IGN tarde. Trouver l'adresse d'une position et calculer un trajet demandent des points précis. Le récit de route demande à Wikipédia les lieux proches du trajet. Aucun nom, compte ou numéro n'y est joint.
+
 **Liens.** Le lien de suivi d'une course contient un jeton de 26 caractères tirés au hasard. Il ouvre cette course et rien d'autre. Les liens échangés entre deux téléphones autonomes portent leurs données après le signe `#` : elles ne sont envoyées à aucun serveur.
 
 **Notifications.** Chiffrées de bout en bout entre votre serveur et le téléphone. Le serveur n'accepte que les adresses des relais d'Apple, de Google, de Mozilla et de Microsoft, pour qu'une inscription piégée ne le fasse pas appeler une machine interne.
 
 **Serveur.** Le conteneur tourne sans droits d'administration, sur un système de fichiers en lecture seule. La base n'est pas exposée au réseau. Caddy obtient et renouvelle le certificat HTTPS.
 
-**Dépendances.** Six bibliothèques à l'exécution. Elles sont vérifiées à chaque modification (`npm audit`), mises à jour chaque semaine par Dependabot, et leur liste complète accompagne chaque version publiée. CodeQL analyse le code à chaque envoi, et une seule alerte fait échouer le contrôle.
+**Dépendances.** Sept bibliothèques à l'exécution. Elles sont vérifiées à chaque modification (`npm audit`), mises à jour chaque semaine par Dependabot, et leur liste complète accompagne chaque version publiée. CodeQL analyse le code à chaque envoi, et une seule alerte fait échouer le contrôle.
 
 ## Secrets
 

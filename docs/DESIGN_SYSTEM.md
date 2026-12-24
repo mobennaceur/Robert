@@ -6,7 +6,9 @@ Un ruban relie le départ à l'arrivée. Sur l'image de référence fournie, un 
 
 Deux couleurs, deux personnes. Le client est en couleurs chaudes, de l'orange au magenta. Le chauffeur est en couleurs froides, du cyan à l'indigo. Quand une course est confirmée, les deux rubans se rejoignent. La même règle vaut pour les boutons : orange dans l'espace client, cyan dans l'espace chauffeur.
 
-Aucune bibliothèque de composants n'est utilisée. Tout ce qui est décrit ici est dessiné dans `web/design/`.
+Aucune bibliothèque de composants n'est utilisée.
+
+Deux générations cohabitent. La carte, page d'accueil depuis la version 0.3.0, suit la grammaire décrite dans [UX_STRATEGY.md](UX_STRATEGY.md) et ses éléments sont listés [plus bas](#éléments-de-la-carte). « Mon activité » garde les composants de la version 0.2, dessinés dans `web/design/`. L'[ADR 0011](adr/0011-carte-comme-entree-unique.md) explique ce choix.
 
 ## Jetons
 
@@ -62,6 +64,19 @@ Le violet et l'indigo ne servent qu'aux rubans : leur contraste est trop faible 
 | Icône (`Icon`) | `icons.tsx` | 49 dessins sur une grille de 24, trait de 2, bouts francs et virages arrondis comme le ruban |
 
 Un bouton qui lance une opération montre qu'elle est en cours et refuse un second appui. Une liste vide dit ce qu'on peut faire, une erreur dit ce qui s'est passé et comment en sortir.
+
+## Éléments de la carte
+
+| Élément | Fichier | Rôle |
+|---|---|---|
+| Panneau (`Dock`) | `web/live/ui/dock.tsx` | Un seul à la fois. Son bord est un ruban qui s'allume avec l'avancement. Il défile si le texte est très agrandi |
+| Action (`Act`) | `web/live/ui/dock.tsx` | Départ franc, arrivée ronde. Occupée après un appui, retenue quand elle vient d'apparaître |
+| Chiffres-rubans (`Figures`) | `web/live/ui/figures.tsx` | Le nombre principal de l'écran, et lui seul |
+| Choix, réglage, interrupteur, champ | `web/live/ui/parts.tsx` | La valeur retenue prend la forme d'un ruban |
+| Calque (`Overlay`) | `web/live/map/overlay.ts` | Rubans, voitures, visages, secteurs, points. Dessiné au-dessus du fond, à trente images par seconde |
+| Fond (`City`, `FlatMap`) | `web/live/map/` | MapLibre en relief, ou plan sans accélération graphique |
+| Signal (`Meeting`) | `web/live/app/signal.tsx` | Trois rubans, six combinaisons, identiques sur les deux téléphones |
+| Sons (`chime`) | `web/live/ui/chime.ts` | Trois notes montantes pour une demande, deux descendantes pour une nouvelle |
 
 ## Écrire dans l'interface
 

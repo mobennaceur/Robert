@@ -1,6 +1,6 @@
 # Stratégie d'expérience
 
-Ce document fixe la navigation, les écrans et le langage visuel de la version 2. Les maquettes animées sont en ligne : [maquettes](https://mobennaceur.github.io/Robert/maquettes.html). Les parcours détaillés se trouvent dans [USER_JOURNEYS.md](USER_JOURNEYS.md).
+Ce document fixe la navigation, les écrans et le langage visuel de la version 2, en place depuis la version 0.3.0. Les maquettes qui l'ont précédée restent en ligne : [maquettes](https://mobennaceur.github.io/Robert/maquettes.html). Ce qui est dessiné sans être codé figure dans l'[état des fonctions](ETAT_DES_FONCTIONS.md). Les parcours détaillés se trouvent dans [USER_JOURNEYS.md](USER_JOURNEYS.md).
 
 ## Ce que doit ressentir la personne
 
@@ -23,9 +23,9 @@ flowchart LR
   Carte --- M
 ```
 
-Trois points restent fixes en haut : la marque, qui recentre la carte ; le nom du monde affiché, réel ou simulation ; le visage de la personne, qui ouvre ses trajets, ses préférences et, pour un chauffeur, son activité. Factures, tarif, dossier et clientèle vivent là, hors du parcours de conduite.
+Trois points restent fixes en haut : la marque, remplacée par un retour quand un écran est ouvert ; l'étiquette du monde, simulation ou salon d'essai ; le visage de la personne, qui ouvre ses trajets, ses réglages et « Mon activité ». Factures, tarif, dossier et clientèle vivent là, hors du parcours de conduite.
 
-**Aucun compte à l'ouverture.** Le prénom et le téléphone sont demandés au moment de monter avec quelqu'un. Un chauffeur présente ses pièces quand il se met en ligne pour la première fois.
+**Aucun compte pour essayer.** La simulation s'ouvre sans rien demander, et un salon d'essai demande un prénom. Avec un serveur, la carte réelle demande de se connecter ; un chauffeur dont le dossier n'est pas vérifié ne peut pas se mettre en ligne, et l'écran lui dit pourquoi.
 
 ## Le ruban, seul langage visuel
 
@@ -43,17 +43,17 @@ Le bord supérieur du panneau est lui aussi un ruban. Il s'allume à mesure que 
 
 ![Ouverture, offres, approche et rencontre](images/v2/client-1.webp)
 
-**À l'ouverture**, une phrase dit ce qui se passe : combien de voitures, combien rentrent à vide. En dessous, une question et les lieux habituels.
+**À l'ouverture**, une phrase dit ce qui se passe : combien de chauffeurs rentrent à vide autour. En dessous, une question et les lieux habituels.
 
-**Une fois la destination choisie**, la carte cadre le trajet et les autres directions s'effacent. Trois propositions au plus, la moins chère d'abord. Chacune dit une chose : « est sur sa route » ou « vient pour vous ».
+**Une fois la destination choisie**, la carte cadre le trajet et les autres directions s'effacent. Trois propositions au plus, la moins chère d'abord. Chacune dit une chose : « sur sa route vers Pantin » ou « vient exprès ».
 
 **Pendant l'approche**, un seul nombre domine, en chiffres-rubans. La carte s'incline et suit la voiture.
 
-**À 150 mètres**, l'écran entier devient un signal que le chauffeur affiche aussi.
+**Quand la voiture est là**, l'écran entier devient un signal que le chauffeur affiche aussi.
 
 ![À bord, porte fermée, lieu partenaire](images/v2/client-2.webp)
 
-**À bord**, la caméra passe derrière la voiture. Le panneau raconte ce que l'on voit à droite ou à gauche.
+**À bord**, la caméra passe derrière la voiture. Le panneau raconte ce que l'on voit à droite ou à gauche, quand Wikipédia connaît un lieu sur la route.
 
 **À l'arrivée**, le chauffeur attend la confirmation que la porte est fermée.
 
@@ -65,7 +65,7 @@ Le bord supérieur du panneau est lui aussi un ruban. Il s'allume à mesure que 
 
 **Une demande** montre d'abord le gain net, puis l'effet sur son heure de travail. Passer n'a aucune conséquence, et le bouton le dit.
 
-**Entre deux courses**, la carte propose une escale légale près de la prochaine demande.
+**Entre deux courses**, le panneau propose le secteur où attendre a le plus de sens, et combien de confrères y sont déjà.
 
 **Sa journée** se lit comme un ruban continu, trajets à vide compris.
 
@@ -77,17 +77,17 @@ Le bord supérieur du panneau est lui aussi un ruban. Il s'allume à mesure que 
 | Couleur dominante | Chaude | Froide |
 | Question posée par le panneau | Où allez-vous ? | Que vaut la minute qui vient ? |
 | Caméra au repos | Sa rue et les directions proches | Son secteur et la demande |
-| Main libre | Les deux | Une seule, puis aucune : la voix prend le relais en conduisant |
-| Taille des cibles | 44 points | 60 points |
+| Taille des cibles | 44 points au moins, 60 pour l'action principale | Identique |
+| Annonce | Deux notes quand le chauffeur accepte, puis arrive | Trois notes à chaque demande |
 
 ## Gestes
 
-- Toucher un ruban sélectionne la personne et met à jour le panneau.
-- Tirer le panneau vers le haut montre le détail, vers le bas rend la carte.
-- Un appui long sur la carte choisit une destination sans adresse.
-- La marque ramène toujours à la situation en cours. Un trajet commencé ne se perd pas.
+- Toucher l'étiquette d'un retour ou d'un lieu en fait la destination.
+- Un appui long sur la carte choisit un point sans adresse.
+- Toucher un nombre, côté chauffeur, isole ces personnes sur la carte.
+- Déplacer la carte arrête le suivi ; une flèche y ramène. Un trajet commencé ne se perd pas.
 
-Aucune action de conduite n'exige deux gestes. En roulant, le panneau du chauffeur se réduit à une ligne et un bouton.
+Aucune action de conduite n'exige deux gestes : un panneau, un bouton principal. Une demande qui s'ouvre sous le doigt ne peut pas être acceptée par erreur, le bouton attend sept dixièmes de seconde.
 
 ## Mouvement
 
@@ -97,7 +97,7 @@ Le mouvement donne une information ou n'existe pas. Des impulsions claires parco
 
 ![Version de jour](images/v2/jour.webp)
 
-L'application suit l'heure du soleil à l'endroit où se trouve la personne, ou le réglage du téléphone. La nuit reprend l'image de référence. Le jour garde les rubans au premier plan, sur une ville claire lisible en plein soleil.
+L'application suit l'heure du soleil à Paris, ou le choix de la personne. La nuit reprend l'image de référence. Le jour garde les rubans au premier plan, sur une ville claire lisible en plein soleil.
 
 ## Typographie, formes et valeurs
 
@@ -116,14 +116,14 @@ Aucune majuscule d'habillage, aucune boîte dans une boîte, aucune ombre décor
 
 ## Quand il n'y a rien à montrer
 
-- **Aucune voiture réelle.** Le dire : « Personne n'est encore en ligne ici ». Proposer d'être prévenu ou de voir la simulation.
-- **Position refusée.** La carte s'ouvre sur la ville choisie ; un appui long place le départ.
-- **Réseau perdu.** Les voitures pâlissent, l'heure de la dernière position s'affiche, le trajet en cours reste.
-- **Fond de carte absent.** Les rues embarquées ou les rubans seuls continuent de guider.
+- **Aucune voiture réelle.** L'écran le dit, et la demande peut être publiée. Aucune voiture fictive ne comble le vide.
+- **Position refusée.** La carte s'ouvre sur Paris et demande d'où partir.
+- **Réseau perdu.** Une ligne l'annonce, le trajet en cours reste, l'âge de la dernière position s'affiche.
+- **Fond de carte absent.** Les rues de Paris embarquées continuent de guider. Sans accélération graphique, un plan dessiné par l'application prend la place.
 
 ## Le monde de simulation
 
-Un essai sans utilisateurs a besoin de voitures. La simulation est un monde séparé : autre moteur, autre base, autre adresse de connexion. L'étiquette « Simulation » reste affichée en permanence, sur fond rayé, et aucune donnée ne passe d'un monde à l'autre.
+Un essai sans utilisateurs a besoin de voitures. La simulation est un monde séparé : elle tourne dans le téléphone, avec le même moteur que le réel et ses propres identifiants, sans serveur ni base. L'étiquette « Simulation » reste affichée en permanence, sur fond rayé, et aucune donnée ne passe d'un monde à l'autre.
 
 ## Mesures
 

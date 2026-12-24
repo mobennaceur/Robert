@@ -12,7 +12,27 @@ L'icône apparaît avec vos autres applications. ROBERT s'ouvre alors en plein �
 
 Sur Android, Chrome propose l'installation de lui-même, ou par le menu, « Ajouter à l'écran d'accueil ».
 
-## Essayer seul, avec des données fictives
+## Voir la carte vivre, seul
+
+La carte s'ouvre sur une ville de simulation, signalée par l'étiquette rayée **Simulation**. Quarante-deux chauffeurs et cent cinquante clients virtuels y roulent dans les vraies rues de Paris.
+
+1. Touchez **Où allez-vous ?**, tapez une destination dans Paris et choisissez une voiture. Suivez-la jusqu'à la porte.
+2. Touchez **Simulation**, puis **Nadia, chauffeuse**. Mettez-vous en ligne, ouvrez votre retour et prenez une demande.
+3. Dans le même écran, comparez ce que voit un client avant de réserver : des directions, des voitures en différé, ou leur position exacte.
+
+Les trajets passent plus vite qu'en vrai. Le temps reprend son cours normal dès qu'une décision vous attend.
+
+## Essayer à plusieurs téléphones, sans serveur
+
+1. Sur un téléphone, touchez **Simulation**, puis **Essayer avec de vrais téléphones**. Donnez votre prénom, choisissez client ou chauffeur, puis **Ouvrir un salon**.
+2. Les autres photographient le code affiché, ou ouvrent le lien que vous envoyez. Chacun donne son prénom et son rôle.
+3. Autorisez la localisation. Un chauffeur en ligne apparaît sur la carte des clients après 20 secondes, à sa place réelle.
+
+Gardez la page ouverte sur le premier téléphone : c'est lui qui fait tourner la ville. Il faut au moins un client et un chauffeur, à moins de quinze minutes l'un de l'autre.
+
+## Essayer « Mon activité », avec des données fictives
+
+La réservation à l'avance, l'agenda et les factures vivent sur une autre page. Touchez votre initiale en haut à droite, puis **Réserver pour un autre jour**.
 
 1. À l'accueil, touchez **Essai avec données fictives**. L'application crée deux clients, trois chauffeurs, une entreprise et leurs courses des dernières semaines.
 2. Vous êtes Claire. Dans **Réserver**, touchez un trajet habituel, puis **Demander à Karim**.
@@ -23,7 +43,7 @@ Sur Android, Chrome propose l'installation de lui-même, ou par le menu, « Ajou
 
 Tout ce qui est fictif porte la mention « Essai » et ne compte pas dans les mesures du test terrain. Pour repartir de zéro : bandeau **Essai**, puis **Tout effacer**.
 
-## Essayer à deux téléphones, sans serveur
+## Réserver à deux téléphones par messages, sans serveur
 
 Le chauffeur, d'abord :
 
@@ -54,4 +74,5 @@ En mode autonome, tout est dans le téléphone, et nulle part ailleurs. Supprime
 | « Sur l'écran d'accueil » n'apparaît pas | Vous êtes dans un navigateur ouvert par une autre application. Touchez « Ouvrir dans Safari ». |
 | « Ma position » ne répond pas | Réglages, Confidentialité, Service de localisation, Sites Safari : « Lorsque l'app est active » |
 | La carte reste vide avec un tracé | Le fond de carte n'a pas pu se charger. Il revient avec le réseau. |
+| « Aucun relais ne répond » dans un salon | Le réseau Wi-Fi bloque ces connexions. Passez en 4G ou en 5G. |
 | Aucune notification | Elles demandent un serveur et une application installée. Compte, « Autoriser les notifications ». |

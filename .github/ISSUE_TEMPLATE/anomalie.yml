@@ -19,4 +19,4 @@ body:
     validations: { required: true }
   - type: input
     id: appareil
-    attributes: { label: Téléphone et version, placeholder: "iPhone 15, iOS 26.1, application installée, ROBERT 0.2.0" }
+    attributes: { label: Téléphone et version, placeholder: "iPhone 15, iOS 26.1, application installée, ROBERT 0.3.0" }

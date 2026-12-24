@@ -2,25 +2,34 @@
 
 Les versions suivent [SemVer](https://semver.org/lang/fr/). Tant que le premier chiffre est 0, une version peut changer l'API.
 
-## [0.3.0] - en préparation
+## [0.3.0] - 2026-12-24
 
-Refonte du produit et de l'expérience : la page d'accueil devient une carte vivante. La vision est dans [docs/VISION_ROBERT_V2.md](docs/VISION_ROBERT_V2.md).
+Refonte du produit et de l'expérience. La page d'accueil est une carte vivante, l'usage principal devient le départ immédiat. La vision est dans [docs/VISION_ROBERT_V2.md](docs/VISION_ROBERT_V2.md), l'état de chaque fonction dans [docs/ETAT_DES_FONCTIONS.md](docs/ETAT_DES_FONCTIONS.md).
 
 ### Ajouté
 
-- Monde temps réel : présences, recherches, demandes et courses sont quatre états distincts, avec des règles de visibilité écrites et testées.
-- Retours ouverts : un chauffeur annonce sa direction, un client monte moins cher sur un trajet qui se ferait à vide.
-- Ville de simulation : 42 chauffeurs et 150 clients virtuels dans les vraies rues de Paris, avec le même moteur que le réel. Elle porte ses propres identifiants et ne parle à aucun serveur.
-- Gain réel affiché au chauffeur avant sa réponse, trajets à vide et coût au kilomètre compris.
-- Signal de rencontre commun aux deux téléphones, attente jusqu'à la porte, récit de route tiré de Wikipédia.
-- Second service d'adresses, appelé quand le premier ne répond pas.
+- **Retours ouverts.** Un chauffeur annonce sa direction, avec sa remise et le détour qu'il accepte ; un client monte moins cher sur un trajet qui se ferait à vide.
+- **Temps réel.** Présence, recherche, demande et course sont quatre situations distinctes. Un serveur WebSocket relie les téléphones ; chaque étape d'une course est inscrite en base avant d'être annoncée, et une course survit au redémarrage.
+- **Ville de simulation.** 42 chauffeurs et 150 clients virtuels dans les vraies rues de Paris, avec le même moteur que le réel et des identifiants séparés.
+- **Salon d'essai.** Plusieurs vrais téléphones sur la même carte, sans serveur, par messages chiffrés de bout en bout.
+- **Gain réel.** Avant de répondre, le chauffeur lit son net, les trajets à vide et l'effet sur son heure.
+- **Suggestion de secteur.** Elle rapproche les recherches, le trajet et les confrères déjà sur place.
+- Signal de rencontre commun aux deux téléphones, attente jusqu'à la porte, récit de route, lieux qui paient une partie du trajet.
+- Notifications quand le chauffeur accepte, arrive ou annule. Une demande publiée survit alors au téléphone verrouillé.
+- Second service d'adresses et d'itinéraires, appelé quand le premier tarde.
+- Sons courts, thème de jour réglé sur le soleil, taille de texte de l'iPhone suivie, guide d'installation.
 
 ### Changé
 
-- L'agenda, les réservations à l'avance, les factures et la clientèle vivent maintenant sur la page « Mon activité ». Les liens déjà partagés y mènent.
+- L'agenda, les réservations à l'avance, les factures, la clientèle et les points vivent sur la page « Mon activité ». Les liens déjà partagés y mènent. Rien n'a été retiré ([ADR 0011](docs/adr/0011-carte-comme-entree-unique.md)).
+- La recherche d'adresse n'envoie plus qu'un point arrondi au kilomètre.
+- Le serveur a une dépendance de plus, `ws`, et un réglage de plus, `ROBERT_DISPLAY`.
 
-- Serveur temps réel par WebSocket : chaque étape d'une course est enregistrée avant d'être annoncée, une course survit au redémarrage du serveur, et sa facture est produite à l'arrivée.
-- Salon d'essai : plusieurs vrais téléphones sur la même carte, sans serveur. Les messages sont chiffrés de bout en bout.
+### Limites connues
+
+- Le suivi s'arrête quand le chauffeur ouvre Waze ou éteint son écran.
+- La part payée par un lieu est déduite, pas encore facturée à ce lieu.
+- Aucun essai sur un iPhone réel. Voir [ce qui n'est pas vérifié](docs/TESTS.md#ce-qui-nest-pas-vérifié).
 
 ## [0.2.0] - 2026-12-23
 

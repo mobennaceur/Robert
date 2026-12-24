@@ -1,5 +1,7 @@
 # Vision
 
+> Vision de la première version, conservée pour mémoire. Elle est remplacée par [VISION_ROBERT_V2.md](VISION_ROBERT_V2.md). La règle « le client garde son chauffeur » y demeure.
+
 ## Le problème
 
 Un chauffeur VTC qui satisfait un passager ne le revoit presque jamais. La demande suivante part vers l'application, qui choisit un autre chauffeur. Les chauffeurs qui ont une clientèle privée la gèrent au téléphone et par messagerie, perdent une course dès qu'ils sont occupés, et refont chaque facture à la main.

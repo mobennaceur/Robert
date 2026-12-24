@@ -1,5 +1,7 @@
 # Exigences et parcours
 
+> Ce document décrit « Mon activité » : la réservation à l'avance et l'espace professionnel, livrés en version 0.2. La carte vivante, livrée en 0.3, est décrite dans [VISION_ROBERT_V2.md](VISION_ROBERT_V2.md) et [USER_JOURNEYS.md](USER_JOURNEYS.md). L'[état des fonctions](ETAT_DES_FONCTIONS.md) réunit les deux.
+
 ## Où en est le projet
 
 Le dossier de phase 1 proposait de tester le service avec dix chauffeurs avant d'écrire du code. Le 23 décembre 2026, le porteur du projet a validé le plan et demandé de construire l'application tout de suite. La version 0.2.0 est donc celle qui servira au test terrain. Elle garde les réserves du dossier : rien ne prouve encore que les chauffeurs amèneront leurs clients, et les mesures qui permettront d'en juger sont dans l'application.
@@ -91,7 +93,7 @@ Dans le mode autonome, la demande et la réponse voyagent par SMS ou WhatsApp, s
 
 | Demande | Décision | Raison |
 |---|---|---|
-| Course immédiate | Reportée | Un petit réseau ne peut pas proposer une voiture en quelques minutes |
+| Course immédiate | Livrée en 0.3, portée par les retours ouverts | [ADR 0010](adr/0010-depart-immediat-sur-la-carte.md) |
 | Anticipation de la demande par intelligence artificielle | Reportée | Pas assez de courses pour prévoir quoi que ce soit. L'application propose déjà les trajets habituels, par simple comptage |
 | Challenges et statuts de chauffeur | Écartés | Ils poussent à rouler plus et ressemblent à un pouvoir de direction |
 | Abonnement client | Reporté | Un client moyen n'y gagnerait pas le prix de l'abonnement |

@@ -1,6 +1,6 @@
 # Parcours
 
-Chaque parcours donne la situation, les gestes, ce que l'autre personne voit et les cas qui dérapent. Les écrans correspondants sont dans les [maquettes](https://mobennaceur.github.io/Robert/maquettes.html).
+Chaque parcours donne la situation, les gestes, ce que l'autre personne voit et les cas qui dérapent. Il décrit l'application telle qu'elle fonctionne. Ce qui est seulement dessiné est réuni à la fin.
 
 ## Les états
 
@@ -8,92 +8,115 @@ Chaque parcours donne la situation, les gestes, ce que l'autre personne voit et 
 
 | État du client | Ce qui le déclenche | Ce qu'un chauffeur en voit | Fin |
 |---|---|---|---|
-| Connecté | L'application est ouverte | Un nombre par alvéole, à partir de cinq personnes | Application fermée, ou 60 secondes sans nouvelle |
-| Cherche | Il a choisi une destination et consulte les propositions | Son alvéole, sans identité | Destination effacée, ou 10 minutes |
-| Demande | Il a envoyé sa demande | L'alvéole, la destination, le gain | Réponse, annulation, ou 3 minutes |
-| En route | Un chauffeur a accepté | Le chauffeur choisi voit le point exact ; les autres, rien | Fin de course |
+| Connecté | L'application est ouverte | Un nombre par secteur, à partir de cinq personnes | Application fermée, ou 60 secondes sans nouvelle |
+| Cherche | Il a choisi une destination et compare les propositions | Son secteur, sans identité | Destination effacée, ou 10 minutes |
+| Demande | Il a envoyé sa demande | Le secteur, la destination, le gain | Réponse, retrait, 30 secondes pour une personne choisie, 10 minutes pour une demande ouverte à tous |
+| En route | Un chauffeur a accepté | Le chauffeur choisi voit le lieu exact ; les autres, un nombre | Fin de course |
 
 | État du chauffeur | Ce qu'un client en voit |
 |---|---|
-| Hors ligne | Rien |
-| Libre, hors de la rue | Son délai et son prix, quand il cherche |
-| Rentre, direction ouverte | Sa direction, départ estompé |
+| Hors ligne, en pause | Rien |
+| Libre | Une voiture sans nom, 20 secondes en retard ; son délai et son prix quand il cherche |
+| En retour | La même chose, et sa direction, départ estompé |
 | En approche, sur place, à bord | Sa position exacte, pour le client de la course seulement |
-| Pause | Rien |
 
 ## Client
 
 ### Partir maintenant
 
-*Camille sort du travail rue des Martyrs et veut aller place d'Italie.*
+*Camille est rue des Martyrs et veut aller place de la Bastille.*
 
-1. Elle ouvre ROBERT. La carte se centre sur elle, une phrase annonce sept retours autour.
-2. Elle touche « Où allez-vous ? » et choisit « Place d'Italie ». La carte cadre le trajet.
-3. Trois propositions : Nadia rentre à Ivry et passe dans 7 minutes pour 19,50 €. Karim arrive en 4 minutes pour 28 €. Sofia, connue de Camille, demande 31 €.
-4. Elle touche « Monter avec Nadia ». Si c'est sa première course, son prénom et son téléphone sont demandés ici.
+1. Elle ouvre ROBERT. La carte se centre sur elle et une phrase annonce onze chauffeurs qui rentrent à vide.
+2. Elle touche « Où allez-vous ? » et tape « bastille ». La carte cadre le trajet.
+3. Trois propositions. Élodie passe sur sa route dans 4 minutes, pour 17,50 €. Julie, 5 minutes, au même prix. Yasmina vient exprès, pour 24,50 €.
+4. Elle touche « Monter avec Élodie ».
 
-Trois gestes et une dizaine de secondes, une fois connue. Nadia reçoit la demande avec son gain et a 30 secondes pour répondre.
+Élodie reçoit la demande avec son gain et a 30 secondes pour répondre. Camille lit le compte à rebours et peut se retirer.
 
-**Si Nadia ne répond pas**, la demande passe à la proposition suivante avec l'accord de Camille : « Nadia n'a pas répondu. Karim arrive en 5 minutes pour 28 €. » Le prix ne change jamais sans ce geste.
+**Si Élodie passe ou ne répond pas**, Camille retrouve ses propositions, sans elle. Le prix ne change jamais sans un geste de sa part.
 
-### Monter sur une direction
+**Demander à tous.** Le lien sous le bouton publie la demande auprès de chaque chauffeur libre à moins de 15 minutes. Elle reste ouverte 10 minutes. Avec un serveur et les notifications activées, le téléphone peut être verrouillé.
 
-*Il voit un ruban qui va vers chez lui.*
+### Choisir sur la carte
 
-Il touche le ruban. Le panneau affiche la personne, l'heure de passage et une question : « Jusqu'où ? ». Le lieu proposé est le plus proche de sa maison sur ce trajet. Un geste valide, un autre ajuste.
-
-### Ouvrir sans voiture autour
-
-La carte affiche la ville réelle et dit : « Personne n'est encore en ligne ici ». Deux suites : être prévenu quand trois directions s'ouvrent dans ce quartier, ou regarder la simulation. L'application n'affiche jamais de voiture fictive dans le monde réel.
+Trois gestes mènent à une destination sans rien écrire : toucher l'étiquette d'un retour, toucher un lieu qui participe au trajet, ou garder le doigt sur un point de la carte.
 
 ### Se retrouver dans la rue
 
-À 150 mètres, le téléphone vibre et l'écran devient un signal coloré. Nadia voit le même sur le sien. Les deux positions exactes se partagent jusqu'à la montée. Un bouton appelle, un autre dit « je traverse ».
+Quand la voiture est là, l'écran devient un signal coloré. Le chauffeur affiche le même. Le client compare la plaque, monte et touche « Je suis à bord ». Dans les 150 derniers mètres, le chauffeur voit où se tient son client.
 
 ### Rentrer tard
 
-À l'arrivée, le panneau annonce que Nadia attend la porte. Camille touche « Je suis rentrée » : Nadia repart, la sœur de Camille est prévenue. Sans réponse après 2 minutes, le proche choisi reçoit un message avec l'heure et l'adresse d'arrivée.
+À l'arrivée, le panneau annonce que le chauffeur attend la porte. Un geste confirme : « Je suis à l'intérieur ». Sans réponse après 2 minutes, le chauffeur est prévenu, puisqu'il est encore le plus proche. « Prévenir un proche » prépare un message avec le nom, la plaque et l'heure d'arrivée, à envoyer depuis le téléphone.
 
-### Aller dans un lieu qui paie
+### Aller dans un lieu qui participe
 
-Une étiquette « moins 8 € » apparaît près du trajet. Elle ouvre le lieu, l'heure et ce qu'il prend en charge. L'accord est donné une fois, et une page montre ensuite ce que chaque lieu a payé.
+Une étiquette « −8 € » signale un lieu qui prend une part du trajet. La somme est déduite du prix, une fois par jour et par personne, seulement si le trajet y mène. Le chauffeur reçoit son prix entier.
 
-### Réserver pour demain
+### Quand rien n'est disponible
 
-La même question accepte une heure : « demain 8 h ». Le chauffeur attitré est proposé en premier, avec les règles de réservation de la version précédente.
+La carte le dit : aucun retour ouvert près de vous, un chauffeur peut venir exprès. Si personne n'est libre, la demande peut être publiée. L'application n'affiche jamais une voiture fictive dans le monde réel.
+
+### Réserver pour un autre jour
+
+« Mon espace », puis « Réserver pour un autre jour ». La réservation à l'avance garde ses règles, son agenda et ses factures.
 
 ## Chauffeur
 
 ### Prendre son service
 
-*Nadia monte dans sa voiture à Ivry, à 13 heures.*
+*Nadia rentre le soir à Ivry.*
 
-1. Elle ouvre l'application : la carte montre son secteur, en froid.
-2. Elle glisse « En ligne ». Son téléphone reste allumé tant qu'elle roule.
-3. Quatre nombres s'affichent. Elle touche « cherchent » pour ne voir que ces zones.
-
-Elle garde ses autres applications ouvertes. ROBERT ne lui reproche ni l'attente ni un refus.
+1. Elle ouvre l'application : la carte montre les secteurs où des personnes sont connectées ou cherchent.
+2. Elle touche « Me mettre en ligne ». L'écran reste allumé pendant le service.
+3. Quatre nombres s'affichent : connectés, cherchent, demandent, en route. Toucher l'un d'eux n'affiche plus que ces personnes.
 
 ### Recevoir une demande
 
-Un son court, une carte qui se cadre seule, un nombre : +19 € nets. En dessous : 9 minutes de détour, son heure passe de 27 à 41 €. Elle dit « je prends » ou touche le bouton. Passer n'affiche aucun reproche et n'est compté nulle part.
+Trois notes montent, la carte se cadre seule et un nombre domine : +12 € nets. En dessous, l'approche, la durée, le détour, et ce que devient son heure, trajets à vide compris. Un bouton prend la course. « Passer, sans conséquence » dit vrai : un refus n'est compté nulle part.
 
 ### Ouvrir son retour
 
-Pendant une course vers la place d'Italie, le panneau propose : « Après, vous rentrez à Ivry ? ». Elle accepte d'un geste. La remise et le détour maximal sont ceux de la dernière fois. Le ruban apparaît chez les clients, départ estompé, avec l'heure de passage prévue.
+Elle touche « Je rentre à Ivry », règle la remise et le détour accepté, puis ouvre. Le ruban apparaît chez les clients, départ estompé. Pendant une course, le retour qui suivra est annoncé depuis l'arrivée prévue.
 
-### Attendre
+### Attendre au bon endroit
 
-Course terminée, aucune demande. La carte propose un parking à 4 minutes, avec une borne libre et le nombre de personnes qui cherchent autour. Elle y va, le guidage s'ouvre dans son application habituelle.
+Sans demande, le panneau propose un secteur : « 3 personnes cherchent à 6 minutes d'ici. Aucun chauffeur libre sur place. » Il rappelle d'attendre hors de la rue et ouvre la liste des parkings.
+
+### Conduire
+
+Les boutons Plans, Waze et Google Maps ouvrent le guidage. Une application web s'arrête quand une autre passe devant : le client lit alors l'âge de la dernière position, et le suivi reprend au retour.
+
+### Rendre une course
+
+Un empêchement avant la prise en charge : « Rendre la course ». Le client est prévenu et sa recherche reprend aussitôt, sans ce chauffeur.
 
 ### Perdre le réseau
 
-Dans un tunnel, la connexion tombe. L'application le dit en une ligne, garde la course en cours et enregistre les gestes. Au retour du réseau, elle envoie ce qui manque, une seule fois. Côté client : « Dernière position il y a 40 secondes », puis la voiture reprend sa place.
+L'écran le dit en une ligne et garde la course. Au retour du réseau, le téléphone envoie ce qui manque, une seule fois. Côté client, l'âge de la position s'affiche au-delà de 15 secondes.
 
 ### Finir sa journée
 
-Le ruban de la journée montre les courses, les retours vendus et les trajets à vide. Un nombre compte plus que les autres : les kilomètres à vide, comparés au même jour de la semaine passée.
+« Ma journée » montre les courses, les retours vendus et la part des kilomètres roulés à vide.
+
+## Essayer à plusieurs, sans serveur
+
+1. L'organisateur touche « Simulation », puis « Essayer avec de vrais téléphones ».
+2. Il donne son prénom, choisit client ou chauffeur, et ouvre le salon.
+3. Les autres photographient le code affiché, ou ouvrent le lien reçu, et donnent leur prénom.
+
+Chacun apparaît à sa position réelle, avec les règles ci-dessus. L'organisateur garde sa page ouverte.
 
 ## Ce qui est vérifié à chaque version
 
-Les parcours « Partir maintenant », « Recevoir une demande », « Se retrouver », « Perdre le réseau » et « Rentrer tard » sont joués automatiquement, avec deux téléphones reliés au même serveur.
+| Parcours | Essai |
+|---|---|
+| Partir maintenant, se retrouver, rentrer, retrouver son trajet | `test/e2e/test_live.py`, puis l'iPhone simulé |
+| Prendre son service, ouvrir son retour, prendre une demande, finir sa journée | `test/e2e/test_live.py`, puis l'iPhone simulé |
+| Deux comptes reliés au même serveur, jusqu'à la facture | `test/e2e/test_together.py`, `test/server/live.test.ts` |
+| Salon entre deux téléphones, avec un relais local | `test/e2e/test_together.py` |
+| Perte de réseau, ordre répété, redémarrage du serveur | `test/core/host.test.ts`, `test/server/live.test.ts` |
+
+## Dessiné, sans code
+
+Les [maquettes](https://mobennaceur.github.io/Robert/maquettes.html) montrent aussi une escale avec une borne libre, la commande vocale en conduite et une descente choisie le long d'un retour. L'application ne les propose pas encore.

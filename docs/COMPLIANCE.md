@@ -13,9 +13,12 @@ Ce document relie les obligations connues à ce que fait l'application. Il est i
 | Minimums du secteur par course, par heure et par kilomètre | Planchers du moteur de prix |
 | Attribution des courses par des règles compréhensibles | Règles publiées ([ADR 0008](adr/0008-attribution-par-regles-publiees.md)), motif affiché sur chaque demande, aucune note |
 | Facture | Émise au nom du chauffeur à la fin de la course, numéros continus, TVA de 10 % ou mention de franchise |
+| Avant une réservation, ne pas montrer à la fois où se trouve un VTC et s'il est disponible (code des transports, article L. 3120-2, III, 1°) | Voitures différées de 20 secondes, sans nom ni disponibilité. Les propositions donnent un délai et un prix, jamais un lieu ([ADR 0013](adr/0013-ce-que-montre-la-carte-avant-reservation.md)). Un avocat doit confirmer cette lecture |
+| Après une course, [rentrer à sa base ou se garer hors de la chaussée](https://www.ecologie.gouv.fr/politiques-publiques/taxi-vtc-reglementation-transports-publics-particuliers-personnes), sauf nouvelle réservation | Le retour ouvert part de cette obligation. La suggestion de secteur rappelle d'attendre hors de la rue et ouvre la liste des parkings |
+| Position d'un client | Donnée au seul chauffeur qui a accepté. Avant, un secteur de 900 mètres. Les simples connectés sont comptés à partir de cinq personnes |
 | Consentement séparé pour chaque usage | Contenus touristiques et avantages des commerces : deux accords distincts, retirables à tout moment |
 | Accès, export et suppression des données | Boutons dans Compte. Les factures restent, sans le nom du client, pendant la durée légale |
-| Durée d'accès aux coordonnées | Numéros de téléphone masqués le lendemain de la course, position effacée à la fin |
+| Durée d'accès aux coordonnées | Numéros de téléphone masqués le lendemain de la course. Les positions de la carte ne sont jamais écrites |
 
 ## Ce qui reste à faire avant d'exploiter
 
@@ -26,7 +29,8 @@ Ces points ne se règlent pas par du code.
 3. **Paiement.** Passer par un prestataire de services de paiement agréé le jour où ROBERT encaisse pour un chauffeur. La version actuelle n'encaisse rien.
 4. **Vente aux entreprises.** Décider qui vend la course, le chauffeur avec un mandat de facturation ou ROBERT en son nom. Ce choix fixe la TVA et la responsabilité.
 5. **Données personnelles.** Analyse d'impact pour la géolocalisation et l'historique des trajets, registre des traitements, contrat de sous-traitance entre ROBERT et les chauffeurs.
-6. **Code présenté à bord.** Le montrer à un passager envoyé par une autre application peut enfreindre les conditions de celle-ci. L'application le rappelle au chauffeur.
+6. **Affichage de la carte.** Faire valider le réglage `network`, et l'annonce publique d'un retour ouvert, par un avocat en droit des transports.
+7. **Code présenté à bord.** Le montrer à un passager envoyé par une autre application peut enfreindre les conditions de celle-ci. L'application le rappelle au chauffeur.
 
 ## Calendrier
 

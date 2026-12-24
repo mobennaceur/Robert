@@ -1,9 +1,9 @@
 {
   "name": "robert",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
-  "description": "ROBERT : réseau de chauffeurs VTC qui possèdent leur clientèle",
+  "description": "ROBERT : la carte qui montre où vont les chauffeurs VTC",
   "license": "UNLICENSED",
   "engines": {
     "node": ">=22.18"

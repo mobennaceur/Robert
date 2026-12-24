@@ -2,6 +2,8 @@
 
 Ce document décrit les règles que l'application applique. Elles sont des **hypothèses de travail** : le test terrain doit les confirmer ou les changer. Les projections financières font partie du dossier stratégique, conservé hors de ce dépôt public.
 
+Les prélèvements ci-dessous s'appliquent aussi aux courses prises sur la carte. Un retour ouvert ajoute une règle : le chauffeur fixe sa remise, jusqu'à 50 %, et le prix ne descend pas sous les minimums du secteur.
+
 Toutes les valeurs se trouvent dans un seul fichier, `core/domain/params.ts`.
 
 ## Prélèvement selon l'origine du client

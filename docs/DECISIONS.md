@@ -4,7 +4,7 @@ Les choix structurants ont chacun une fiche, un ADR, qui donne le contexte, les 
 
 | Sujet | Décision | Statut | Fiche |
 |---|---|---|---|
-| Premier marché | Réservation deux heures à l'avance au moins | Acceptée | [0001](adr/0001-reservation-a-l-avance.md) |
+| Premier marché | Réservation deux heures à l'avance au moins | Remplacée par la 0010, sauf dans « Mon activité » | [0001](adr/0001-reservation-a-l-avance.md) |
 | Rémunération | 4, 15 ou 20 % selon l'origine du client, plafond de 249 € par mois | Hypothèse, à confirmer par le test | [0002](adr/0002-commission-selon-origine.md) |
 | Accès des passagers | Application iPhone et page web, sans compte obligatoire | Acceptée | [0003](adr/0003-iphone-et-page-web.md) |
 | Technique de l'application | Web installable, livré aussi dans une coque iPhone | Acceptée | [0004](adr/0004-application-web-et-coque-iphone.md) |
@@ -13,6 +13,11 @@ Les choix structurants ont chacun une fiche, un ADR, qui donne le contexte, les 
 | Cartes | IGN, OpenFreeMap et MapLibre | Acceptée | [0007](adr/0007-cartographie-ouverte.md) |
 | Attribution des courses | Règles fixes et affichées, aucun score | Acceptée | [0008](adr/0008-attribution-par-regles-publiees.md) |
 | Paiement | Hors de la plateforme dans la première version | Acceptée | [0009](adr/0009-paiement-hors-de-la-plateforme.md) |
+| Usage principal | Départ immédiat, porté par les retours ouverts | Acceptée | [0010](adr/0010-depart-immediat-sur-la-carte.md) |
+| Navigation | La carte pour seule entrée ; le reste dans « Mon activité », sans rien supprimer | Acceptée | [0011](adr/0011-carte-comme-entree-unique.md) |
+| Temps réel | Un moteur, trois hôtes, WebSocket sur le serveur | Acceptée | [0012](adr/0012-un-moteur-trois-hotes.md) |
+| Visibilité des voitures | Différée et sans disponibilité avant une réservation | À confirmer par un avocat | [0013](adr/0013-ce-que-montre-la-carte-avant-reservation.md) |
+| Essai sans serveur | Salon chiffré par relais public | Acceptée pour les essais | [0014](adr/0014-salon-d-essai-chiffre.md) |
 
 ## Décisions de moindre portée
 
@@ -21,7 +26,9 @@ Les choix structurants ont chacun une fiche, un ADR, qui donne le contexte, les 
 | Une ou deux applications | Une seule, avec un espace client et un espace chauffeur | Un chauffeur est aussi un client, et une seule publication suffit |
 | Compte du passager | Facultatif | Le passager arrive par le code d'un chauffeur ; chaque champ demandé en fait perdre |
 | Notes et commentaires | Aucun | Une note pénalise sans expliquer. Un signalement est lu par une personne. |
-| Mode sombre | Par défaut, avec un mode jour | L'image de référence est nocturne ; le chauffeur a besoin d'un écran lisible au soleil |
+| Jour et nuit | La carte suit l'heure du soleil à Paris, ou le choix de la personne | L'image de référence est nocturne ; le chauffeur a besoin d'un écran lisible au soleil |
+| Services publics | Un second service part quand le premier tarde de plus de 1,2 seconde | Le 24 décembre 2026, le service d'adresses de l'IGN n'a pas répondu pendant un contrôle : la recherche était bloquée |
+| Deux types de cartes | MapLibre, et un plan dessiné par l'application quand l'accélération graphique manque | La carte est l'accueil : elle ne peut pas être vide |
 | Langue | Français seulement | Le test se déroule en Île-de-France. Les textes seront à extraire avant une seconde langue. |
 | Droits sur le code | Tous droits réservés | La licence est à choisir par le porteur du projet |
 

@@ -1,6 +1,6 @@
 # ADR 0001 : démarrer par la réservation à l'avance
 
-- Statut : accepté
+- Statut : remplacé par l'[ADR 0010](0010-depart-immediat-sur-la-carte.md) pour l'usage principal ; toujours appliqué dans « Mon activité »
 - Date : 23 décembre 2026
 
 ## Contexte

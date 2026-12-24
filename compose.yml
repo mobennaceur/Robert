@@ -27,6 +27,7 @@ services:
       ROBERT_PUSH_PRIVATE_KEY: ${ROBERT_PUSH_PRIVATE_KEY:-}
       ROBERT_PUSH_CONTACT: ${ROBERT_PUSH_CONTACT:-}
       ROBERT_LOG: ${ROBERT_LOG:-info}
+      ROBERT_DISPLAY: ${ROBERT_DISPLAY:-network}
       # Derrière Caddy, l'adresse du visiteur vient de l'en-tête posé par lui.
       ROBERT_TRUST_PROXY: "1"
     depends_on:

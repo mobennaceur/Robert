@@ -84,7 +84,11 @@ L'ordre ne dépend d'aucun score caché : chauffeur choisi, confrères dans l'or
 
 Le tri lit la base en trois requêtes, quel que soit le nombre de chauffeurs : agendas, véhicules et pièces sont chargés ensemble puis comparés en mémoire.
 
-## Suivi en direct
+## Carte vivante
+
+Le monde temps réel a son propre document, [REALTIME_ARCHITECTURE.md](REALTIME_ARCHITECTURE.md). Il vit dans `core/live/`, sans dépendance au réseau ni à l'écran. `server/live.ts` le relie aux comptes par WebSocket, `core/api/live.ts` inscrit chaque étape d'une course en base. Une course prise sur la carte est ensuite une course comme les autres : historique, revenus et facture passent par le même code.
+
+## Suivi en direct de « Mon activité »
 
 En mode connecté, chaque écran ouvert garde un flux HTTP (`/v1/stream`). Le serveur y envoie un signal court, sans contenu : « cette course a changé ». L'écran relit alors ce qu'il affiche par les opérations habituelles, donc avec les droits habituels.
 
@@ -92,7 +96,7 @@ Le serveur donne signe de vie toutes les 25 secondes. Après une minute de silen
 
 ## Application web
 
-TypeScript et Preact, assemblés par esbuild. L'ouverture demande 161 Ko compressés, polices comprises ; la construction échoue au-delà de 260 Ko. Le moteur de carte, 416 Ko avec son travail de fond, n'est chargé qu'à la première carte affichée.
+TypeScript et Preact, assemblés par esbuild. Deux pages : `index.html`, la carte, et `activite.html`. La carte demande 141 Ko compressés à l'ouverture, polices comprises ; la construction échoue au-delà de 260 Ko. Le moteur de carte, 416 Ko avec son travail de fond, n'est chargé qu'à la première carte affichée.
 
 Un service worker garde l'application dans le téléphone. Elle s'ouvre sans réseau, y compris en mode connecté, où elle attend alors le serveur et se rétablit seule.
 
@@ -107,8 +111,10 @@ En mode autonome, les données vivent dans IndexedDB. Le navigateur peut les eff
 | Service | Emploi | Coût | Données transmises | Où le remplacer |
 |---|---|---|---|---|
 | Géoplateforme de l'IGN | Adresses et itinéraires | Gratuit, sans clé | Texte recherché, points de départ et d'arrivée | `core/adapters/geoplateforme.ts` |
+| Photon, OSRM (FOSSGIS) | Secours pour les adresses et les itinéraires, si l'IGN tarde | Gratuit, sans clé, sans garantie de service | Les mêmes | `core/adapters/photon.ts`, `osrm.ts` |
 | OpenFreeMap | Fond de carte | Gratuit, sans clé, sans garantie de service | Adresse réseau, zone affichée | `web/design/map-style.ts`, ou un serveur de tuiles à vous |
 | Wikipédia | Lieux proches du trajet | Gratuit | Points du trajet, si le client l'accepte | `core/adapters/wikipedia.ts` |
+| Relais MQTT publics | Salon d'essai seulement | Gratuit, sans garantie | Messages chiffrés, adresse réseau | Un relais à soi, dans l'écran du salon |
 | Apple, Google, Mozilla, Microsoft | Acheminement des notifications | Gratuit | Message chiffré, illisible pour eux | `server/push.ts` |
 
 Aucun n'est indispensable pour réserver. Si l'IGN ne répond pas, la distance est estimée et l'écran le dit. Si le fond de carte manque, le tracé du trajet reste affiché. Un contrôle hebdomadaire vérifie que ces services répondent toujours sous la forme attendue.
