@@ -339,6 +339,7 @@ export function ShareSheet() {
 const TROUBLES: [Trouble, string][] = [
   ['detour', 'Un détour'],
   ['stop', 'Un arrêt long'],
+  ['phone', 'Le téléphone du chauffeur s’éteint'],
   ['silence', 'Une perte de réseau'],
   ['early', 'Une descente trop tôt'],
 ];

@@ -42,6 +42,7 @@ import {
   type Client,
   type Driver,
   LIVE,
+  lastSeen,
   ll,
   type Request,
   type Ride,
@@ -202,8 +203,20 @@ export class World implements State {
         this.driverOrder(p, { kind: 'closeReturn' }, now);
         this.tell(p.id, 'Vous êtes à destination. Votre retour est fermé.');
       } else if (p.direction?.track && p.direction.track.nearest([at.lon, at.lat]).offM > 120) this.aim(p);
-    }
+    } else if (p.rideId) this.relay(p, at, now);
     return true;
+  }
+  /**
+   * À bord, le passager est dans la voiture. Quand le téléphone du chauffeur se tait, parce qu'il suit son guidage ou s'éteint,
+   * celui du passager dit où elle est : la veille continue, et le proche qui suit ne perd rien.
+   */
+  private relay(c: Client, at: Point, now: number) {
+    const ride = this.rides.get(c.rideId as string);
+    if (ride?.state !== 'onboard' || now - (this.people.get(ride.driverId)?.fixT ?? 0) <= LIVE.late * 1000) return;
+    ride.relay = { at: { lat: at.lat, lon: at.lon }, t: now };
+    this.follow(ride, at, now);
+    this.touch(ride.clientId);
+    this.touch(ride.driverId);
   }
   private odometer(d: Driver, at: Point) {
     if (!d.at || d.state === 'off' || d.state === 'pause') return;
@@ -519,9 +532,8 @@ export class World implements State {
   }
   /** La course avance-t-elle comme prévu ? Une question part au passager, et une demande d'explication au chauffeur. */
   private look(ride: Ride, now: number) {
-    const d = this.people.get(ride.driverId);
-    const ageS = d?.at ? (now - d.fixT) / 1000 : 999;
-    if (!lookAfter(ride, d?.at ?? null, ageS, now)) return;
+    const seen = lastSeen(ride, (this.people.get(ride.driverId) as Driver) ?? null);
+    if (!lookAfter(ride, seen?.at ?? null, seen ? (now - seen.t) / 1000 : 999, now)) return;
     this.touch(ride.clientId);
     this.touch(ride.driverId);
   }
@@ -633,6 +645,7 @@ export class World implements State {
     const d = this.people.get(ride.driverId) as Driver;
     const other = viewer === 'client' ? d : c;
     const facts = factsOf(d.profile);
+    const car = lastSeen(ride, d);
     const close = ride.state === 'arrived' || (ride.state === 'approach' && !!d.at && distanceM(d.at, ride.from) < LIVE.meetM);
     return {
       id: ride.id,
@@ -645,11 +658,12 @@ export class World implements State {
       to: ride.to,
       route: ride.route,
       approach: ride.state === 'approach' ? ride.approach : null,
-      car: d.at && {
-        at: ll(d.at),
+      car: car && {
+        at: ll(car.at),
         ahead: ll(aheadOf(this, d)),
-        ageS: Math.max(0, Math.round((now - d.fixT) / 1000)),
+        ageS: Math.max(0, Math.round((now - car.t) / 1000)),
         meters: Math.round(ride.meters),
+        by: car.by,
       },
       minutes: Math.max(ride.state === 'approach' || ride.state === 'onboard' ? 1 : 0, Math.round(remaining(ride))),
       signal: ride.signal,
@@ -695,6 +709,7 @@ export class World implements State {
       emptyM: 0,
       drivenM: 0,
       fix: null,
+      relay: null,
       offM: 0,
       guide: null,
       askedAt: 0,
@@ -743,9 +758,6 @@ export class World implements State {
 
   private advance(ride: Ride, d: Driver, now: number): void {
     const at = d.at as Point;
-    // Une adresse se trouve souvent en retrait de la rue : la fin du tracé vaut arrivée.
-    const there = (goal: Point, track: Track, offM: number) =>
-      (offM < 40 && track.meters - ride.meters < 25) || (distanceM(at, goal) < 35 && track.meters - ride.meters < 120);
     if (ride.state === 'approach') {
       if (ride.fix) ride.emptyM += distanceM(ride.fix, at);
       ride.fix = { lat: at.lat, lon: at.lon };
@@ -753,20 +765,22 @@ export class World implements State {
       ride.meters = hit.meters;
       // La voiture a pris un autre chemin : l'approche est recalculée depuis sa position.
       if (hit.offM > 90 && !ride.approach.estimated) this.guide(ride, at);
-      else if (there(ride.from, ride.approachTrack, hit.offM)) this.reach(ride, now);
-    } else if (ride.state === 'onboard') {
-      if (escort(ride, at, now))
-        this.options.route?.(at, ride.to, (route) => {
-          reroute(ride, route);
-          this.touch(ride.clientId);
-          this.touch(ride.driverId);
-        });
-      lookAfter(ride, at, 0, now);
-      const { track } = current(ride);
-      if (there(ride.to, track, track.nearest([at.lon, at.lat]).offM)) this.land(ride, now);
-    }
+      else if (there(ride, at, ride.from, ride.approachTrack, hit.offM)) this.reach(ride, now);
+    } else if (ride.state === 'onboard') this.follow(ride, at, now);
     this.touch(ride.clientId);
     this.touch(ride.driverId);
+  }
+  /** Suit la voiture avec le passager à bord, d'où que vienne sa position. */
+  private follow(ride: Ride, at: Point, now: number): void {
+    if (escort(ride, at, now))
+      this.options.route?.(at, ride.to, (route) => {
+        reroute(ride, route);
+        this.touch(ride.clientId);
+        this.touch(ride.driverId);
+      });
+    lookAfter(ride, at, 0, now);
+    const { track } = current(ride);
+    if (there(ride, at, ride.to, track, track.nearest([at.lon, at.lat]).offM)) this.land(ride, now);
   }
   private reach(ride: Ride, now: number): void {
     const d = this.people.get(ride.driverId) as Driver;
@@ -786,7 +800,7 @@ export class World implements State {
   }
   private land(ride: Ride, now: number): void {
     const c = this.people.get(ride.clientId) as Client | undefined;
-    ride.watch?.arrive((this.people.get(ride.driverId) as Driver | undefined)?.at ?? null, now);
+    ride.watch?.arrive(lastSeen(ride, (this.people.get(ride.driverId) as Driver) ?? null)?.at ?? null, now);
     ride.meters = current(ride).track.meters;
     if (ride.sponsor) this.spent.set(`${ride.sponsor.id}|${ride.clientId}`, day(now));
     if (!c?.profile.doorCheck) {
@@ -912,6 +926,7 @@ export class World implements State {
       doorUntil: saved.state === 'door' ? now + LIVE.door * 1000 : null,
       drivenM: 0,
       fix: null,
+      relay: null,
       offM: 0,
       guide: null,
       askedAt: 0,
@@ -1010,9 +1025,13 @@ export class World implements State {
 const alarmView = (a: Alarm | null): AlarmView | null =>
   a && !a.duress ? { id: a.id, level: a.level, at: a.at, seen: a.seen } : null;
 /** Distance entre la voiture et la destination prévue, quand un passager était à bord. */
+/** Une adresse se trouve souvent en retrait de la rue : la fin du tracé vaut arrivée. */
+const there = (ride: Ride, at: Point, goal: Point, track: Track, offM: number) =>
+  (offM < 40 && track.meters - ride.meters < 25) || (distanceM(at, goal) < 35 && track.meters - ride.meters < 120);
 const awayOf = (ride: Ride, d: Driver | null) => {
-  if (!ride.watch || !d?.at) return 0;
-  const m = Math.round(distanceM(d.at, ride.to) / 10) * 10;
+  const seen = lastSeen(ride, d);
+  if (!ride.watch || !seen) return 0;
+  const m = Math.round(distanceM(seen.at, ride.to) / 10) * 10;
   return m > WATCH.elsewhere.offM ? m : 0;
 };
 const day = (now: number) => new Date(now).toISOString().slice(0, 10);

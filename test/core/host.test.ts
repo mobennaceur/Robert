@@ -160,4 +160,9 @@ test('la localisation suit la situation, et se tait hors service', () => {
   assert.equal(worthSending(driver('approach'), 20, 0), true);
   assert.equal(worthSending(driver('free'), 5, 500), false);
   assert.equal(worthSending(driver('off'), 500, 5000), false);
+  // À bord, le téléphone du passager économise sa batterie tant que celui du chauffeur parle, puis le remplace.
+  const aboard = (car: object | null) =>
+    cadenceOf({ role: 'client', state: 'ride', ride: { state: 'onboard', car } } as unknown as Me);
+  assert.equal(aboard({ by: 'driver', ageS: 3 }).precise, false);
+  assert.ok(aboard({ by: 'driver', ageS: 14 }).precise && aboard({ by: 'client', ageS: 1 }).everyS <= 4 && aboard(null).precise);
 });

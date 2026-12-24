@@ -1,6 +1,6 @@
 import type { Line } from '../domain/geo.ts';
 import type { LngLat } from '../live/grid.ts';
-import type { Profile, RideState, RideView } from '../live/protocol.ts';
+import type { Profile, RideState, RideView, Tracked } from '../live/protocol.ts';
 import type { Alarm, Level } from './alarm.ts';
 import type { Anomaly, CheckStage, Reason } from './watch.ts';
 
@@ -22,7 +22,7 @@ export type Snapshot = {
   plan: Line;
   /** Itinéraire du moment, s'il n'est plus celui qui était prévu. */
   guide: Line | null;
-  car: { at: LngLat; ahead: LngLat; ageS: number; meters: number } | null;
+  car: Tracked | null;
   minutes: number;
   end: number;
   extraM: number;

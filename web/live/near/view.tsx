@@ -93,7 +93,12 @@ export function RelativePanel({
           <>{s.model}, </>
         )}
         <b class="plaque-mot">{s.plate}</b>.{' '}
-        {!s.over && (age > 20 ? `Position reçue il y a ${age} secondes.` : 'Position en direct.')}
+        {!s.over &&
+          (age > 20
+            ? `Position reçue il y a ${age} secondes.`
+            : s.car?.by === 'client'
+              ? `Position en direct, donnée par le téléphone ${s.role === 'client' ? of(s.who) : 'du passager'}.`
+              : 'Position en direct.')}
       </p>
     </>
   );

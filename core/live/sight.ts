@@ -129,7 +129,8 @@ function publicDirection(s: State, d: Driver): PublicDirection | null {
 /** Point devant la voiture : il donne son cap. */
 export function aheadOf(s: State, d: Driver): Point {
   const ride = d.rideId ? s.rides.get(d.rideId) : null;
-  const track = ride?.state === 'approach' ? ride.approachTrack : ride?.state === 'onboard' ? ride.track : null;
+  const track =
+    ride?.state === 'approach' ? ride.approachTrack : ride?.state === 'onboard' ? (ride.guide?.track ?? ride.track) : null;
   if (track && ride) {
     const [lon, lat]: LngLat = track.at(ride.meters + 30);
     return { lon, lat };

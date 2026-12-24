@@ -17,9 +17,13 @@ export function cadenceOf(me: Me | null): Cadence {
   if (!me) return STILL;
   if (me.role === 'client') {
     if (me.state === 'ride') {
-      // Avant la montée, la position du client sert à se trouver ; à bord, celle de la voiture suffit.
+      // Avant la montée, la position du client sert à se trouver ; à bord, celle du chauffeur suffit tant qu'elle arrive.
       const meeting = me.ride?.state === 'approach' || me.ride?.state === 'arrived';
-      return meeting ? { everyS: 6, moveM: 8, precise: true } : { everyS: 60, moveM: 200, precise: false };
+      if (meeting) return { everyS: 6, moveM: 8, precise: true };
+      // Le téléphone du chauffeur se tait : celui du passager donne la position de la voiture, aussi souvent que lui.
+      const car = me.ride?.car;
+      const alone = me.ride?.state === 'onboard' && (!car || car.by === 'client' || car.ageS > 10);
+      return alone ? { everyS: 4, moveM: 25, precise: true } : { everyS: 45, moveM: 200, precise: false };
     }
     return { everyS: 60, moveM: 150, precise: false };
   }

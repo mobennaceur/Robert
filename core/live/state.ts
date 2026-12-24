@@ -29,6 +29,7 @@ export const LIVE = {
   presence: 60,
   /** Âge au-delà duquel une position n'est plus proposée ni montrée. */
   stale: 45,
+  /** Âge au-delà duquel le téléphone du chauffeur est tenu pour silencieux : à bord, celui du passager prend le relais. */
   late: 15,
   delay: 20,
   maxWaitMin: 15,
@@ -138,6 +139,8 @@ export type Ride = {
   emptyM: number;
   drivenM: number;
   fix: Point | null;
+  /** Dernière position donnée par le téléphone du passager, à bord, quand celui du chauffeur se tait. */
+  relay: { at: Point; t: number } | null;
   /** Écart au trajet prévu, itinéraire de remplacement et dernier recalcul demandé. */
   offM: number;
   guide: { route: RouteInfo; track: Track } | null;
@@ -223,6 +226,11 @@ export type State = {
   minutes(a: Point, b: Point): number;
 };
 
+/** Dernière position connue de la voiture, et le téléphone qui la donne. */
+export function lastSeen(ride: Ride, d: Driver | null): { at: Point; t: number; by: 'driver' | 'client' } | null {
+  if (ride.relay && ride.relay.t > (d?.fixT ?? 0)) return { ...ride.relay, by: 'client' };
+  return d?.at ? { at: d.at, t: d.fixT, by: 'driver' } : null;
+}
 export const isLive = (p: Person, now: number) => !!p.at && now - p.fixT <= LIVE.stale * 1000;
 export const ll = (p: Point): [number, number] => [Number(p.lon.toFixed(5)), Number(p.lat.toFixed(5))];
 

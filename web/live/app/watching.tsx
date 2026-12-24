@@ -30,6 +30,13 @@ export function Watching({ r }: { r: RideView }) {
             {g.kmh} km/h{g.limit ? `, limite ${g.limit.kmh}${g.limit.sure === 'assumed' ? ' supposée' : ''}` : ''}.
           </span>
         )}{' '}
+        {r.car?.by === 'client' && (
+          <span class="vif">
+            {role.value === 'client'
+              ? `Le téléphone de ${r.other.name} ne répond plus : le vôtre donne la position de la voiture.`
+              : `Votre position vient du téléphone de ${r.other.name}.`}
+          </span>
+        )}{' '}
         {names.length > 0 && (
           <span class="doux">
             {names.join(' et ')} {names.length > 1 ? 'suivent' : 'suit'}.

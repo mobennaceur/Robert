@@ -114,7 +114,8 @@ export type Proposal = {
 export type Sponsor = { id: string; name: string; amount: number };
 export type RideState = 'approach' | 'arrived' | 'onboard' | 'door' | 'done' | 'cancelled';
 /** Voiture suivie : sa position, et sa distance déjà parcourue sur le tracé. */
-export type Tracked = { at: LngLat; ahead: LngLat; ageS: number; meters: number };
+/** Voiture suivie. `by` dit quel téléphone donne sa position : à bord, celui du passager prend le relais si celui du chauffeur se tait. */
+export type Tracked = { at: LngLat; ahead: LngLat; ageS: number; meters: number; by: 'driver' | 'client' };
 
 /** Déroulement comparé au trajet prévu. Ce qui inquiète un passager n'est jamais montré au chauffeur. */
 export type SafeView = {

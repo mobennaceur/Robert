@@ -192,6 +192,20 @@ for (const [what, kind] of troubles)
     assert.ok((s.c().last?.checks ?? 0) >= 1);
   });
 
+test('le téléphone du chauffeur s’éteint : celui du passager continue, sans question ni trou dans le suivi', async () => {
+  const s = client;
+  await board(s, 'price');
+  assert.ok(await s.beat(120, () => (s.c().ride?.car?.meters ?? 0) > 500));
+  assert.equal(s.sim.provoke('phone'), null);
+  assert.ok(await s.beat(60, () => s.c().ride?.car?.by === 'client'), 'le relais est pris');
+  const from = s.c().ride?.car?.meters ?? 0;
+  await s.beat(60);
+  assert.ok((s.c().ride?.car?.meters ?? 0) > from + 100, 'la voiture avance toujours');
+  assert.ok(await s.beat(900, () => s.c().ride === null), 'l’arrivée est reconnue');
+  assert.equal(s.c().last?.checks, 0);
+  assert.equal(s.c().last?.awayM, 0);
+});
+
 test('une alerte s’enregistre avec sa position, et une levée sous contrainte la laisse ouverte', async () => {
   const s = client;
   await board(s, 'smooth');

@@ -662,6 +662,34 @@ function aboard(options: Partial<WorldOptions> = {}) {
   return w;
 }
 
+test('à bord, le téléphone du passager prend le relais quand celui du chauffeur se tait', () => {
+  const w = aboard();
+  const t = new Track(straight(MARTYRS, ITALIE).line);
+  const along = (part: number) => {
+    const [lon, lat] = t.at(t.meters * part);
+    return { lon, lat };
+  };
+  w.pass(4, { d1: along(0.05), c1: along(0.05) });
+  assert.equal(w.c('c1').ride?.car?.by, 'driver', 'tant qu’il parle, le téléphone du chauffeur fait foi');
+  // Il ouvre son guidage : plus aucune position. Celles du passager suffisent, pendant quatre minutes de route.
+  for (let k = 1; k <= 48; k++) w.pass(5, { c1: along(0.05 + k * 0.012) });
+  const car = w.c('c1').ride?.car;
+  assert.equal(car?.by, 'client');
+  assert.ok((car?.ageS ?? 99) <= 5 && (car?.meters ?? 0) > t.meters * 0.55);
+  assert.equal(w.c('c1').ride?.safe.check, null, 'aucune question : la voiture avance comme prévu');
+  assert.equal(w.d('d1').ride?.car?.by, 'client', 'le chauffeur retrouve sa course à jour en rouvrant l’application');
+  // Il revient : son téléphone fait foi à nouveau.
+  w.pass(5, { d1: along(0.65) });
+  assert.equal(w.c('c1').ride?.car?.by, 'driver');
+  // Les deux se taisent : là seulement, la question se pose.
+  w.pass(130);
+  assert.equal(w.c('c1').ride?.safe.check?.kind, 'silence');
+  // Le passager arrive avec son seul téléphone : la course le sait.
+  for (let k = 0; k <= 20; k++) w.pass(5, { c1: along(Math.min(1, 0.65 + k * 0.0175)) });
+  assert.equal(w.c('c1').last?.state, 'done');
+  assert.equal(w.c('c1').last?.awayM, 0);
+});
+
 test('un détour est vu, chiffré et recalculé ; le prix ne change pas', () => {
   const w = aboard();
   const price = w.c('c1').ride?.price;

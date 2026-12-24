@@ -47,16 +47,17 @@ type Cab = {
   /** Fraction de seconde pas encore roulée, et course à laquelle la mesure appartient. */
   spare: number;
   ride: string | null;
-  /** Situation provoquée : arrêt, téléphone muet, détour. */
+  /** Situation provoquée : arrêt, téléphone muet, détour. Dans un tunnel, celui du passager se tait aussi. */
   halt: number;
   mute: number;
+  tunnel: boolean;
   forced: Line | null;
   /** Moment où ce conducteur répond à une vérification. */
   answerAt: number;
 };
 type Passenger = { id: string; think: number; tries: number; stage: string };
 /** Situation que la personne provoque pour éprouver la veille de la course. */
-export type Trouble = 'detour' | 'stop' | 'silence' | 'early';
+export type Trouble = 'detour' | 'stop' | 'phone' | 'silence' | 'early';
 export type Gauge = { kmh: number; limit: { kmh: number; sure: 'documented' | 'assumed' } | null };
 export type SimulationOptions = {
   seed?: number;
@@ -182,8 +183,13 @@ export class Simulation {
     } else if (what === 'stop') {
       c.halt = this.now + 1_500_000;
       this.rush = this.now + (WATCH.stop.seconds + 30) * 1000;
+    } else if (what === 'phone') {
+      // Le chauffeur ouvre son guidage, ou son téléphone s'éteint. Celui du passager continue.
+      c.mute = this.now + 1_500_000;
+      this.rush = this.now + 25_000;
     } else {
       c.mute = this.now + 1_500_000;
+      c.tunnel = true;
       this.rush = this.now + (WATCH.silence.seconds + 30) * 1000;
     }
     return null;
@@ -218,8 +224,10 @@ export class Simulation {
     this.now += s * 1000;
     for (const c of [...this.cabs.values()]) this.drive(c, s);
     for (const p of [...this.passengers.values()]) this.live(p);
-    if (this.player?.driven) this.move(this.player.driven, s);
-    else if (this.player) this.carry(this.player.id);
+    if (this.player?.driven) {
+      this.move(this.player.driven, s);
+      this.carry(this.player.driven, this.passengerOf(this.player.id));
+    } else if (this.player) this.carry(this.watched, this.player.id);
     if (this.player) this.stage(this.player);
     for (const h of this.world.options.happenings ?? []) {
       // Une sortie de spectacle remplit la rue de gens qui veulent rentrer.
@@ -230,11 +238,16 @@ export class Simulation {
     if (this.passengers.size < this.size.clients && this.random() < 0.15 * s) this.welcome();
   }
 
-  /** À bord, le téléphone du client se déplace avec la voiture. */
-  private carry(id: string) {
-    const ride = this.world.rides.get(this.world.people.get(id)?.rideId ?? '');
-    const at = ride?.state === 'onboard' || ride?.state === 'door' ? this.world.people.get(ride.driverId)?.at : null;
-    if (at) this.world.position(id, at, this.now);
+  private passengerOf = (driverId: string) =>
+    this.world.rides.get(this.world.people.get(driverId)?.rideId ?? '')?.clientId ?? null;
+  /** À bord, le téléphone du passager se déplace avec la voiture, même quand celui du chauffeur se tait. */
+  private carry(c: Cab | null, id: string | null) {
+    const p = this.world.people.get(id ?? '');
+    const ride = this.world.rides.get(p?.rideId ?? '');
+    if (!p || !c || c.tunnel || (ride?.state !== 'onboard' && ride?.state !== 'door')) return;
+    const at = c.track?.at(c.meters);
+    const p0 = at ? { lon: at[0], lat: at[1] } : this.world.people.get(c.id)?.at;
+    if (p0) this.world.position(p.id, p0, this.now);
   }
 
   // Tirages
@@ -262,6 +275,7 @@ export class Simulation {
     ride: null,
     halt: 0,
     mute: 0,
+    tunnel: false,
     forced: null,
     answerAt: 0,
     speed: this.between(5.4, 7.6),
@@ -404,6 +418,7 @@ export class Simulation {
     c.forced = null;
     c.halt = 0;
     c.mute = 0;
+    c.tunnel = false;
     c.answerAt = 0;
     // Quelques secondes de manœuvre avant une course lui appartiennent.
     if (!ended && c.log.samples.length < 90 && !idle) return;
@@ -421,6 +436,7 @@ export class Simulation {
         c.answerAt = 0;
         c.halt = Math.min(c.halt, this.now + 8_000);
         c.mute = 0;
+        c.tunnel = false;
       }
       return;
     }
@@ -428,7 +444,10 @@ export class Simulation {
     if (!c.answerAt) {
       c.answerAt = this.now + this.between(9, 16) * 1000;
       // Le téléphone retrouve le réseau peu après la question.
-      if (check.kind === 'silence') c.mute = this.now + 6_000;
+      if (check.kind === 'silence') {
+        c.mute = this.now + 6_000;
+        c.tunnel = false;
+      }
     }
     if (check.stage === 'silent' || check.stage === 'worried') c.halt = Math.min(c.halt, this.now + 45_000);
     if (c.answerAt > this.now || check.driver || c === this.player?.driven) return;
