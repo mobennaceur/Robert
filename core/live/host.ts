@@ -11,7 +11,7 @@ import {
   type ToPhone,
   type ToServer,
 } from './protocol.ts';
-import type { RideStep } from './state.ts';
+import type { RideStep, Signal } from './state.ts';
 import type { World } from './world.ts';
 
 export type Peer = {
@@ -27,8 +27,10 @@ export type HostOptions = {
   identify?: (hello: Extract<ToServer, { t: 'hello' }>) => Promise<Known | string> | Known | string;
   /** Calcule un trajet par les rues. L'hôte s'en charge : un prix ne dépend jamais d'une distance envoyée par un téléphone. */
   route?: (from: Point, to: Point) => Promise<RouteInfo> | RouteInfo;
-  /** Enregistre les étapes d'une course. Rien n'est annoncé avant. */
-  save?: (steps: RideStep[]) => Promise<void>;
+  /** Enregistre les étapes d'une course, puis les alertes et les services terminés. Rien n'est annoncé avant. */
+  save?: (steps: RideStep[], signals: Signal[]) => Promise<void>;
+  /** Exécute une opération du contrat au nom de la personne. Le même lien sert ainsi à la carte et aux tableaux de bord. */
+  call?: (personId: string, name: string, input: unknown) => Promise<unknown>;
   log?: (level: 'info' | 'warn' | 'error', message: string, data?: Record<string, unknown>) => void;
 };
 export type Wire = { receive(m: ToServer): Promise<void>; close(): void };
@@ -108,6 +110,9 @@ export class Host {
       link.told.clear();
       this.world.alive(id, now);
       this.show(link, now);
+    } else if (m.t === 'call') {
+      this.world.alive(id, now);
+      await this.call(link, id, m);
     } else {
       const reply = await this.order(id, m.n, m.order);
       await this.flush();
@@ -147,6 +152,23 @@ export class Host {
     return { id, profile };
   }
 
+  private async call(link: Link, id: string, m: Extract<ToServer, { t: 'call' }>): Promise<void> {
+    try {
+      if (!this.options.call) throw Object.assign(new Error('Ce service n’est pas ouvert ici.'), { code: 'unavailable' });
+      link.peer.send({ t: 'result', n: m.n, value: await this.options.call(id, m.name, m.input) });
+    } catch (error) {
+      const { code, message } = error as { code?: string; message?: string };
+      // Le détail d'une panne reste dans les journaux ; un refus prévu est dit tel quel.
+      const known = typeof code === 'string' && !!message;
+      if (!known) this.options.log?.('error', 'opération en échec', { error, name: m.name });
+      link.peer.send({
+        t: 'result',
+        n: m.n,
+        error: known ? { code, message } : { code: 'internal', message: 'Le service ne répond pas pour l’instant.' },
+      });
+    }
+  }
+
   private async order(id: string, n: string, order: Order): Promise<Reply> {
     const past = this.replies.get(id) ?? new Map<string, Reply>();
     this.replies.set(id, past);
@@ -169,10 +191,11 @@ export class Host {
   /** Envoie à chacun ce qui a changé pour lui, une fois les étapes de course enregistrées. */
   async flush(): Promise<void> {
     const steps = this.world.journal();
-    if (steps.length && this.options.save) {
+    const signals = this.world.signals();
+    if ((steps.length || signals.length) && this.options.save) {
       const { save } = this.options;
       this.saving = this.saving
-        .then(() => save(steps))
+        .then(() => save(steps, signals))
         .catch((error) => this.options.log?.('error', 'course non enregistrée', { error }));
     }
     await this.saving;

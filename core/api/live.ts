@@ -1,12 +1,15 @@
 import { missing } from '../domain/compliance.ts';
-import { PARAMS } from '../domain/params.ts';
+import { type Energy, PARAMS } from '../domain/params.ts';
 import { price, takeRate } from '../domain/pricing.ts';
-import { local } from '../domain/time.ts';
-import type { Place, Profile, RouteInfo } from '../live/protocol.ts';
-import type { RideStep } from '../live/state.ts';
+import { DAY, iso, local, ms } from '../domain/time.ts';
+import { perKm } from '../life/costs.ts';
+import type { DriverFacts, Place, Profile, RouteInfo } from '../live/protocol.ts';
+import { LIVE, type RideStep, type Signal } from '../live/state.ts';
 import { complete } from './flow.ts';
-import { driverCard, notify, originOf, type Ride, rideNumber, vehicleOf } from './lib.ts';
+import { type Driver, driverCard, notify, notifyOperators, originOf, type Ride, rideNumber, vehicleOf } from './lib.ts';
 import type { Ctx } from './op.ts';
+import { costsOf, recordShift } from './operations/life.ts';
+import { refreshStanding, type Standing } from './standing.ts';
 
 /**
  * Relie le monde temps réel à la base. Une course prise sur la carte devient une course comme les autres :
@@ -29,6 +32,7 @@ export async function livePerson(ctx: Ctx, asked: Profile): Promise<Profile | st
       doorCheck: asked.doorCheck,
       origin: { byDriver: client.originKind === 'driver' ? client.originDriverId : null },
       reachable: (await ctx.tx.find('push', { accountId: me.id })).length > 0,
+      trust: await trustOf(ctx, me.id, me.createdAt),
     };
   }
   const driver = me.roles.includes('driver') ? await ctx.tx.get('driver', me.id) : null;
@@ -48,12 +52,65 @@ export async function livePerson(ctx: Ctx, asked: Profile): Promise<Profile | st
       color: car.color,
       plate: car.plate,
       electric: car.energy === 'electric',
+      energy: car.energy as Energy,
       seats: car.seats,
     },
+    facts: await driverFacts(ctx, driver),
     blocked: valid
       ? undefined
       : 'Votre dossier doit être vérifié, avec des pièces en cours de validité, avant de prendre la route.',
   };
+}
+
+/** Repères donnés au chauffeur avant d'accepter : ancienneté du compte et courses menées à bien. */
+export async function trustOf(ctx: Ctx, clientId: string, since: string | null) {
+  const rides = await ctx.tx.find('ride', { clientId, status: 'completed' }, { only: ['id'], limit: 500 });
+  return { rides: rides.length, since };
+}
+/** Ce que la carte montre d'un chauffeur. Recalculé s'il date de plus d'un jour : le score s'use avec le temps. */
+export async function driverFacts(ctx: Ctx, driver: Driver): Promise<DriverFacts> {
+  const known = driver.standing as Standing | null;
+  const standing = known && ms(ctx.now) - ms(known.at) < DAY ? known : await refreshStanding(ctx, driver.id);
+  const costs = await costsOf(ctx, driver);
+  const { grams, score, class: grade, green } = standing;
+  return {
+    grams,
+    score,
+    class: grade,
+    green,
+    costKm: Math.round(perKm(costs) * 10) / 10 || LIVE.costPerKm,
+    social: costs.social,
+  };
+}
+
+/** Alertes et services terminés. Une position n'est écrite que si la personne a lancé une alerte. */
+export async function recordSignal(ctx: Ctx, s: Signal): Promise<void> {
+  if (s.t === 'shift') {
+    if (await ctx.tx.get('driver', s.driverId)) await recordShift(ctx, s.driverId, s);
+    return;
+  }
+  const open = await ctx.tx.get('alarm', s.id);
+  if (s.t === 'calm') {
+    // Levée sous contrainte, l'alerte reste ouverte : un proche ou l'équipe la referme.
+    if (open) await ctx.tx.update('alarm', s.id, { closing: s.how, closedAt: s.how === 'duress' ? null : iso(s.at) });
+    return;
+  }
+  if (open) return void (await ctx.tx.update('alarm', s.id, { level: s.level, place: s.place }));
+  const ride = s.rideId ? await ctx.tx.get('ride', s.rideId) : null;
+  await ctx.tx.insert('alarm', {
+    id: s.id,
+    rideId: ride?.id ?? null,
+    accountId: s.personId,
+    role: s.role,
+    level: s.level,
+    place: s.place,
+    seen: [],
+    openedAt: iso(s.at),
+    closedAt: null,
+    closing: null,
+  });
+  const who = await ctx.tx.get('account', s.personId);
+  await notifyOperators(ctx, 'alarm', { name: who?.firstName ?? '', role: s.role, level: s.level }, ride?.id);
 }
 
 /** Enregistre une étape. L'hôte attend cet enregistrement avant de l'annoncer aux deux téléphones. */
@@ -62,6 +119,7 @@ export async function recordStep(ctx: Ctx, step: RideStep): Promise<void> {
   const ride = await ctx.tx.get('ride', step.id, { lock: true });
   if (!ride || !markOf(ride)) return;
   const options = { ...ride.options, live: { ...markOf(ride), state: step.state, at: step.at } };
+  const { emptyM, safety } = step;
   const at = new Date(step.at).toISOString();
   if (step.state === 'arrived' || step.state === 'onboard') {
     await ctx.tx.update('ride', ride.id, { status: step.state, options, times: { ...ride.times, [step.state]: at } });
@@ -76,9 +134,10 @@ export async function recordStep(ctx: Ctx, step: RideStep): Promise<void> {
     else if (step.by === 'client')
       await notify(ctx, step.driverId, 'live_cancelled', { client: ride.passenger.name.split(' ')[0] }, ride.id);
   } else {
-    await ctx.tx.update('ride', ride.id, { options });
+    const facts = { options, emptyM, safety };
+    await ctx.tx.update('ride', ride.id, facts);
     // Le prix de la carte est ferme : l'attente à la prise en charge n'y ajoute rien.
-    await complete(ctx, { ...ride, options } as Ride, { method: 'onboard', paid: false, waiveWaiting: true });
+    await complete(ctx, { ...ride, ...facts } as Ride, { method: 'onboard', paid: false, waiveWaiting: true });
   }
 }
 
@@ -154,13 +213,24 @@ export async function openSteps(ctx: Ctx): Promise<{ step: RideStep; client: Pro
     const card = r.driverCard;
     const [model, color, plate] = [card.car, card.color, card.plate];
     out.push({
-      step: { id: r.id, ...live, clientId: r.clientId, driverId: r.driverId, from: r.from, to: r.to, route, price: r.price },
+      step: {
+        id: r.id,
+        ...live,
+        clientId: r.clientId,
+        driverId: r.driverId,
+        from: r.from,
+        to: r.to,
+        route,
+        price: r.price,
+        emptyM: r.emptyM,
+        safety: null,
+      },
       client: { role: 'client', name: r.passenger.name.split(' ')[0], phone: r.passenger.phone ?? undefined, doorCheck: true },
       driver: {
         role: 'driver',
         name: card.name,
         phone: card.phone ?? undefined,
-        car: { model, color, plate, electric: card.energy === 'electric', seats: card.seats },
+        car: { model, color, plate, electric: card.energy === 'electric', energy: card.energy, seats: card.seats },
       },
     });
   }

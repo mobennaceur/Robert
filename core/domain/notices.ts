@@ -47,6 +47,10 @@ const TEXTS = {
   mission: (d: any) => ['Mission accomplie', `${d.points} points de plus. ${d.what}.`],
   challenge: (d: any) => ['Défi du mois réussi', `${d.km} km sans échappement, tous ensemble. ${d.points} points pour vous.`],
   contest: (d: any) => [d.kept ? 'Événement de conduite maintenu' : 'Événement de conduite retiré', d.answer],
+  alarm: (d: any) => [
+    d.level === 'danger' ? 'Alerte : une personne est en danger' : 'Une personne est inquiète',
+    `${d.name}, ${d.role === 'driver' ? 'chauffeur' : 'passager'}. Ouvrez le dossier et appelez.`,
+  ],
   incident: (d: any) => [`Dossier ${d.number}, gravité ${d.severity}`, d.label],
   incident_answer: (d: any) => [`Réponse à votre dossier ${d.number}`, d.text],
   reminder: (d: any) => ['Départ dans une heure', `${d.from}, ${at(d.pickupAt)}.`],

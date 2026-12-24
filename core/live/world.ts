@@ -1,8 +1,27 @@
 import { distanceM, type Point, roughRoute } from '../domain/geo.ts';
+import { Pulse } from '../life/pulse.ts';
+import { REST } from '../life/rest.ts';
+import type { Alarm } from '../safe/alarm.ts';
+import { WATCH } from '../safe/watch.ts';
+import { coach, followed, judge } from './coach.ts';
+import {
+  current,
+  escort,
+  factsOf,
+  forecast,
+  leavesOf,
+  lookAfter,
+  pointsFor,
+  receipt,
+  reroute,
+  safeView,
+  watchOver,
+} from './escort.ts';
 import { tileOf } from './grid.ts';
 import { fare, lookingAlong, near, netOf, proposals, requestsFor } from './market.ts';
 import { Nearby } from './nearby.ts';
 import type {
+  AlarmView,
   CityTile,
   ClientView,
   DriverView,
@@ -28,6 +47,7 @@ import {
   type Ride,
   type RideStep,
   remaining,
+  type Signal,
   type State,
   type WorldOptions,
 } from './state.ts';
@@ -64,6 +84,11 @@ export class World implements State {
   private soon = new Set<string>();
   private beats = 0;
   private steps: RideStep[] = [];
+  private events: Signal[] = [];
+  /** Recherches et demandes de la dernière heure, par secteur. */
+  readonly pulse = new Pulse();
+  /** Paires séparées après un incident : elles ne se rencontrent plus. */
+  readonly apart = new Set<string>();
   private counter = 0;
   /** Aides de lieux déjà utilisées : « lieu|client » et le jour. */
   private spent = new Map<string, string>();
@@ -100,6 +125,7 @@ export class World implements State {
       heading: null,
       notice: null,
       last: null,
+      alarm: null,
       rideId: null,
       slot: ++this.counter,
     };
@@ -115,7 +141,12 @@ export class World implements State {
         alias: Math.floor(this.random() * 2 ** 40).toString(36),
         trail: [],
         passed: new Set(),
-        day: { net: 0, rides: 0, returns: 0, onlineS: 0, emptyM: 0, paidM: 0 },
+        day: { net: 0, leaves: 0, rides: 0, returns: 0, onlineS: 0, emptyM: 0, paidM: 0, streakS: 0 },
+        shift: null,
+        restS: 0,
+        advice: null,
+        going: null,
+        outcomes: [],
         veil: null,
       });
     this.touch(id);
@@ -135,6 +166,7 @@ export class World implements State {
     } else {
       this.freeRequests(id);
       this.drivers.remove(p);
+      this.endShift(p, p.seen);
     }
     this.people.delete(id);
     this.changed.delete(id);
@@ -164,6 +196,7 @@ export class World implements State {
       while (p.trail.length > 2 && p.trail[1].t < now - LIVE.delay * 1000 - 10_000) p.trail.shift();
       this.settle(p);
       const ride = p.rideId ? this.rides.get(p.rideId) : null;
+      if (p.going) judge(p, now, false);
       if (ride) this.advance(ride, p, now);
       else if (p.direction && distanceM(at, p.direction.to) < LIVE.meetM) {
         this.driverOrder(p, { kind: 'closeReturn' }, now);
@@ -186,9 +219,54 @@ export class World implements State {
     const p = this.people.get(id);
     if (!p) return no('Votre session a expiré. Rouvrez l’application.');
     p.seen = now;
+    const common = this.care(p, order, now);
+    if (common) {
+      if (common.ok) this.touch(id);
+      return common;
+    }
     const reply = p.role === 'client' ? this.clientOrder(p, order, now, route) : this.driverOrder(p, order, now);
     if (reply.ok) this.touch(id);
     return reply;
+  }
+
+  /** Alertes et vérifications : les mêmes règles pour le passager et pour le chauffeur, à tout moment. */
+  private care(p: Client | Driver, o: Order, now: number): Reply | null {
+    const ride = p.rideId ? this.rides.get(p.rideId) : null;
+    if (o.kind === 'alarm') {
+      // Une alerte déjà ouverte se durcit, elle ne se dédouble pas.
+      const alarm: Alarm = p.alarm ?? { id: this.id('a'), level: o.level, at: now, seen: [], duress: false };
+      if (p.alarm && (p.alarm.level === o.level || o.level === 'watch')) return yes;
+      p.alarm = { ...alarm, level: o.level, duress: false };
+      this.events.push({
+        t: 'alarm',
+        id: alarm.id,
+        personId: p.id,
+        role: p.role,
+        rideId: ride?.id ?? null,
+        level: o.level,
+        place: p.at,
+        at: now,
+      });
+      return yes;
+    }
+    if (o.kind === 'calm') {
+      if (!p.alarm) return no('Aucune alerte n’est en cours.');
+      this.events.push({ t: 'calm', id: p.alarm.id, personId: p.id, how: o.how, at: now });
+      // Levée sous contrainte : l'écran se referme, l'alerte reste ouverte pour les proches.
+      p.alarm = o.how === 'duress' ? { ...p.alarm, duress: true } : null;
+      return yes;
+    }
+    if (o.kind === 'answer') {
+      if (p.role !== 'client' || !ride?.watch?.answer(o.check, o.says, now)) return no('Cette question n’a plus d’objet.');
+      this.touch(ride.driverId);
+      return yes;
+    }
+    if (o.kind === 'explain') {
+      if (p.role !== 'driver' || !ride?.watch?.explain(o.check, o.why, now)) return no('Cette question n’a plus d’objet.');
+      this.touch(ride.clientId);
+      return yes;
+    }
+    return null;
   }
 
   private clientOrder(c: Client, o: Order, now: number, route?: RouteInfo): Reply {
@@ -199,6 +277,7 @@ export class World implements State {
         if (distanceM(o.from, o.to) < 200) return no('Le départ et l’arrivée sont au même endroit.');
         this.dropRequest(c);
         const { from, to } = o;
+        this.pulse.note(from, 'looks', now);
         this.turn(c, 'search', {
           from,
           to,
@@ -206,7 +285,13 @@ export class World implements State {
           since: now,
           sponsor: this.sponsorFor(c.id, to, now),
           refused: new Set(),
+          by: c.search?.by ?? 'price',
         });
+        return yes;
+      }
+      case 'sort': {
+        if (c.state !== 'search' || !c.search) return no('Choisissez d’abord une destination.');
+        c.search.by = o.by;
         return yes;
       }
       case 'forget': {
@@ -273,10 +358,19 @@ export class World implements State {
       shown: track.slice(Math.min(LIVE.blurM, track.meters / 4), track.meters),
     };
     this.requests.set(r.id, r);
+    this.pulse.note(from, 'asks', now);
     c.requestId = r.id;
     this.turn(c, 'request');
     this.warn(r);
+    // Un conseil suivi est jugé à la première demande reçue.
+    if (r.driverId) this.judged(r.driverId, now);
+    else for (const d of near(this, from, now)) this.judged(d.id, now);
     return yes;
+  }
+
+  private judged(id: string, now: number) {
+    const d = this.people.get(id);
+    if (d?.role === 'driver' && d.going) judge(d, now, true);
   }
 
   private driverOrder(d: Driver, o: Order, now: number): Reply {
@@ -288,12 +382,19 @@ export class World implements State {
         if (ride) return no('Une course est en cours.');
         if (!d.at) return no('Votre position est inconnue. Autorisez la localisation.');
         d.state = d.direction ? 'return' : 'free';
+        d.shift ??= { since: now, onlineS: d.day.onlineS, emptyM: d.day.emptyM, paidM: d.day.paidM, rides: d.day.rides };
+        d.advice = null;
         this.stir(d);
+        return yes;
+      case 'follow':
+        if (d.state !== 'free' || !followed(d, now)) return no('Ce conseil n’est plus valable.');
         return yes;
       case 'offline':
       case 'pause':
         if (ride) return no('Terminez d’abord la course en cours.');
         d.state = o.kind === 'pause' ? 'pause' : 'off';
+        d.going = null;
+        this.endShift(d, now);
         d.direction = null;
         this.freeRequests(d.id);
         this.stir(d);
@@ -309,6 +410,7 @@ export class World implements State {
           tiles: [],
         };
         if (!ride) d.state = 'return';
+        d.shift ??= { since: now, onlineS: d.day.onlineS, emptyM: d.day.emptyM, paidM: d.day.paidM, rides: d.day.rides };
         this.aim(d);
         this.stir(d);
         return yes;
@@ -363,9 +465,8 @@ export class World implements State {
     for (const id of this.soon) this.changed.add(id);
     this.soon.clear();
     for (const p of this.people.values()) {
-      if (p.role === 'driver') {
-        if (p.state !== 'off' && p.state !== 'pause') p.day.onlineS += elapsedS;
-      } else if (p.state === 'search' && p.search && now - p.search.since > LIVE.search * 1000) {
+      if (p.role === 'driver') this.clock(p, now, elapsedS);
+      else if (p.state === 'search' && p.search && now - p.search.since > LIVE.search * 1000) {
         this.turn(p, 'present', null);
         this.touch(p.id);
       }
@@ -378,6 +479,47 @@ export class World implements State {
     for (const r of [...this.requests.values()]) if (now >= r.expiresAt) this.unanswered(r);
     for (const r of [...this.rides.values()])
       if (r.state === 'door' && r.doorUntil && now >= r.doorUntil) this.doorTimeout(r, now);
+      else if (r.state === 'onboard') this.look(r, now);
+    if (this.beats % 60 === 0) this.pulse.sweep(now);
+  }
+  /** Temps en service, fatigue et carnet de bord. */
+  private clock(d: Driver, now: number, elapsedS: number) {
+    if (d.state === 'off' || d.state === 'pause') {
+      d.restS += elapsedS;
+      if (d.restS >= REST.pauseMin * 60) d.day.streakS = 0;
+      return;
+    }
+    d.restS = 0;
+    d.day.onlineS += elapsedS;
+    d.day.streakS += elapsedS;
+    // Toutes les dix minutes, le service en cours rejoint le carnet : un arrêt du serveur n'en perd presque rien.
+    if (d.shift && now - d.shift.since > 600_000 && !d.rideId) {
+      this.endShift(d, now);
+      d.shift = { since: now, onlineS: d.day.onlineS, emptyM: d.day.emptyM, paidM: d.day.paidM, rides: d.day.rides };
+    }
+  }
+  private endShift(d: Driver, now: number) {
+    const { shift: x, day } = d;
+    d.shift = null;
+    if (!x || day.onlineS - x.onlineS < 30) return;
+    this.events.push({
+      t: 'shift',
+      driverId: d.id,
+      startedAt: x.since,
+      endedAt: now,
+      onlineS: day.onlineS - x.onlineS,
+      paidM: day.paidM - x.paidM,
+      emptyM: day.emptyM - x.emptyM,
+      rides: day.rides - x.rides,
+    });
+  }
+  /** La course avance-t-elle comme prévu ? Une question part au passager, et une demande d'explication au chauffeur. */
+  private look(ride: Ride, now: number) {
+    const d = this.people.get(ride.driverId);
+    const ageS = d?.at ? (now - d.fixT) / 1000 : 999;
+    if (!lookAfter(ride, d?.at ?? null, ageS, now)) return;
+    this.touch(ride.clientId);
+    this.touch(ride.driverId);
   }
 
   /** Personnes dont la vue a changé depuis le dernier appel. */
@@ -391,6 +533,19 @@ export class World implements State {
     const { steps } = this;
     this.steps = [];
     return steps;
+  }
+  /** Alertes, levées d'alerte et services terminés depuis le dernier appel. */
+  signals(): Signal[] {
+    const { events } = this;
+    this.events = [];
+    return events;
+  }
+  /** Un proche a vu l'alerte : la personne le sait aussitôt. */
+  seenBy(personId: string, name: string, now: number): void {
+    const p = this.people.get(personId);
+    if (!p?.alarm || p.alarm.seen.some((x) => x.name === name)) return;
+    p.alarm = { ...p.alarm, seen: [...p.alarm.seen, { name, at: now }] };
+    this.touch(personId);
   }
 
   // Vues
@@ -414,6 +569,7 @@ export class World implements State {
         sponsor: s.sponsor,
         proposals: c.state === 'search' ? proposals(this, c, now) : [],
         fromPrice: Math.max(0, fare(s.route, now) - (s.sponsor?.amount ?? 0)),
+        by: s.by,
       },
       request: r
         ? {
@@ -425,13 +581,14 @@ export class World implements State {
         : null,
       ride: ride && this.rideView(ride, 'client', now),
       last: c.last,
+      alarm: alarmView(c.alarm),
       notice: c.notice,
     };
   }
   private driverView(d: Driver, ride: Ride | null, now: number): DriverView {
     const { direction: open } = d;
     const requests = d.state === 'free' || d.state === 'return' ? requestsFor(this, d) : [];
-    const hint = d.state === 'free' && !requests.length ? this.busiest(d, now) : null;
+    const advice = d.state === 'free' && !requests.length ? coach(this, d, now) : null;
     return {
       role: 'driver',
       state: d.state,
@@ -442,17 +599,20 @@ export class World implements State {
         line: open.track?.line ?? null,
         seenBy: lookingAlong(this, d),
       },
-      hint,
+      advice,
+      going: d.going && { name: d.going.name, at: ll(d.going.at), arrived: !!d.going.arrivedAt },
       requests,
       ride: ride && this.rideView(ride, 'driver', now),
       // Arrondi : une seconde de plus en ligne ne mérite pas un message.
       day: {
         ...d.day,
         onlineS: Math.floor(d.day.onlineS / 60) * 60,
+        streakS: Math.floor(d.day.streakS / 60) * 60,
         emptyM: Math.round(d.day.emptyM / 50) * 50,
         paidM: Math.round(d.day.paidM / 50) * 50,
       },
       last: d.last,
+      alarm: alarmView(d.alarm),
       notice: d.notice,
     };
   }
@@ -467,6 +627,7 @@ export class World implements State {
     const c = this.people.get(ride.clientId);
     const d = this.people.get(ride.driverId) as Driver;
     const other = viewer === 'client' ? d : c;
+    const facts = factsOf(d.profile);
     const close = ride.state === 'arrived' || (ride.state === 'approach' && !!d.at && distanceM(d.at, ride.from) < LIVE.meetM);
     return {
       id: ride.id,
@@ -496,6 +657,10 @@ export class World implements State {
       },
       doorUntil: ride.doorUntil,
       net: viewer === 'driver' ? netOf(ride.price, c?.role === 'client' ? c : null, ride.driverId) : null,
+      guide: ride.guide?.route ?? null,
+      safe: safeView(ride, viewer),
+      carbon: forecast(facts, ride.route.meters, ride.state === 'approach' ? ride.approachTrack.meters : ride.emptyM),
+      drive: facts.score === null ? null : { value: facts.score, class: facts.class },
     };
   }
 
@@ -522,7 +687,15 @@ export class World implements State {
       meters: 0,
       at: {},
       doorUntil: null,
+      emptyM: 0,
+      drivenM: 0,
+      fix: null,
+      offM: 0,
+      guide: null,
+      askedAt: 0,
+      watch: null,
     };
+    d.going = null;
     this.rides.set(ride.id, ride);
     c.requestId = null;
     c.rideId = ride.id;
@@ -569,15 +742,23 @@ export class World implements State {
     const there = (goal: Point, track: Track, offM: number) =>
       (offM < 40 && track.meters - ride.meters < 25) || (distanceM(at, goal) < 35 && track.meters - ride.meters < 120);
     if (ride.state === 'approach') {
+      if (ride.fix) ride.emptyM += distanceM(ride.fix, at);
+      ride.fix = { lat: at.lat, lon: at.lon };
       const hit = ride.approachTrack.nearest([at.lon, at.lat]);
       ride.meters = hit.meters;
       // La voiture a pris un autre chemin : l'approche est recalculée depuis sa position.
       if (hit.offM > 90 && !ride.approach.estimated) this.guide(ride, at);
       else if (there(ride.from, ride.approachTrack, hit.offM)) this.reach(ride, now);
     } else if (ride.state === 'onboard') {
-      const hit = ride.track.nearest([at.lon, at.lat]);
-      ride.meters = hit.meters;
-      if (there(ride.to, ride.track, hit.offM)) this.land(ride, now);
+      if (escort(ride, at, now))
+        this.options.route?.(at, ride.to, (route) => {
+          reroute(ride, route);
+          this.touch(ride.clientId);
+          this.touch(ride.driverId);
+        });
+      lookAfter(ride, at, 0, now);
+      const { track } = current(ride);
+      if (there(ride.to, track, track.nearest([at.lon, at.lat]).offM)) this.land(ride, now);
     }
     this.touch(ride.clientId);
     this.touch(ride.driverId);
@@ -592,13 +773,16 @@ export class World implements State {
     const d = this.people.get(ride.driverId) as Driver;
     d.state = 'ride';
     ride.meters = 0;
+    ride.fix = null;
+    ride.watch = watchOver(ride);
     this.step(ride, 'onboard', now);
     // Le retour qui suivra est annoncé dès maintenant, depuis l'arrivée de cette course.
     this.aim(d);
   }
   private land(ride: Ride, now: number): void {
     const c = this.people.get(ride.clientId) as Client | undefined;
-    ride.meters = ride.track.meters;
+    ride.watch?.arrive((this.people.get(ride.driverId) as Driver | undefined)?.at ?? null, now);
+    ride.meters = current(ride).track.meters;
     if (ride.sponsor) this.spent.set(`${ride.sponsor.id}|${ride.clientId}`, day(now));
     if (!c?.profile.doorCheck) {
       this.close(ride, 'done', now);
@@ -619,7 +803,9 @@ export class World implements State {
     const c = this.people.get(ride.clientId) as Client | undefined;
     const d = this.people.get(ride.driverId) as Driver | undefined;
     const net = netOf(ride.price, c ?? null, ride.driverId);
-    const end = (name: string): RideEnd => ({
+    const facts = d && factsOf(d.profile);
+    const done = state === 'done' && facts;
+    const end = (name: string, side: Role): RideEnd => ({
       id: ride.id,
       state,
       at: now,
@@ -632,10 +818,15 @@ export class World implements State {
       clientPays: Math.max(0, ride.price - (ride.sponsor?.amount ?? 0)),
       net,
       sponsor: ride.sponsor,
+      carbon: done ? receipt(d.profile.car, facts, ride.route.meters, ride.emptyM) : null,
+      points: done ? pointsFor(side, facts, ride.route.meters, ride.kind === 'return') : [],
+      awayM: awayOf(ride, d ?? null),
+      checks: ride.watch?.facts.filter((f) => f.what === 'asked').length ?? 0,
     });
     if (d) {
-      d.last = end(c?.profile.name ?? '');
-      if (state === 'done') {
+      d.last = end(c?.profile.name ?? '', 'driver');
+      if (done) {
+        d.day.leaves += leavesOf(facts, { price: ride.price, net, meters: ride.route.meters + ride.emptyM });
         d.day.net += net;
         d.day.rides++;
         if (ride.kind === 'return') d.day.returns++;
@@ -649,7 +840,7 @@ export class World implements State {
       this.stir(d);
     }
     if (c) {
-      c.last = end(d?.profile.name ?? '');
+      c.last = end(d?.profile.name ?? '', 'client');
       c.rideId = null;
       this.turn(c, 'present', null);
     }
@@ -668,9 +859,29 @@ export class World implements State {
   private step(ride: Ride, state: RideState, now: number, by?: Role): void {
     ride.state = state;
     ride.at[state] = now;
-    const { id, clientId, driverId, kind, from, to, route, price, sponsor, signal } = ride;
-    this.steps.push({ id, state, at: now, clientId, driverId, kind, from, to, route, price, sponsor, signal, by });
+    const { id, clientId, driverId, kind, from, to, route, price, sponsor, signal, watch } = ride;
+    const emptyM = Math.round(ride.emptyM);
     const d = this.people.get(driverId);
+    const over = state === 'done' || state === 'cancelled';
+    const safety =
+      over && watch ? { facts: watch.facts, extraM: watch.extraM, awayM: awayOf(ride, d?.role === 'driver' ? d : null) } : null;
+    this.steps.push({
+      id,
+      state,
+      at: now,
+      clientId,
+      driverId,
+      kind,
+      from,
+      to,
+      route,
+      price,
+      sponsor,
+      signal,
+      by,
+      emptyM,
+      safety,
+    });
     if (d?.role === 'driver') this.settle(d);
     this.touch(clientId);
     this.touch(driverId);
@@ -694,10 +905,24 @@ export class World implements State {
       meters: 0,
       at: { [saved.state]: saved.at },
       doorUntil: saved.state === 'door' ? now + LIVE.door * 1000 : null,
+      drivenM: 0,
+      fix: null,
+      offM: 0,
+      guide: null,
+      askedAt: 0,
+      watch: saved.state === 'onboard' ? watchOver(saved) : null,
     });
     c.rideId = saved.id;
     c.state = 'ride';
-    c.search = { from: saved.from, to: saved.to, route: saved.route, since: now, sponsor: saved.sponsor, refused: new Set() };
+    c.search = {
+      from: saved.from,
+      to: saved.to,
+      route: saved.route,
+      since: now,
+      sponsor: saved.sponsor,
+      refused: new Set(),
+      by: 'price',
+    };
     d.rideId = saved.id;
     d.state = saved.state === 'approach' ? 'approach' : saved.state === 'arrived' ? 'arrived' : 'ride';
     d.veil = { ends: [saved.from, saved.to], until: Number.POSITIVE_INFINITY };
@@ -775,34 +1000,14 @@ export class World implements State {
     const mark = this.options.realm === 'simulation' ? 's-' : '';
     return `${mark}${prefix}${(++this.counter).toString(36)}${Math.floor(this.random() * 2 ** 40).toString(36)}`;
   }
-
-  /**
-   * Secteur où aller attendre : beaucoup de recherches, peu de trajet, peu de confrères déjà sur place.
-   * Le partage par le nombre de confrères évite d'envoyer tout le monde au même endroit.
-   * Une recherche seule ne justifie pas plus de quatre minutes à vide : ce seuil est une hypothèse, à régler sur le terrain.
-   */
-  private busiest(d: Driver, now: number, withinMin = 10): DriverView['hint'] {
-    if (!d.at) return null;
-    if (this.drawn?.now !== now) this.drawn = drawCity(this, now);
-    let best: DriverView['hint'] = null;
-    let top = 0;
-    for (const { at, searching, requesting, free } of this.drawn.hot) {
-      const minutes = this.minutes(d.at, at);
-      if (minutes > withinMin) continue;
-      const others = free.includes(d) ? free.length - 1 : free.length;
-      const need = (searching + 2 * requesting) / (1 + others);
-      const score = need / (4 + minutes);
-      if (score <= top) continue;
-      top = score;
-      best = {
-        at: ll(at),
-        searching: searching + requesting,
-        free: others,
-        minutes: Math.max(1, Math.round(minutes)),
-        worth: need >= (minutes > 4 ? 2 : 1),
-      };
-    }
-    return best;
-  }
 }
+/** L'alerte levée sous contrainte disparaît de l'écran de la personne. Elle reste ouverte pour ses proches. */
+const alarmView = (a: Alarm | null): AlarmView | null =>
+  a && !a.duress ? { id: a.id, level: a.level, at: a.at, seen: a.seen } : null;
+/** Distance entre la voiture et la destination prévue, quand un passager était à bord. */
+const awayOf = (ride: Ride, d: Driver | null) => {
+  if (!ride.watch || !d?.at) return 0;
+  const m = Math.round(distanceM(d.at, ride.to) / 10) * 10;
+  return m > WATCH.elsewhere.offM ? m : 0;
+};
 const day = (now: number) => new Date(now).toISOString().slice(0, 10);

@@ -1,6 +1,8 @@
 import type { Point } from '../domain/geo.ts';
 import { PARAMS } from '../domain/params.ts';
 import { price as fullPrice, sectorFloor, takeRate } from '../domain/pricing.ts';
+import { total } from '../rewards/rules.ts';
+import { factsOf, forecast, leavesOf, pointsFor } from './escort.ts';
 import { cellOf } from './grid.ts';
 import type { DriverRequest, Proposal, RouteInfo } from './protocol.ts';
 import { type Client, type Driver, isLive, LIVE, remaining, type State } from './state.ts';
@@ -44,11 +46,11 @@ export function near(s: State, from: Point, now: number): Driver[] {
 export function proposals(s: State, c: Client, now: number, max: number = LIVE.proposals): Proposal[] {
   const { search } = c;
   if (!search) return [];
-  const { from, to, route, sponsor, refused } = search;
+  const { from, to, route, sponsor, refused, by } = search;
   const full = fare(route, now);
   const list: { rank: number; proposal: Proposal }[] = [];
   for (const d of s.drivers.around(from, s.reachM)) {
-    if (refused.has(d.id) || !isLive(d, now)) continue;
+    if (refused.has(d.id) || !isLive(d, now) || s.apart.has(`${c.id}|${d.id}`)) continue;
     const ride = d.rideId ? s.rides.get(d.rideId) : null;
     // Un chauffeur qui dépose quelqu'un bientôt peut déjà être proposé, s'il a ouvert son retour.
     const landing = !!ride && !!d.direction && (ride.state === 'onboard' || ride.state === 'door');
@@ -61,8 +63,18 @@ export function proposals(s: State, c: Client, now: number, max: number = LIVE.p
     const price = d.direction ? returnFare(full, d.direction.discount, route) : full;
     const known = s.met.has(`${c.id}|${d.id}`);
     const { plate: _, ...car } = d.profile.car;
+    const facts = factsOf(d.profile);
+    // Vingt-deux kilomètres à l'heure en ville : l'attente dit aussi la distance à vide jusqu'au client.
+    const carbon = forecast(facts, route.meters, (s.minutes(start, from) / 60) * 22_000);
+    const usual = price / 100 + wait * 0.6 - (known ? 4 : 0);
     list.push({
-      rank: price / 100 + wait * 0.6 - (known ? 4 : 0),
+      // Le critère choisi passe devant ; le prix et l'attente départagent les voitures équivalentes.
+      rank:
+        by === 'green'
+          ? (carbon.total / Math.max(1, carbon.reference)) * 60 + usual * 0.4
+          : by === 'smooth'
+            ? (100 - (facts.score ?? 50)) * 0.9 + usual * 0.4
+            : usual,
       proposal: {
         driverId: d.id,
         name: d.profile.name,
@@ -74,6 +86,9 @@ export function proposals(s: State, c: Client, now: number, max: number = LIVE.p
         car,
         note: d.profile.note ?? null,
         known,
+        carbon,
+        drive: facts.score === null ? null : { value: facts.score, class: facts.class },
+        points: total(pointsFor('client', facts, route.meters, !!d.direction)),
       },
     });
   }
@@ -81,7 +96,7 @@ export function proposals(s: State, c: Client, now: number, max: number = LIVE.p
   const top = sorted.slice(0, max);
   // Au moins une voiture qui vient exprès, s'il y en a une : le client garde le choix entre prix et délai.
   const direct = sorted.find((p) => p.kind === 'direct');
-  if (direct && max > 1 && top.length && !top.includes(direct)) top[top.length - 1] = direct;
+  if (by === 'price' && direct && max > 1 && top.length && !top.includes(direct)) top[top.length - 1] = direct;
   return top;
 }
 
@@ -107,18 +122,20 @@ export function requestsFor(s: State, d: Driver): DriverRequest[] {
   const home = d.direction?.to ?? d.profile.home ?? null;
   const alone = home ? s.minutes(at, home) : 8;
   const hours = d.day.onlineS / 3600;
+  const facts = factsOf(d.profile);
   const list: DriverRequest[] = [];
   for (const r of s.requests.values()) {
     const mine = r.driverId === d.id;
-    if ((r.driverId && !mine) || d.passed.has(r.id)) continue;
+    if ((r.driverId && !mine) || d.passed.has(r.id) || s.apart.has(`${r.clientId}|${d.id}`)) continue;
     const approach = s.minutes(at, r.from);
     if (!mine && approach > LIVE.maxWaitMin) continue;
     const rideMin = r.route.seconds / 60;
     const tail = home ? s.minutes(r.to, home) : 8;
     const who = s.people.get(r.clientId);
     const net = netOf(r.price, who?.role === 'client' ? who : null, d.id);
-    // Vingt kilomètres à l'heure en ville : le coût d'usage suit les minutes ajoutées.
-    const cost = ((approach + rideMin + tail - alone) / 60) * 20 * LIVE.costPerKm;
+    // Vingt kilomètres à l'heure en ville : le coût d'usage suit les minutes ajoutées, au prix du kilomètre de ce chauffeur.
+    const cost = ((approach + rideMin + tail - alone) / 60) * 20 * facts.costKm;
+    const meters = r.route.meters + (approach / 60) * 20_000;
     list.push({
       id: r.id,
       mine,
@@ -135,6 +152,9 @@ export function requestsFor(s: State, d: Driver): DriverRequest[] {
       extraMin: Math.round(approach + tail - alone),
       hourBefore: Math.round(d.day.net / Math.max(0.25, hours + alone / 60)),
       hourAfter: Math.round((d.day.net + net - cost) / Math.max(0.25, hours + (approach + rideMin + tail) / 60)),
+      leaves: leavesOf(facts, { price: r.price, net, meters }),
+      points: total(pointsFor('driver', facts, r.route.meters, r.proposal?.kind === 'return')),
+      trust: (who?.role === 'client' && who.profile.trust) || null,
       expiresAt: r.expiresAt,
     });
   }

@@ -1,6 +1,10 @@
 import type { Address, Line, Point } from '../domain/geo.ts';
+import type { Happening, Outcome } from '../life/position.ts';
+import type { Alarm, Closing, Level } from '../safe/alarm.ts';
+import type { Fact, Watch } from '../safe/watch.ts';
 import type { Nearby } from './nearby.ts';
 import type {
+  AdviceView,
   ClientView,
   Display,
   DriverView,
@@ -11,6 +15,7 @@ import type {
   RideEnd,
   RideState,
   RouteInfo,
+  SortBy,
   Sponsor,
 } from './protocol.ts';
 import type { Track } from './track.ts';
@@ -47,6 +52,7 @@ export type Person = {
   heading: number | null;
   notice: { id: number; text: string } | null;
   last: RideEnd | null;
+  alarm: Alarm | null;
   /** Rang d'arrivée : il répartit les rafraîchissements dans le temps. */
   slot: number;
 };
@@ -54,7 +60,15 @@ export type Client = Person & {
   role: 'client';
   profile: Extract<Profile, { role: 'client' }>;
   state: ClientView['state'];
-  search: { from: Address; to: Address; route: RouteInfo; since: number; sponsor: Sponsor | null; refused: Set<string> } | null;
+  search: {
+    from: Address;
+    to: Address;
+    route: RouteInfo;
+    since: number;
+    sponsor: Sponsor | null;
+    refused: Set<string>;
+    by: SortBy;
+  } | null;
   requestId: string | null;
   rideId: string | null;
 };
@@ -68,6 +82,14 @@ export type Driver = Person & {
   trail: Fix[];
   passed: Set<string>;
   day: DriverView['day'];
+  /** Début du service en cours et compteurs déjà portés au carnet de bord. */
+  shift: { since: number; onlineS: number; emptyM: number; paidM: number; rides: number } | null;
+  /** Repos en cours, en secondes. Quinze minutes effacent la fatigue comptée. */
+  restS: number;
+  advice: { at: number; view: AdviceView } | null;
+  /** Secteur conseillé vers lequel le chauffeur se dirige. */
+  going: { name: string; at: Point; promised: number; since: number; arrivedAt: number | null } | null;
+  outcomes: Outcome[];
   /** Adresses de la course en cours, ou de la dernière : la voiture n'y est pas montrée. */
   veil: { ends: Point[]; until: number } | null;
 };
@@ -112,6 +134,15 @@ export type Ride = {
   meters: number;
   at: Partial<Record<RideState, number>>;
   doorUntil: number | null;
+  /** Kilomètres à vide jusqu'au client, puis distance faite avec lui. */
+  emptyM: number;
+  drivenM: number;
+  fix: Point | null;
+  /** Écart au trajet prévu, itinéraire de remplacement et dernier recalcul demandé. */
+  offM: number;
+  guide: { route: RouteInfo; track: Track } | null;
+  askedAt: number;
+  watch: Watch | null;
 };
 /** Étape franchie par une course. L'hôte l'enregistre avant de l'annoncer. */
 export type RideStep = {
@@ -129,7 +160,33 @@ export type RideStep = {
   signal: number;
   /** Qui a annulé, pour prévenir l'autre. */
   by?: 'client' | 'driver';
+  emptyM: number;
+  /** Vérifications de la course, et distance entre la descente et la destination. */
+  safety: { facts: Fact[]; extraM: number; awayM: number } | null;
 };
+/** Événement qui n'est pas une étape de course : alerte, levée d'alerte, service terminé. L'hôte l'enregistre. */
+export type Signal =
+  | {
+      t: 'alarm';
+      id: string;
+      personId: string;
+      role: 'client' | 'driver';
+      rideId: string | null;
+      level: Level;
+      place: Point | null;
+      at: number;
+    }
+  | { t: 'calm'; id: string; personId: string; how: Closing; at: number }
+  | {
+      t: 'shift';
+      driverId: string;
+      startedAt: number;
+      endedAt: number;
+      onlineS: number;
+      paidM: number;
+      emptyM: number;
+      rides: number;
+    };
 
 export type WorldOptions = {
   realm: Realm;
@@ -144,6 +201,8 @@ export type WorldOptions = {
   /** Identifiant d'une course ou d'une demande. Sur un serveur, celui de la base. */
   id?: () => string;
   places?: Place[];
+  /** Sorties de spectacle, arrivées de trains : ce qui va remplir un secteur. Donné par une source ouverte, ou par la simulation. */
+  happenings?: Happening[];
 };
 
 /** Ce que les règles lisent : personnes, demandes, courses. Une seule source, dans la mémoire de l'hôte. */
@@ -153,6 +212,7 @@ export type State = {
   readonly requests: Map<string, Request>;
   readonly rides: Map<string, Ride>;
   readonly met: Set<string>;
+  readonly apart: Set<string>;
   /** Chauffeurs, rangés au point d'où ils repartiront. */
   readonly drivers: Nearby<Driver>;
   /** Clients en recherche, rangés à leur lieu de départ. */
@@ -170,6 +230,6 @@ export function remaining(ride: Ride): number {
   const left = (route: RouteInfo, track: Track) =>
     (route.seconds * Math.max(0, 1 - ride.meters / Math.max(1, track.meters))) / 60;
   if (ride.state === 'approach') return left(ride.approach, ride.approachTrack);
-  if (ride.state === 'onboard') return left(ride.route, ride.track);
+  if (ride.state === 'onboard') return ride.guide ? left(ride.guide.route, ride.guide.track) : left(ride.route, ride.track);
   return ride.state === 'arrived' ? ride.route.seconds / 60 : 0;
 }

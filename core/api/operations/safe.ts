@@ -1,6 +1,6 @@
 import { addMonths, HOUR, iso, ms } from '../../domain/time.ts';
 import { CATEGORIES, type Category, canMove, type IncidentStatus, KEEP, PROCEDURES } from '../../safe/incidents.ts';
-import { SHARE_AFTER_MS } from '../../safe/share.ts';
+import { SHARE_AFTER_MS, snapshotOf } from '../../safe/share.ts';
 import type { Row } from '../../store/schema.ts';
 import { fail } from '../errors.ts';
 import { audit, must, notify, notifyOperators, type Ride } from '../lib.ts';
@@ -94,6 +94,27 @@ export const safeOps = {
       return { revoked: true };
     },
   }),
+  'safe.watch': op({
+    method: 'GET',
+    path: '/v1/public/shares/{id}',
+    role: 'public',
+    tag: 'Protection',
+    summary: 'Course partagée, vue par un proche : trajet, voiture, prénom du chauffeur, progression et heure d’arrivée.',
+    input: s.obj({ id: s.text({ min: 40, max: 80 }) }),
+    run: async (ctx, i) => {
+      const share = await openShare(ctx, i.id);
+      const ride = await must(ctx, 'ride', share.rideId);
+      const live = ctx.ports.live?.follow(share.accountId) ?? null;
+      const now = live && live.ride.id === ride.id ? snapshotOf({ realm: 'real', ...live }) : null;
+      const who = await ctx.tx.get('account', share.accountId);
+      return {
+        for: share.name,
+        who: who?.firstName ?? '',
+        now,
+        ended: ['completed', 'cancelled', 'noshow', 'taxi'].includes(ride.status) ? ride.status : null,
+      };
+    },
+  }),
   'safe.seen': op({
     method: 'POST',
     path: '/v1/public/shares/{id}/seen',
@@ -112,6 +133,7 @@ export const safeOps = {
       );
       if (open && !open.seen.some((x: { name: string }) => x.name === share.name))
         await ctx.tx.update('alarm', open.id, { seen: [...open.seen, { name: share.name, at: ctx.now }] });
+      ctx.ports.live?.seen(share.accountId, share.name);
       ctx.events.push({ accountId: share.accountId, kind: 'share', rideId: share.rideId });
       return { name: share.name, rideId: share.rideId };
     },

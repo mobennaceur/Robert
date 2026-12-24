@@ -535,38 +535,205 @@ test('une demande publiée survit à l’écran verrouillé si une notification 
   }
 });
 
-test('la suggestion de position tient compte des confrères déjà sur place', () => {
-  const w = city();
-  // Deux secteurs aussi demandés, à égale distance du chauffeur ; un seul a déjà des voitures.
-  const spot = { lat: 48.86, lon: 2.35 };
-  const east = { ...spot, lon: spot.lon + 0.022 };
-  const west = { ...spot, lon: spot.lon - 0.022 };
-  w.driver('d1', spot);
-  for (const [i, at] of [east, east, west, west].entries()) {
-    w.client(`c${i}`, at);
-    w.search(`c${i}`, { label: 'Départ', ...at }, CLICHY);
+/** Plusieurs personnes cherchent, puis demandent une voiture au même endroit. */
+const crowd = (w: ReturnType<typeof city>, at: Point, n: number, tag = 'x') => {
+  for (let i = 0; i < n; i++) {
+    w.client(`${tag}${i}`, at);
+    w.search(`${tag}${i}`, { label: 'Départ', ...at }, CLICHY);
   }
+};
+
+test('le conseil de position compare deux secteurs, confrères déjà sur place compris, et donne ses raisons', () => {
+  const w = city();
+  const spot = { lat: 48.86, lon: 2.35 };
+  const east = { ...spot, lon: spot.lon + 0.024 };
+  const west = { ...spot, lon: spot.lon - 0.024 };
+  w.driver('d1', spot);
+  crowd(w, east, 18, 'e');
+  crowd(w, west, 18, 'o');
   w.driver('d2', east, { ...nadia, name: 'Karim' } as Profile);
   w.driver('d3', east, { ...nadia, name: 'Sam' } as Profile);
   w.pass(1);
-  const { hint } = w.d('d1');
-  assert.ok(hint && hint.at[0] < spot.lon, 'le secteur sans voiture est proposé');
-  assert.deepEqual([hint.searching, hint.free], [2, 0]);
+  const { advice } = w.d('d1');
+  assert.ok(advice?.move && advice.best.at[0] < spot.lon, 'le secteur sans voiture est proposé');
+  assert.deepEqual([advice.best.looks, advice.best.free], [18, 0]);
+  assert.ok(advice.gain >= 200 && advice.best.perHour > advice.stay.perHour);
+  assert.ok(
+    advice.others.some((o) => o.free === 2),
+    'l’autre secteur est montré avec ses confrères',
+  );
 });
 
-test('un trajet à vide n’est conseillé que s’il se justifie', () => {
-  const w = city();
+test('une recherche isolée ne fait bouger personne, une sortie de spectacle si', () => {
   const spot = { lat: 48.86, lon: 2.35 };
-  const far = { ...spot, lon: spot.lon + 0.026 };
+  const hall = { ...spot, lon: spot.lon + 0.026 };
+  const w = city();
   w.driver('d1', spot);
-  w.client('c1', far);
-  w.search('c1', { label: 'Départ', ...far }, CLICHY);
+  crowd(w, hall, 1);
   w.pass(1);
-  assert.deepEqual([w.d('d1').hint?.searching, w.d('d1').hint?.worth], [1, false]);
-  w.client('c2', far);
-  w.search('c2', { label: 'Départ', ...far }, CLICHY);
-  w.pass(1);
-  assert.deepEqual([w.d('d1').hint?.searching, w.d('d1').hint?.worth], [2, true]);
+  assert.equal(w.d('d1').advice?.move, false);
+  const show = {
+    id: 'v1',
+    kind: 'show' as const,
+    name: 'Concert',
+    at: hall,
+    from: T0 + 5 * 60_000,
+    to: T0 + 35 * 60_000,
+    people: 1_500,
+    source: 'essai',
+  };
+  const v = city({ happenings: [show] });
+  v.driver('d1', spot);
+  v.pass(1);
+  const { advice } = v.d('d1');
+  assert.ok(advice?.move);
+  assert.equal(advice.best.happening?.name, 'Concert');
+  // Le conseil suivi est jugé : l'attente annoncée, puis celle qui a été constatée.
+  v.ok('d1', { kind: 'follow' });
+  assert.equal(v.d('d1').going?.arrived, false);
+  v.drive('d1', straight(spot, hall));
+  assert.equal(v.d('d1').going?.arrived, true);
+  v.pass(240, { d1: hall });
+  v.client('c1', hall);
+  v.search('c1', { label: 'Sortie', ...hall }, CLICHY);
+  v.ok('c1', { kind: 'request', driverId: 'd1' });
+  assert.equal(v.d('d1').going, null);
+  v.ok('c1', { kind: 'cancel' });
+  v.pass(50, { d1: hall });
+  const { record } = v.d('d1').advice ?? {};
+  assert.deepEqual([record?.followed, record?.promised], [1, advice.best.waitMin]);
+  assert.ok(record && record.found >= 4 && record.found <= 5, `${record?.found} minutes constatées`);
+});
+
+const greener = (name: string, grams: [number, number], score: number | null): Profile => ({
+  ...(nadia as Extract<Profile, { role: 'driver' }>),
+  name,
+  car: { ...car, electric: grams[0] === 0 },
+  facts: { grams, score, class: score && score > 85 ? 'expert' : null, green: 'gold', costKm: 12, social: 0.2 },
+});
+
+test('le client trie par prix, par émissions ou par conduite, et chaque proposition porte les trois', () => {
+  const w = city();
+  w.client('c1');
+  w.driver('d1', { lat: 48.8785, lon: 2.341 }, greener('Diesel proche', [150, 40], 95));
+  w.driver('d2', { lat: 48.872, lon: 2.352 }, greener('Électrique', [0, 10], 62));
+  w.search('c1');
+  const first = (by: 'price' | 'green' | 'smooth') => {
+    w.ok('c1', { kind: 'sort', by });
+    assert.equal(w.c('c1').search?.by, by);
+    return w.c('c1').search?.proposals[0].name;
+  };
+  assert.deepEqual([first('price'), first('green'), first('smooth')], ['Diesel proche', 'Électrique', 'Diesel proche']);
+  const [a, b] = [...(w.c('c1').search?.proposals ?? [])].sort((x, y) => x.carbon.total - y.carbon.total);
+  assert.equal(a.carbon.direct, 0);
+  assert.ok(b.carbon.total > 10 * a.carbon.total && a.points > b.points);
+  assert.equal(a.drive?.value, 62);
+  assert.ok(!JSON.stringify(w.c('c1')).includes('GK-482-RB'), 'la plaque attend la réservation');
+});
+
+/** Met Camille à bord de la voiture de Nadia, prête à rouler vers la place d'Italie. */
+function aboard(options: Partial<WorldOptions> = {}) {
+  const w = city(options);
+  w.client('c1');
+  w.driver('d1', { lat: 48.8785, lon: 2.341 });
+  w.search('c1');
+  w.ok('c1', { kind: 'request', driverId: 'd1' });
+  w.ok('d1', { kind: 'take', requestId: w.d('d1').requests[0].id });
+  w.drive('d1', straight({ lat: 48.8785, lon: 2.341 }, MARTYRS), 20);
+  w.ok('c1', { kind: 'aboard' });
+  return w;
+}
+
+test('un détour est vu, chiffré et recalculé ; le prix ne change pas', () => {
+  const w = aboard();
+  const price = w.c('c1').ride?.price;
+  const west = { lat: 48.872, lon: 2.3 };
+  w.drive('d1', straight(MARTYRS, west));
+  const ride = w.c('c1').ride;
+  assert.ok(ride?.guide, 'un nouvel itinéraire part de la position de la voiture');
+  assert.ok((ride?.safe.extraM ?? 0) > 1_000, `${ride?.safe.extraM} m de plus`);
+  assert.equal(ride?.safe.check?.kind, 'detour');
+  assert.equal(ride?.price, price);
+  // Le chauffeur explique, le passager lit et confirme.
+  const check = ride?.safe.check?.id as string;
+  w.ok('d1', { kind: 'explain', check, why: 'works' });
+  assert.equal(w.c('c1').ride?.safe.check?.driver, 'works');
+  w.no('d1', { kind: 'answer', check, says: 'fine' }, /objet/);
+  w.ok('c1', { kind: 'answer', check, says: 'fine' });
+  assert.equal(w.c('c1').ride?.safe.check, null);
+});
+
+test('l’inquiétude du passager et son alerte ne se voient jamais sur l’écran du chauffeur', () => {
+  const w = aboard();
+  const half = { lat: 48.86, lon: 2.3465 };
+  w.drive('d1', straight(MARTYRS, half));
+  w.pass(LIVE.stale + 260, { d1: half });
+  const check = w.c('c1').ride?.safe.check;
+  assert.equal(check?.kind, 'stop');
+  w.ok('c1', { kind: 'answer', check: check?.id as string, says: 'worried' });
+  assert.equal(w.c('c1').ride?.safe.check?.stage, 'worried');
+  assert.equal(w.d('d1').ride?.safe.check?.stage, 'asked');
+  w.ok('c1', { kind: 'alarm', level: 'danger' });
+  assert.equal(w.c('c1').alarm?.level, 'danger');
+  assert.equal(w.d('d1').alarm, null);
+  assert.ok(!/worried|danger/.test(JSON.stringify(w.d('d1'))));
+  const [signal] = w.world.signals();
+  assert.ok(signal.t === 'alarm' && signal.rideId && signal.place, 'la position part avec l’alerte');
+  w.world.seenBy('c1', 'Sofia', w.now);
+  assert.equal(w.c('c1').alarm?.seen[0].name, 'Sofia');
+  // Sous contrainte, l'écran se referme mais l'alerte reste ouverte pour les proches.
+  w.ok('c1', { kind: 'calm', how: 'duress' });
+  assert.equal(w.c('c1').alarm, null);
+  assert.equal(w.world.people.get('c1')?.alarm?.duress, true);
+});
+
+test('une descente loin de la destination est notée au bilan, avec les vérifications de la course', () => {
+  const w = aboard();
+  w.drive('d1', straight(MARTYRS, { lat: 48.862, lon: 2.346 }));
+  w.world.journal();
+  w.ok('d1', { kind: 'finish' });
+  const end = w.c('c1').last;
+  assert.ok((end?.awayM ?? 0) > 3_000, `${end?.awayM} m`);
+  assert.ok(end?.carbon && end.carbon.emptyM > 0 && end.carbon.direct === 0);
+  assert.ok(end.points.some((p) => p.reason === 'zero'));
+  const done = w.world.journal().find((s) => s.state === 'done');
+  assert.equal(done?.safety?.awayM, end.awayM);
+  assert.ok((done?.emptyM ?? 0) > 0);
+});
+
+test('deux personnes séparées par un incident ne se rencontrent plus', () => {
+  const w = city();
+  w.world.apart.add('c1|d1');
+  w.client('c1');
+  w.driver('d1', { lat: 48.8785, lon: 2.341 });
+  w.search('c1');
+  assert.equal(w.c('c1').search?.proposals.length, 0);
+  w.ok('c1', { kind: 'request' });
+  assert.equal(w.d('d1').requests.length, 0);
+});
+
+test('le service terminé rejoint le carnet de bord, et une vraie pause efface la fatigue', () => {
+  const w = city();
+  const at = { lat: 48.8785, lon: 2.341 };
+  w.driver('d1', at);
+  w.pass(900, { d1: at });
+  assert.equal(w.d('d1').day.streakS, 900);
+  w.ok('d1', { kind: 'pause' });
+  const shifts = w.world.signals().filter((s) => s.t === 'shift');
+  assert.equal(
+    shifts.reduce((t, s) => t + s.onlineS, 0),
+    900,
+  );
+  const rest = (minutes: number) => {
+    for (let i = 0; i < minutes * 2; i++) {
+      w.world.alive('d1', w.now);
+      w.pass(30);
+    }
+  };
+  rest(10);
+  assert.equal(w.d('d1').day.streakS, 900, 'dix minutes ne reposent pas');
+  rest(6);
+  assert.equal(w.d('d1').day.streakS, 0);
 });
 
 test('une annulation dit qui l’a décidée, pour prévenir l’autre', () => {

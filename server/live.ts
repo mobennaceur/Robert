@@ -3,7 +3,8 @@ import type { Socket } from 'node:net';
 import { type WebSocket, WebSocketServer } from 'ws';
 import { AppError } from '../core/api/errors.ts';
 import type { Platform } from '../core/api/index.ts';
-import { livePerson, livePlaces, metBefore, openSteps, recordStep } from '../core/api/live.ts';
+import { livePerson, livePlaces, metBefore, openSteps, recordSignal, recordStep } from '../core/api/live.ts';
+import { apartFrom } from '../core/api/operations/safe.ts';
 import type { Point, Route } from '../core/domain/geo.ts';
 import { readMessage } from '../core/live/check.ts';
 import { Host, type Known } from '../core/live/host.ts';
@@ -47,19 +48,23 @@ export async function openLive(deps: { server: Server; platform: Platform; confi
   });
   const host = new Host(world, {
     route: async (a: Point, b: Point) => info(await geo.route(a, b)),
-    save: async (steps) => {
+    save: async (steps, signals) => {
+      // Une alerte d'abord : elle ne doit attendre aucune écriture.
+      for (const signal of signals) await platform.work(null, (ctx) => recordSignal(ctx, signal));
       // Une étape après l'autre, dans l'ordre : la base raconte la même course que les téléphones.
       for (const step of steps) await platform.work(null, (ctx) => recordStep(ctx, step));
     },
     identify: async (hello): Promise<Known | string> => {
       try {
         const { id } = await platform.run('me', {}, { token: hello.session });
-        const { person, met } = await platform.work(id, async (ctx) => ({
+        const { person, met, apart } = await platform.work(id, async (ctx) => ({
           person: await livePerson(ctx, hello.profile),
           met: hello.profile.role === 'client' ? await metBefore(ctx, id) : [],
+          apart: await apartFrom(ctx, id),
         }));
         if (typeof person === 'string') return person;
         for (const pair of met) world.met.add(pair);
+        for (const pair of apart) world.apart.add(pair);
         return { id, profile: person };
       } catch (error) {
         if (error instanceof AppError && error.code === 'auth_required') return 'Votre session a expiré. Reconnectez-vous.';
@@ -69,6 +74,16 @@ export async function openLive(deps: { server: Server; platform: Platform; confi
     },
     log: (level, message, data) => log(level, message, data),
   });
+
+  // Le lien remis à un proche lit la course ici, en mémoire : aucune position n'est écrite en base.
+  platform.ports.live = {
+    follow: (accountId) => {
+      const me = world.me(accountId, host.now());
+      const p = world.people.get(accountId);
+      return me?.ride && p ? { now: host.now(), ride: me.ride, alarm: p.alarm, profile: p.profile } : null;
+    },
+    seen: (accountId, name) => world.seenBy(accountId, name, host.now()),
+  };
 
   const saved = await platform.work(null, openSteps);
   for (const { step, client, driver } of saved) world.resume(step, client, driver, host.now());

@@ -81,3 +81,17 @@ export function findPlaces(text: string, max = 6): Address[] {
   if (!words.length) return [];
   return [...PLACES, ...GATES].filter((p) => words.every((w) => plain(p.label).includes(w))).slice(0, max);
 }
+
+/** Secteur en clair : le lieu connu le plus proche, ou une direction quand aucun n'est voisin. */
+export function nearestPlace(p: { lat: number; lon: number }): string {
+  let best = PLACES[0];
+  let top = Number.POSITIVE_INFINITY;
+  for (const x of [...PLACES, ...GATES]) {
+    const d = Math.hypot((x.lon - p.lon) * 73_200, (x.lat - p.lat) * 111_320);
+    if (d < top) {
+      top = d;
+      best = x;
+    }
+  }
+  return top < 2_500 ? best.label : 'Ce secteur';
+}

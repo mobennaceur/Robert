@@ -1,7 +1,7 @@
 import type { Line } from '../domain/geo.ts';
 import type { LngLat } from '../live/grid.ts';
-import type { RideState } from '../live/protocol.ts';
-import type { Level } from './alarm.ts';
+import type { Profile, RideState, RideView } from '../live/protocol.ts';
+import type { Alarm, Level } from './alarm.ts';
 import type { Anomaly, CheckStage, Reason } from './watch.ts';
 
 /**
@@ -34,6 +34,46 @@ export type Snapshot = {
   /** Course terminée : la page le dit, puis cesse de suivre. */
   over: { state: 'done' | 'cancelled'; at: number } | null;
 };
+const short = (label: string) => label.split(',')[0];
+/** Photographie d'une course pour un proche. Le téléphone et le serveur la prennent de la même façon. */
+export function snapshotOf(o: {
+  realm: Snapshot['realm'];
+  now: number;
+  ride: RideView;
+  alarm: Alarm | null;
+  profile: Profile;
+}): Snapshot {
+  const { ride: r, profile: p, alarm, now } = o;
+  const mine = p.role === 'driver' ? p.car : null;
+  const car = mine ?? r.other.car;
+  const moving = r.state === 'onboard' || r.state === 'approach';
+  const left = r.state === 'approach' || r.state === 'arrived' ? r.route.seconds * 1000 : 0;
+  const { check } = r.safe;
+  return {
+    v: 1,
+    realm: o.realm,
+    now,
+    who: p.name,
+    role: p.role,
+    state: r.state,
+    from: short(r.from.label),
+    to: short(r.to.label),
+    goal: [r.to.lon, r.to.lat],
+    plan: r.route.line,
+    guide: r.guide?.line ?? null,
+    car: r.car,
+    minutes: r.minutes,
+    end: now + (moving ? r.minutes * 60_000 : 0) + left,
+    extraM: r.safe.extraM,
+    driver: mine ? p.name : r.other.name,
+    model: car ? `${car.model} ${car.color}`.trim() : '',
+    plate: car?.plate ?? '',
+    check: check && { kind: check.kind, stage: check.stage, minutes: check.minutes, driver: check.driver },
+    alarm: alarm && { level: alarm.level, at: alarm.at, duress: alarm.duress },
+    over: r.state === 'done' || r.state === 'cancelled' ? { state: r.state, at: now } : null,
+  };
+}
+
 /** Ce qu'un proche peut renvoyer : il suit, ou il a vu l'alerte. */
 export type FromRelative = { t: 'hello' | 'seen'; name: string };
 

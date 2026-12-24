@@ -1,4 +1,6 @@
 import type { Address } from '../domain/geo.ts';
+import { ENERGIES } from '../domain/params.ts';
+import { REASONS } from '../safe/watch.ts';
 import type { LngLat } from './grid.ts';
 import type { Order, Profile, ToServer } from './protocol.ts';
 
@@ -50,10 +52,27 @@ function profile(v: unknown): Profile | null {
   const note = maybe(v.note, (t) => text(t, 60));
   const home = maybe(v.home, address);
   if (!model || !color || !plate || !seats || note === null || home === null) return null;
-  // Le statut de taxi n'est jamais déclaré par le téléphone : il se vérifie.
-  return { role: 'driver', name, phone: tel, note, home, car: { model, color, plate, seats, electric: car.electric === true } };
+  const energy = maybe(car.energy, (e) => oneOf(e, ENERGIES));
+  if (energy === null) return null;
+  // Le statut de taxi, le score et les coûts ne sont jamais déclarés par le téléphone : ils se vérifient ou se calculent.
+  const electric = energy ? energy === 'electric' : car.electric === true;
+  return {
+    role: 'driver',
+    name,
+    phone: tel,
+    note,
+    home,
+    car: { model, color, plate, seats, electric, ...(energy && { energy }) },
+  };
 }
 
+const REPLIES = {
+  says: ['fine', 'worried'],
+  level: ['watch', 'danger'],
+  how: ['mistake', 'safe', 'duress'],
+  by: ['price', 'green', 'smooth'],
+} as const;
+const oneOf = <T extends string>(v: unknown, list: readonly T[]): T | null => (list.includes(v as T) ? (v as T) : null);
 const PLAIN = new Set([
   'forget',
   'cancel',
@@ -66,6 +85,7 @@ const PLAIN = new Set([
   'here',
   'start',
   'finish',
+  'follow',
 ]);
 export function readOrder(v: unknown): Order | null {
   if (!isObject(v) || typeof v.kind !== 'string') return null;
@@ -83,6 +103,26 @@ export function readOrder(v: unknown): Order | null {
   if (v.kind === 'take' || v.kind === 'pass') {
     const requestId = id(v.requestId);
     return requestId ? { kind: v.kind, requestId } : null;
+  }
+  if (v.kind === 'sort') {
+    const by = oneOf(v.by, REPLIES.by);
+    return by && { kind: 'sort', by };
+  }
+  if (v.kind === 'alarm') {
+    const level = oneOf(v.level, REPLIES.level);
+    return level && { kind: 'alarm', level };
+  }
+  if (v.kind === 'calm') {
+    const how = oneOf(v.how, REPLIES.how);
+    return how && { kind: 'calm', how };
+  }
+  if (v.kind === 'answer') {
+    const [check, says] = [id(v.check), oneOf(v.says, REPLIES.says)];
+    return check && says ? { kind: 'answer', check, says } : null;
+  }
+  if (v.kind === 'explain') {
+    const [check, why] = [id(v.check), oneOf(v.why, REASONS)];
+    return check && why ? { kind: 'explain', check, why } : null;
   }
   if (v.kind === 'openReturn') {
     const to = address(v.to);
@@ -121,6 +161,12 @@ export function readMessage(raw: string): ToServer | null {
     )
       return null;
     return { t: 'frame', tiles: v.tiles as string[] };
+  }
+  if (v.t === 'call') {
+    // L'entrée d'une opération est vérifiée par son propre schéma, le même que pour l'API.
+    const n = id(v.n);
+    const name = typeof v.name === 'string' && /^[a-zA-Z.]{1,40}$/.test(v.name) ? v.name : null;
+    return n && name ? { t: 'call', n, name, input: v.input } : null;
   }
   if (v.t === 'order') {
     const n = id(v.n);

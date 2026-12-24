@@ -1,4 +1,6 @@
 import type { Address, Point, Route } from './domain/geo.ts';
+import type { Profile, RideView } from './live/protocol.ts';
+import type { Alarm } from './safe/alarm.ts';
 
 /** Tout ce que le moteur demande au monde extérieur. Chaque élément se remplace sans toucher au reste. */
 export interface Ports {
@@ -10,8 +12,22 @@ export interface Ports {
   verify(password: string, hash: string): Promise<boolean>;
   geo: Geo;
   sights: Sights;
+  /** Course en cours d'une personne, lue en mémoire. Absent quand l'hôte ne tient pas de carte en direct. */
+  live?: LivePort;
+  /** Passerelle SMS. Absente, les messages partent du téléphone de la personne, et l'application le dit. */
+  sms?: SmsPort;
   emit(event: AppEvent): void;
   log(level: 'info' | 'warn' | 'error', message: string, data?: Record<string, unknown>): void;
+}
+
+export type Followed = { now: number; ride: RideView; alarm: Alarm | null; profile: Profile };
+export interface LivePort {
+  follow(accountId: string): Followed | null;
+  seen(accountId: string, name: string): void;
+}
+/** Envoi d'un SMS par un prestataire. Aucun n'est branché : l'adaptateur s'écrit avec la clé du compte choisi. */
+export interface SmsPort {
+  send(to: string, text: string): Promise<void>;
 }
 
 export interface Geo {
