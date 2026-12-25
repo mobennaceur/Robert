@@ -53,7 +53,7 @@ Le bord supérieur du panneau est lui aussi un ruban. Il s'allume à mesure que 
 
 ![À bord, porte fermée, lieu partenaire](images/v2/client-2.webp)
 
-**À bord**, la caméra passe derrière la voiture. Le panneau raconte ce que l'on voit à droite ou à gauche, quand Wikipédia connaît un lieu sur la route. Les articles sur un accident, un crime ou un décès sont écartés.
+**À bord**, la caméra passe derrière la voiture. Le panneau raconte ce que l'on voit à droite ou à gauche, quand Wikipédia connaît un lieu sur la route. Chaque étape du trajet donne un lieu, le plus parlant ; stations, simples rues, accidents, crimes et décès sont écartés.
 
 **À l'arrivée**, le chauffeur attend la confirmation que la porte est fermée.
 

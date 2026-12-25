@@ -15,13 +15,14 @@ function stops(ride: RideView): Promise<Stop[]> {
   let found = cache.get(ride.id);
   if (!found) {
     const track = new Track(ride.route.line);
-    const every = Math.max(700, track.meters / 9);
+    // Six points au plus : le trajet est couvert, et Wikipédia n'est pas sollicitée davantage.
+    const every = Math.max(900, track.meters / 6);
     const points: Point[] = [];
     for (let m = every / 2; m < track.meters; m += every) {
       const [lon, lat] = track.at(m);
       points.push({ lon, lat });
     }
-    found = wikipedia.around(points, 320).then((list) =>
+    found = wikipedia.around(points, 400).then((list) =>
       list
         .map((s) => {
           const hit = track.nearest([s.lon, s.lat]);

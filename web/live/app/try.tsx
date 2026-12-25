@@ -8,7 +8,7 @@ import { carbon } from '../ui/names.ts';
 import { Head } from '../ui/parts.tsx';
 import { Part } from '../ui/plots.tsx';
 import { clock, euros, kilometers } from '../ui/words.ts';
-import { openLife } from './life.tsx';
+import { openLife } from './brief.tsx';
 import { Troubles } from './safe.tsx';
 
 /**

@@ -11,6 +11,7 @@ import { carbon, gains } from '../ui/names.ts';
 import { Head, Slide, secondsTo, useNow } from '../ui/parts.tsx';
 import { clock, initial, kilometers, lasting, minutes, plural, round, sentence } from '../ui/words.ts';
 import { Advice, Fatigue } from './advice.tsx';
+import { Brief } from './brief.tsx';
 import { closed, Reach, ShareLine, Stale } from './client.tsx';
 import { demand, openRequest } from './picture.ts';
 import { dayBook } from './trips.tsx';
@@ -34,6 +35,7 @@ function Off({ d }: { d: DriverView | null }) {
       <Act tone="froid" onClick={() => goOnline()}>
         Me mettre en ligne
       </Act>
+      <Brief />
       <div class="actions">
         {h && (
           <button type="button" class="calme" onClick={() => show({ name: 'return' })}>

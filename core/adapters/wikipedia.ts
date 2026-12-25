@@ -24,6 +24,9 @@ const url = (p: Point, radius: number) =>
 
 // Les gares, stations et voies n'intéressent pas un passager : elles sont écartées.
 const DULL = /^(gare|station|ligne|rue|boulevard|avenue|autoroute|canton|arrondissement|liste|quartier|lycée|collège)\b/i;
+// Leur première phrase les trahit aussi quand le titre ne dit rien : « La place Kossuth est une voie du 9e arrondissement ».
+const PLAIN =
+  /(?<!\p{L})est (une?|la|le) (ancienne? )?(station|gare|voie|rue|impasse|ligne|société|entreprise|agence|circonscription|ambassade|représentation diplomatique)(?!\p{L})/iu;
 
 // On regarde la ville pour le plaisir, parfois avec un enfant. Accidents, crimes et deuils ne sont pas racontés au passager,
 // même quand ils ont marqué le lieu.
@@ -46,26 +49,35 @@ export const makeWikipedia = (agent?: string): Sights => ({
         return (await r.json()) as any;
       }),
     );
-    const out = new Map<string, Sight & { order: number }>();
+    // Chaque point garde sa part : sans cela, les premières rues du trajet prenaient toute la place.
+    const share = Math.max(1, Math.floor(8 / points.length));
+    const taken = new Map<string, Sight>();
     answers.forEach((a, i) => {
       if (a.status !== 'fulfilled') return;
+      const here: { sight: Sight; worth: number; away: number }[] = [];
       for (const page of Object.values<any>(a.value.query?.pages ?? {})) {
         const c = page.coordinates?.[0];
-        if (!c || !page.extract || DULL.test(page.title) || sad(page.title, page.extract) || out.has(page.title)) continue;
-        out.set(page.title, {
-          title: page.title,
-          text: String(page.extract).trim(),
-          url: page.fullurl,
-          image: page.thumbnail?.source ?? null,
-          lat: c.lat,
-          lon: c.lon,
-          order: i * 100_000 + distanceM(points[i], { lat: c.lat, lon: c.lon }),
+        const text = String(page.extract ?? '').trim();
+        if (!c || !text || taken.has(page.fullurl) || DULL.test(page.title) || PLAIN.test(text) || sad(page.title, text))
+          continue;
+        here.push({
+          sight: {
+            // « Hôtel Thellusson (Paris) » : la précision entre parenthèses sert à l'encyclopédie, pas à l'oreille.
+            title: String(page.title).replace(/ \([^()]*\)$/, ''),
+            text,
+            url: page.fullurl,
+            image: page.thumbnail?.source ?? null,
+            lat: c.lat,
+            lon: c.lon,
+          },
+          // Un lieu photographié et décrit en deux vraies phrases passe devant.
+          worth: (page.thumbnail ? 2 : 0) + Math.min(2, text.length / 160),
+          away: distanceM(points[i], { lat: c.lat, lon: c.lon }),
         });
       }
+      here.sort((x, y) => y.worth - x.worth || x.away - y.away);
+      for (const { sight } of here.slice(0, share).sort((x, y) => x.away - y.away)) taken.set(sight.url, sight);
     });
-    return [...out.values()]
-      .sort((a, b) => a.order - b.order)
-      .slice(0, 8)
-      .map(({ order: _o, ...s }) => s);
+    return [...taken.values()];
   },
 });

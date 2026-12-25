@@ -205,6 +205,15 @@ class Pillars(Case):
 
     def test_a_driver_measures_contests_and_spends(self):
         p = self.city('driver')
+        # Avant même de rouler : ce que laisse une heure, et l'échéance qui presse. Chaque ligne ouvre son détail.
+        brief = p.page.locator('.panneau .rangs .rang')
+        expect(brief.first).to_contain_text(re.compile(r'laisse une heure.*une fois tout payé.*\d+,\d\d', re.S))
+        hour = brief.first.locator('b').inner_text()
+        brief.nth(1).click()
+        expect(p.page.locator('.panneau')).to_contain_text('Un rappel arrive un mois avant')
+        self.pillar(p, 'Route')
+        brief.first.click()
+        expect(p.page.locator('.panneau')).to_contain_text('Cotisations')
         self.pillar(p, 'Score')
         self.tap(p, 'Contester')
         self.tap(p, 'Le GPS s’est trompé')
@@ -234,6 +243,8 @@ class Pillars(Case):
         expect(p.page.locator('.mesure .chiffres')).not_to_have_attribute('aria-label', f'{before} points')
         # Une course de bout en bout, mesurée seconde par seconde.
         self.pillar(p, 'Route')
+        # Le relevé et la recharge notés plus haut ont changé ce que laisse une heure.
+        expect(brief.first.locator('b')).not_to_have_text(hour)
         self.tap(p, 'Me mettre en ligne')
         self.panel(p, 'Demande', timeout=90_000)
         expect(p.page.locator('.panneau')).to_contain_text('tout payé')

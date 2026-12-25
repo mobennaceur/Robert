@@ -186,6 +186,14 @@ test('Wikipédia : le récit de route passe à côté des drames', async () => {
     sights = await wikipedia.around(places, 320);
   }
   assert.ok(sights.length > 0, 'aucune réponse après trois essais');
-  console.log(sights.map((s) => s.title).join(', '));
-  for (const s of sights) assert.doesNotMatch(`${s.title}. ${s.text}`, /attentat|accident de|tuées|mort de/i);
+  console.log(sights.map((s) => `${s.title} : ${s.text.slice(0, 110)}`).join('\n'));
+  for (const s of sights)
+    assert.doesNotMatch(`${s.title}. ${s.text}`, /attentat|accident de|tuées|mort de|est une voie|station de la ligne/i);
+  // Chaque endroit a son lieu, quand Wikipédia a répondu pour les trois.
+  if (sights.length > 5)
+    for (const p of places)
+      assert.ok(
+        sights.some((s) => distanceM(s, p) < 400),
+        JSON.stringify(p),
+      );
 });

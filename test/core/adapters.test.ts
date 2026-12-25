@@ -149,7 +149,7 @@ test('récit de route : ni accident, ni crime, ni deuil, et aucun lieu écarté 
   const page = (title: string, extract: string) => ({
     title,
     extract,
-    fullurl: 'https://fr.wikipedia.org/wiki/x',
+    fullurl: `https://fr.wikipedia.org/wiki/${title}`,
     coordinates: [{ lat: 48.85, lon: 2.35 }],
   });
   const seen = async (...pages: [string, string][]) => {
@@ -173,6 +173,35 @@ test('récit de route : ni accident, ni crime, ni deuil, et aucun lieu écarté 
     ['Hôtel de ville', 'Reconstruit après l’incendie de 1871, il est décoré de statues exécutées par cent sculpteurs.'],
   ];
   assert.deepEqual((await seen(...kept)).sort(), kept.map(([t]) => t).sort());
+});
+
+test('récit de route : tout le trajet est couvert, et chaque endroit donne son lieu le plus parlant', async () => {
+  const points = [2.33, 2.34, 2.35, 2.36, 2.37, 2.38].map((lon) => ({ lat: 48.87, lon }));
+  globalThis.fetch = (async (url: string) => {
+    const [lat, lon] = new URL(url).searchParams.get('ggscoord')!.split('|').map(Number);
+    const n = Math.round((lon - 2.33) * 100) + 1;
+    const page = (title: string, extract: string, photo = false) => ({
+      title,
+      extract,
+      fullurl: `https://fr.wikipedia.org/wiki/${title}`,
+      coordinates: [{ lat, lon }],
+      ...(photo && { thumbnail: { source: 'https://upload.wikimedia.org/x.jpg' } }),
+    });
+    const pages = {
+      1: page(`Station ${n} (métro de Paris)`, 'Elle dessert la ligne 12.', true),
+      2: page(`Place ${n} (Paris)`, `La place ${n} est une voie du 9e arrondissement de Paris, en France.`, true),
+      3: page(`Immeuble ${n}`, 'Un immeuble de bureaux.'),
+      4: page(`Théâtre ${n} (Paris)`, 'Une salle à l’italienne de six cents places, ouverte en 1880.', true),
+    };
+    return new Response(JSON.stringify({ query: { pages } }));
+  }) as typeof fetch;
+  const found = await makeWikipedia().around(points, 400);
+  assert.deepEqual(
+    found.map((s) => s.title),
+    [1, 2, 3, 4, 5, 6].map((n) => `Théâtre ${n}`),
+  );
+  // Autour d'un seul endroit, la liste reste large.
+  assert.deepEqual((await makeWikipedia().around([points[0]], 400)).map((s) => s.title).sort(), ['Immeuble 1', 'Théâtre 1']);
 });
 
 const CONCORDE = { lat: 48.8656, lon: 2.3212 };

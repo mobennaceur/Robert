@@ -158,4 +158,4 @@ Le chauffeur est seul à voir ses dépenses et son résultat. Le pilotage n'a au
 
 ## L'essayer
 
-Côté chauffeur, onglet Life : cinq semaines d'activité fictive ont été écrites par les vraies opérations, puis le résultat est calculé dessus. Noter une dépense change aussitôt le revenu par heure.
+Le premier écran du chauffeur affiche ce que lui laisse une heure et l'échéance qui presse ; chaque ligne ouvre son détail. Dans l'onglet Life, cinq semaines d'activité fictive ont été écrites par les vraies opérations, puis le résultat est calculé dessus. Noter une dépense change aussitôt le revenu par heure, sur les deux écrans.

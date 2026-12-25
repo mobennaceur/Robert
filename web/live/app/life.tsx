@@ -1,9 +1,8 @@
-import { signal } from '@preact/signals';
 import { useState } from 'preact/hooks';
 import type { Output } from '../../../core/api/index.ts';
 import { EXPENSES, type ExpenseKind } from '../../../core/life/costs.ts';
 import { saveFile } from '../../platform/native.ts';
-import { driver, kind, say, send, session, show } from '../state/app.ts';
+import { driver, kind, say, send, show } from '../state/app.ts';
 import { act, useDesk } from '../state/desk.ts';
 import { Act, Dock } from '../ui/dock.tsx';
 import { Figures } from '../ui/figures.tsx';
@@ -12,6 +11,7 @@ import { Choice, Head, Switch, Text } from '../ui/parts.tsx';
 import { Cascade, Meter, Part, Row } from '../ui/plots.tsx';
 import { dayMonth, euros, kilometers, lasting, minutes, plural, round } from '../ui/words.ts';
 import { Advice } from './advice.tsx';
+import { back, far, MARK, type Tab, tab, today, when } from './brief.tsx';
 import { EnergyNearby } from './energy.tsx';
 import { OutingsNearby } from './outings.tsx';
 
@@ -31,19 +31,9 @@ const MISSING = {
   car: 'le loyer ou le crédit de la voiture',
   social: 'la part mise de côté pour vos cotisations',
 } as const;
-const dayAt = (t: number) => new Date(t).toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' });
-const today = () => dayAt(session.value?.now() ?? Date.now());
-const back = (days: number) => dayAt((session.value?.now() ?? Date.now()) - days * 86_400_000);
 const words = (list: string[]) =>
   list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} et ${list[list.length - 1]}`;
 const cents = (t: string) => Math.round(Number(t.replace(/\s/g, '').replace(',', '.')) * 100);
-
-type Tab = 'profit' | 'spend' | 'dates' | 'deals';
-const tab = signal<Tab>('profit');
-export const openLife = (t: Tab) => {
-  tab.value = t;
-  show({ name: 'life' });
-};
 
 function Profit() {
   const [days, setDays] = useState(7);
@@ -378,17 +368,6 @@ function Spend() {
 function Dates() {
   const { data: d, error } = useDesk('life.overview', { from: today(), to: today() });
   if (!d) return <p class="doux">{error ?? 'Lecture de vos échéances…'}</p>;
-  const when = (x: (typeof d.deadlines)[number]) =>
-    x.inDays === null
-      ? 'à dater'
-      : x.inDays < 0
-        ? 'en retard'
-        : x.inDays === 0
-          ? 'aujourd’hui'
-          : x.inDays < 60
-            ? `${x.inDays} j`
-            : new Date(`${x.on}T12:00:00Z`).toLocaleDateString('fr-FR', { month: 'short', year: 'numeric' });
-  const mark = { late: 'late', soon: 'soon', later: 'ok', unknown: 'wait' } as const;
   return (
     <>
       <p>
@@ -397,19 +376,7 @@ function Dates() {
       </p>
       <div class="rangs">
         {d.deadlines.map((x) => (
-          <Row
-            key={x.id}
-            mark={mark[x.level]}
-            what={x.label}
-            note={
-              x.kind === 'upkeep' && x.inKm !== null
-                ? x.inKm < 0
-                  ? `Dépassée de ${(-x.inKm).toLocaleString('fr-FR')} km`
-                  : `Dans ${x.inKm.toLocaleString('fr-FR')} km`
-                : undefined
-            }
-            value={when(x)}
-          />
+          <Row key={x.id} mark={MARK[x.level]} what={x.label} note={far(x)} value={when(x)} />
         ))}
       </div>
       {d.deadlines.some((x) => x.kind === 'tax') && (
