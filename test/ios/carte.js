@@ -85,7 +85,8 @@ async function client() {
     // Un chauffeur peut passer : la personne choisit alors une autre voiture.
     const answer = () => document.querySelector('.panneau[aria-label="Votre chauffeur arrive"]') ?? document.querySelector('.panneau[aria-label="Propositions"] .agir');
     for (let i = 0; i < 5; i++) {
-      const next = await until('une réponse', answer, 60_000);
+      // Sur une machine saturée, la ville tourne au ralenti : les trente secondes laissées au chauffeur en prennent deux ou trois fois plus.
+      const next = await until('une réponse', answer, 150_000);
       if (next.matches('.panneau')) break;
       next.click();
       await wait(900);
