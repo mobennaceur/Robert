@@ -25,6 +25,14 @@ Cinq piliers deviennent des parcours complets, sur la carte. Chacun utilise les 
 - **Base de données.** La migration `0002_piliers.sql` convertit les kilomètres. Un retour à la version 0.3 demande de restaurer une sauvegarde.
 - Le lien de la carte porte aussi les opérations des piliers. Les comptes, la réservation et le pilotage gardent l'API.
 
+### Corrigé
+
+- Sur un appareil sans accélération graphique, la carte pouvait rester vide pendant une course.
+- Les boutons d'alerte et d'embarquement manquaient de contraste, surtout de jour.
+- La page d'un proche ne joint plus que le serveur qui tient le partage.
+- Une suppression de compte efface aussi les messages et les pièces des dossiers d'incident.
+- Les actions secondaires se reconnaissent à leur trait, au lieu de se confondre avec un titre.
+
 ### Limites connues
 
 - Aucune équipe ne répond aux alertes ni aux dossiers.
