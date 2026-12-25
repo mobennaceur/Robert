@@ -161,10 +161,13 @@ test('OpenFreeMap : la source de la carte et les polices répondent', async () =
 });
 
 test('Wikipédia : des lieux à voir autour d’un trajet', async () => {
-  const sights = await makeWikipedia('ROBERT, contrôle hebdomadaire (https://github.com/mobennaceur/Robert)').around(
-    [{ lat: 48.8584, lon: 2.2945 }],
-    1_500,
-  );
-  assert.ok(sights.length > 0);
+  // Les machines de GitHub partagent leurs adresses : Wikipédia les freine parfois. Trois essais, espacés de vingt secondes.
+  const wikipedia = makeWikipedia('ROBERT, contrôle hebdomadaire (https://github.com/mobennaceur/Robert)');
+  let sights = await wikipedia.around([{ lat: 48.8584, lon: 2.2945 }], 1_500);
+  for (let i = 0; i < 2 && !sights.length; i++) {
+    await new Promise((ok) => setTimeout(ok, 20_000));
+    sights = await wikipedia.around([{ lat: 48.8584, lon: 2.2945 }], 1_500);
+  }
+  assert.ok(sights.length > 0, 'aucune réponse après trois essais');
   for (const s of sights) assert.ok(s.title && s.text && s.url.startsWith('https://fr.wikipedia.org/'));
 });
