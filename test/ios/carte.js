@@ -31,6 +31,15 @@ const ground = () => {
   for (let i = 0; i < dots.length; i += 4) if (dots[i + 3] > 250 && dots[i] + dots[i + 1] + dots[i + 2] < 6) black++;
   if (black > 160) throw new Error(`le sol de la carte est noir en ${black} points sur 3 200`);
 };
+/** Ouvre un pilier par la barre du bas, attend ses chiffres et le photographie. */
+const pillar = async (name, proof, photo) => {
+  const tab = await until(`l’onglet ${name}`, () => [...document.querySelectorAll('.rail button')].find((b) => b.innerText.trim() === name));
+  tab.click();
+  await see(proof, 30_000);
+  await wait(900);
+  if (photo) await shot(photo);
+  fits();
+};
 /** Images par seconde pendant que la ville bouge. */
 const pace = () =>
   new Promise((ok) => {
@@ -99,6 +108,12 @@ async function client() {
     await tap('Terminer');
     await panel('Destination');
   });
+  await step('Green, Safe et Rewards gardent la trace de cette course', async () => {
+    await pillar('Green', 'CO2e', '70-green');
+    await pillar('Safe', 'Mes proches', '71-safe');
+    await pillar('Rewards', 'Missions du mois', '72-rewards');
+    await pillar('Trajet', 'Où allez-vous');
+  });
 }
 
 async function driver() {
@@ -106,6 +121,12 @@ async function driver() {
     await tap('Simulation');
     await shot('48-simulation');
     await tap('Nadia');
+    await see('Me mettre en ligne', 20_000);
+    // Avant de travailler : sa conduite, ce que son heure lui laisse, ses émissions.
+    await pillar('Score', 'sur 100', '73-score');
+    await pillar('Life', 'une fois tout payé', '74-life');
+    await pillar('Green', 'CO2e', '75-green-chauffeur');
+    await pillar('Route', 'Me mettre en ligne');
     await tap('Me mettre en ligne');
     await see('connectés', 20_000);
     await see('cherchent');
