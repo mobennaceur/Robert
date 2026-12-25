@@ -21,7 +21,7 @@ Mesurés sur les machines de GitHub, sauf mention contraire.
 
 | Niveau | Résultat |
 |---|---|
-| Règles métier, piliers, moteur temps réel, parcours en mémoire | 225 essais, tous réussis |
+| Règles métier, piliers, moteur temps réel, parcours en mémoire | 226 essais, tous réussis |
 | Serveur sur PostgreSQL 17, dont la liaison de la carte par WebSocket | 81 essais, tous réussis |
 | Chromium | 40 essais, tous réussis |
 | WebKit, le moteur de Safari | 39 essais réussis. Un essai est ignoré : la coupure du réseau ne se simule qu'avec Chromium |
@@ -117,6 +117,7 @@ Ces défauts existaient dans le code et ne se voyaient pas à la lecture. Chacun
 | Avec un texte agrandi, la mesure du panneau changeait la taille qu'elle mesurait | iPhone simulé |
 | Le récit de route racontait à un passager l'accident survenu près de son trajet | iPhone simulé, captures regardées ; une règle écarte ces articles, et le contrôle hebdomadaire la vérifie sur trois lieux de Paris |
 | Ce récit s'arrêtait après les premières rues, et présentait une station ou une place sans histoire | Course jouée sur la version en ligne, avec les vrais articles |
+| Une voiture choisie à 1,3 kg de CO₂e en annonçait 1,2 pendant l'approche : la distance à vide était recalculée | Même course |
 
 ## Ce qui n'est pas vérifié
 

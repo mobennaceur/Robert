@@ -216,6 +216,20 @@ test('la position d’un client ne sort jamais du monde avant l’acceptation', 
   assert.equal(ride.other.at, null);
 });
 
+test('les émissions annoncées au moment du choix sont répétées à l’identique pendant l’approche', () => {
+  const w = city();
+  w.driver('d1', NORD, { ...nadia, car: { ...car, electric: false } });
+  w.client('c1');
+  w.search('c1');
+  const [p] = w.c('c1').search!.proposals;
+  w.ok('c1', { kind: 'request', driverId: 'd1', price: p.price });
+  // La voiture a roulé pendant que le chauffeur répondait.
+  w.pass(12, { d1: { lat: NORD.lat + 0.004, lon: NORD.lon + 0.01 }, c1: MARTYRS });
+  w.ok('d1', { kind: 'take', requestId: w.d('d1').requests[0].id });
+  assert.ok(p.carbon.total > 100);
+  assert.deepEqual(w.c('c1').ride!.carbon, p.carbon);
+});
+
 test('avant une réservation, une voiture n’a ni nom, ni disponibilité, ni position récente', () => {
   const w = city();
   w.driver('d1', NORD);

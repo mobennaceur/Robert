@@ -144,6 +144,8 @@ export type Ride = {
   relay: { at: Point; t: number } | null;
   /** Attente annoncée au client quand il a choisi cette voiture, en minutes. */
   promisedMin: number;
+  /** Émissions annoncées au moment du choix : l'écran d'approche les répète à l'identique. */
+  announced: Proposal['carbon'] | null;
   /** Qui a répondu à une vérification, et si le client a confirmé être rentré. */
   care: { client: boolean; driver: boolean; home: boolean };
   /** Écart au trajet prévu, itinéraire de remplacement et dernier recalcul demandé. */

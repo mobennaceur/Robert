@@ -32,10 +32,11 @@ function Off({ d }: { d: DriverView | null }) {
         <h1>{d?.state === 'pause' ? 'Vous êtes en pause' : 'Vous êtes hors ligne'}</h1>
         <p class="doux">Votre position n’est ni envoyée ni gardée.</p>
       </div>
+      {/* Le panneau grandit par le haut : ces lignes arrivent sans déplacer le bouton sous le doigt. */}
+      <Brief />
       <Act tone="froid" onClick={() => goOnline()}>
         Me mettre en ligne
       </Act>
-      <Brief />
       <div class="actions">
         {h && (
           <button type="button" class="calme" onClick={() => show({ name: 'return' })}>

@@ -685,7 +685,9 @@ export class World implements State {
       net: viewer === 'driver' ? netOf(ride.price, c?.role === 'client' ? c : null, ride.driverId) : null,
       guide: ride.guide?.route ?? null,
       safe: safeView(ride, viewer),
-      carbon: forecast(facts, ride.route.meters, ride.state === 'approach' ? ride.approachTrack.meters : ride.emptyM),
+      carbon:
+        (ride.state === 'approach' && ride.announced) ||
+        forecast(facts, ride.route.meters, ride.state === 'approach' ? ride.approachTrack.meters : ride.emptyM),
       drive: facts.score === null ? null : { value: facts.score, class: facts.class },
     };
   }
@@ -718,6 +720,7 @@ export class World implements State {
       fix: null,
       relay: null,
       promisedMin: r.proposal?.waitMin ?? Math.max(1, Math.round(this.minutes(from, r.from))),
+      announced: r.proposal?.carbon ?? null,
       care: { client: false, driver: false, home: false },
       offM: 0,
       guide: null,
@@ -939,6 +942,7 @@ export class World implements State {
       relay: null,
       // L'heure annoncée n'a pas survécu au redémarrage : la ponctualité de cette course ne sera pas jugée.
       promisedMin: 0,
+      announced: null,
       care: { client: false, driver: false, home: false },
       offM: 0,
       guide: null,
