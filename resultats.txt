@@ -1,0 +1,28 @@
+iPhone 17 Pro, iOS 26.2
+Carte vivante
+ok     la carte s’ouvre sur une ville qui bouge : {"phrase":"7 chauffeurs rentrent à vide, dont 4 sans échappement, et peuvent vous prendre en chemin.","images":44} (53.6 s)
+ok     une destination donne des prix fermes : ["V Vincent 16 € sur sa route vers Ivry dans 4 min 0,1 kg de C","A Awa 16 € sur sa route vers Montrouge dans 5 min 0,1 kg de ","K Karim 21 € vient exprès dans 4 min 1,0 kg de CO₂e conduite"] (78.7 s)
+ok     le chauffeur accepte et approche (94.0 s)
+ÉCHEC  le signal de rencontre s’affiche, puis la course va jusqu’à la porte : attendu en vain : le bouton « Je suis à bord ». Écran : arrivée Place de la Bastille Sur le trajet prévu. 23 km/h, limite 50. Sofia suit. Dans 500 mètres, Hôtel Gouthière L'hôtel Gouthière est un hôtel particulier du (38.9 s)
+ÉCHEC  la carte suit la taille de texte choisie dans les réglages : taille lue : 16 px (64.7 s)
+Mon activité, première ouverture
+ok     l’application s’ouvre avec ses polices : {"fonts":["Red Hat Display","Figtree"],"marges":["62px","34px"],"ecran":[402,874],"agent":"iPhone; CPU iPhone OS 18_7 like Mac OS X"} (4.8 s)
+ok     le parcours fictif se prépare dans le téléphone (25.3 s)
+ok     le prix vient du vrai service d’itinéraires : {"prix":"55,00 €","source":"Géoplateforme de l’IGN"} (30.4 s)
+ok     la recherche d’adresse interroge le vrai service : {"resultats":["Gare de Lyon 75012 Paris ","Rue de Lyon 75012 Paris ","Place de Paris 69009 Lyon "],"clavier":403} (9.0 s)
+ok     la demande part, le chauffeur accepte (12.9 s)
+ok     la voiture approche sur le tracé du trajet : tracé de secours, dessin accéléré coupé pour l’essai (11.8 s)
+ok     la course va jusqu’à la facture (25.7 s)
+ok     les fichiers passent par la feuille de partage : {"trajet.ics":true,"factures.csv":true,"donnees.json":true,"code.svg":true}
+ok     le thème jour et les réglages (8.8 s)
+Carte vivante, texte agrandi
+ok     la carte suit la taille de texte choisie dans les réglages : {"taille":"31.059999 px au lieu de 16"} (51.6 s)
+Mon activité, seconde ouverture, texte agrandi
+ok     après une fermeture, rien n’est perdu : {"ecran":"#/agenda","roles":["Sonia","Karim","Claire"],"ouverture":536} (5.4 s)
+ok     le texte suit la taille choisie dans les réglages : {"taille":"31.059999 px au lieu de 16"} (9.6 s)
+Site ouvert dans Safari
+ok     le site s’ouvre et propose de l’installer : Version/26.2 (26.9 s)
+ok     un trajet s’ouvre avec son tracé : tracé de secours, dessin accéléré coupé pour l’essai (31.4 s)
+ok     l’application est gardée pour un usage sans réseau : {"fichiers":62}
+Affichage
+ok     l’écran suit l’application : {"photos":36,"figées":[],"enRetard":[]}
