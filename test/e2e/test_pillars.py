@@ -158,6 +158,29 @@ class Pillars(Case):
         expect(p.page.locator('.defile')).to_contain_text('Votre proche a vu l’alerte', timeout=15_000)
         self.assertEqual(p.errors + other.errors, [])
 
+    def test_without_a_relay_the_screen_shows_the_plain_message(self):
+        """Aucun relais ne répond : l'écran montre le message qui part, jamais un suivi que personne ne verrait."""
+        p = self.city(kept={'relais': 'ws://127.0.0.1:9/mqtt'})
+        self.tap(p, ITALIE)
+        self.panel(p, 'Propositions')
+        for _ in range(6):
+            p.page.locator('.panneau .agir').click()
+            seen = p.page.locator('.panneau[aria-label="Votre chauffeur arrive"], .panneau[aria-label="Propositions"]')
+            expect(seen).to_be_visible(timeout=45_000)
+            if p.page.locator('.panneau[aria-label="Votre chauffeur arrive"]').count():
+                break
+        p.page.locator('.panneau .actions').get_by_role('button', name=re.compile('suit|Partager')).first.click()
+        sheet = p.page.locator('.defile')
+        expect(sheet).to_contain_text('Aucun relais ne répond', timeout=30_000)
+        expect(sheet).to_contain_text('Ce que reçoit votre proche')
+        expect(sheet.locator('blockquote')).to_contain_text(re.compile(r'plaque [A-Z]U-\d{3}-[A-Z]{2}'))
+        self.assertNotIn('http', sheet.locator('blockquote').inner_text())
+        expect(sheet).not_to_contain_text('Position en direct')
+        self.tap(p, 'Réessayer le lien')
+        expect(sheet).to_contain_text('Aucun relais ne répond', timeout=30_000)
+        # Le navigateur note chaque relais injoignable : c'est l'objet de cet essai.
+        p.errors[:] = [e for e in p.errors if 'WebSocket' not in e]
+
     def test_a_detour_is_shown_and_an_incident_is_followed(self):
         p = self.city()
         self.board(p)

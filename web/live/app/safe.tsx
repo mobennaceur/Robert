@@ -252,6 +252,8 @@ export function ShareSheet() {
   const view = snapshot();
   const g = guard();
   const real = g.relatives.filter((r) => r.phone);
+  // Sans relais, aucun lien : l'écran montre alors le message qui part, jamais un suivi que personne ne verra.
+  const failed = s?.state === 'failed';
   if (!ride)
     return (
       <Dock tone={tone()} lit={0.2} label="Partager" tall>
@@ -263,7 +265,7 @@ export function ShareSheet() {
     <Dock tone="union" lit={s?.followers.length ? 1 : 0.5} label="Partager" tall>
       <Head title="Partager mon trajet" onClose={() => show(null)} />
       <p role="status">
-        {s?.state === 'failed'
+        {failed
           ? 'Aucun relais ne répond. Le message part sans lien de suivi, avec la voiture et l’heure d’arrivée.'
           : s?.link
             ? s.followers.length
@@ -296,6 +298,11 @@ export function ShareSheet() {
         <a class="calme" href={whatsappTo(null, text)} target="_blank" rel="noopener noreferrer">
           WhatsApp
         </a>
+        {failed && (
+          <button type="button" class="calme" onClick={() => openSharing()}>
+            Réessayer le lien
+          </button>
+        )}
         {s?.link && (
           <button
             type="button"
@@ -323,15 +330,25 @@ export function ShareSheet() {
           </button>
         )}
       </div>
-      {view && (
-        <Part title="Ce que voit votre proche">
-          <RelativePanel s={view} late={0} seen={seen} onSeen={() => setSeen(true)} preview />
+      {failed ? (
+        <Part title="Ce que reçoit votre proche">
+          <blockquote>{text}</blockquote>
         </Part>
+      ) : (
+        view && (
+          <Part title="Ce que voit votre proche">
+            <RelativePanel s={view} late={0} seen={seen} onSeen={() => setSeen(true)} preview />
+          </Part>
+        )
       )}
-      <p class="doux">
-        Le lien montre la course, la voiture et le prénom du chauffeur. Ni son numéro, ni le prix, ni vos autres trajets.
-        {kind.value !== 'server' && ' Tout est chiffré de téléphone à téléphone : le relais ne peut rien lire.'}
-      </p>
+      {failed ? (
+        <p class="doux">Ce message ne se met pas à jour. Renvoyez-le si l’heure change, ou réessayez le lien.</p>
+      ) : (
+        <p class="doux">
+          Le lien montre la course, la voiture et le prénom du chauffeur. Ni son numéro, ni le prix, ni vos autres trajets.
+          {kind.value !== 'server' && ' Tout est chiffré de téléphone à téléphone : le relais ne peut rien lire.'}
+        </p>
+      )}
     </Dock>
   );
 }

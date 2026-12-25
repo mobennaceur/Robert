@@ -38,6 +38,8 @@ Une course ne dépend donc plus du seul téléphone du chauffeur, y compris si q
 
 Un lien, ouvert par un proche sans compte ni installation. Il montre la voiture, sa plaque, le prénom du chauffeur, la progression, l'heure d'arrivée, un écart, une alerte. Il ne montre ni le prix, ni un numéro de téléphone, ni un autre trajet. Il s'éteint trente minutes après l'arrivée, ou dès que la personne le coupe.
 
+Si aucun relais ne répond, l'écran le dit, montre le message qui part sans lien et propose de réessayer.
+
 Les messages partent du téléphone de la personne : SMS, WhatsApp ou tout autre moyen. Les numéros des proches restent dans ce téléphone.
 
 ## Demander de l'aide

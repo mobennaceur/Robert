@@ -23,8 +23,8 @@ Mesurés sur les machines de GitHub, sauf mention contraire.
 |---|---|
 | Règles métier, piliers, moteur temps réel, parcours en mémoire | 219 essais, tous réussis |
 | Serveur sur PostgreSQL 17, dont la liaison de la carte par WebSocket | 81 essais, tous réussis |
-| Chromium | 39 essais, tous réussis |
-| WebKit, le moteur de Safari | 38 essais réussis. Un essai est ignoré : la coupure du réseau ne se simule qu'avec Chromium |
+| Chromium | 40 essais, tous réussis |
+| WebKit, le moteur de Safari | 39 essais réussis. Un essai est ignoré : la coupure du réseau ne se simule qu'avec Chromium |
 | Accessibilité de « Mon activité » | 37 écrans dans les deux thèmes, aucune anomalie aux règles automatiques WCAG 2.2 niveau AA |
 | Accessibilité de la carte | 25 écrans du client et 20 du chauffeur, de jour, de nuit, sur un écran de 320 points et avec un texte agrandi deux fois. Aucune anomalie, aucun débordement, et un contraste mesuré aussi sur les dégradés |
 | Services publics | 18 contrôles réussis : adresses, itinéraires, limitations de vitesse, bornes, carburants, spectacles, carte. Trois relais publics sur quatre transmettent un message |
@@ -110,6 +110,7 @@ Ces défauts existaient dans le code et ne se voyaient pas à la lecture. Chacun
 | Le programme de points, équilibré sur une course, ne l'était plus sur un mois ; un chauffeur atteignait le dernier niveau en quelques semaines | Calcul du programme sur un mois entier |
 | Dans l'application installée depuis l'App Store, un lien à envoyer désignait le téléphone au lieu du site | Relecture |
 | « Plus propre » rangeait une voiture à 88 g devant une autre à 80 g : le prix et l'attente entraient dans le calcul sans être annoncés | Version en ligne parcourue à la main ; sur 32 recherches simulées, 19 étaient dans ce cas |
+| Quand aucun relais ne répondait, l'écran de partage montrait quand même le suivi en direct, que personne n'aurait vu | Version en ligne parcourue à la main ; l'écran montre maintenant le message qui part, et propose de réessayer |
 | De jour, le bouton « Je suis en danger » portait un texte brun sur fond rouge, presque illisible ; « Je suis à bord » manquait aussi de contraste | Captures regardées ; axe ne juge pas un texte sur un dégradé, un contrôle le mesure maintenant sur chaque écran |
 | Sur un appareil sans dessin accéléré, la carte pouvait se vider à bord : des images en retard éloignaient la vue de la voiture | Version en ligne parcourue à la main ; un essai rejoue maintenant ces retards |
 
