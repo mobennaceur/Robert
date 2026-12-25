@@ -93,6 +93,8 @@ const CLIENT: Tab[] = [
   { to: 'trajets', label: 'Trajets', icon: 'calendar' },
   { to: 'avantages', label: 'Avantages', icon: 'gift' },
 ];
+/** Une entreprise ne gagne pas de points : elle suit les émissions de ses déplacements. */
+const COMPANY: Tab[] = [...CLIENT.slice(0, -1), { to: 'avantages', label: 'Bilan', icon: 'leaf' }];
 const DRIVER: Tab[] = [
   MAP,
   { to: 'agenda', label: 'Agenda', icon: 'calendar' },
@@ -100,7 +102,7 @@ const DRIVER: Tab[] = [
   { to: 'revenus', label: 'Revenus', icon: 'chart' },
   { to: 'clientele', label: 'Clientèle', icon: 'users' },
 ];
-export const tabsFor = () => (space.value === 'driver' ? DRIVER : CLIENT);
+export const tabsFor = () => (space.value === 'driver' ? DRIVER : me.value?.client?.kind === 'company' ? COMPANY : CLIENT);
 export const isTab = (p: string) => !!accountId.value && space.value !== 'ops' && tabsFor().some((t) => t.to === p);
 
 /** Barre d'onglets : le ruban fait une boucle autour de l'onglet ouvert. */

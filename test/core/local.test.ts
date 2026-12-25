@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import type { AppError } from '../../core/api/errors.ts';
 import { PARAMS } from '../../core/domain/params.ts';
-import { fromLocal, nextSameHour } from '../../core/domain/time.ts';
+import { addDays, fromLocal, nextSameHour } from '../../core/domain/time.ts';
 import {
   acceptFile,
   advanceAsPeer,
@@ -141,14 +141,17 @@ describe('banc d’essai', () => {
       const w = new World(new MemoryStore(), fromLocal(date, hour * 60 + 7));
       const seen: number[] = [];
       const roles = await demo(w.platform, clockOf(w), (n) => seen.push(n));
-      assert.equal(seen.length, 14);
+      assert.equal(seen.length, 15);
       const [claire, karim, hotel] = roles;
       const trips = await w.call(claire.id, 'rides.list');
       assert.equal(trips.filter((r) => r.status === 'completed').length, 5);
       assert.equal(trips.filter((r) => r.status === 'confirmed').length, 1, `${date} ${hour} h`);
       assert.equal((await w.call(karim.id, 'driver.proposals')).length, 1);
       assert.ok((await w.call(claire.id, 'points.wallet', { side: 'client' })).points > 80);
-      assert.equal((await w.call(hotel.id, 'rides.list')).length, 2);
+      assert.equal((await w.call(hotel.id, 'rides.list')).length, 3);
+      // Le bilan de l'entreprise a de quoi parler : des trajets électriques et un trajet hybride, qui pèse le plus.
+      const book = await w.call(hotel.id, 'green.report', { from: addDays(date, -40), to: date });
+      assert.deepEqual([book.total.rides, book.electric.rides, book.byEnergy[0].key], [3, 1, 'hybrid']);
       const home = await w.call('operator', 'ops.overview');
       assert.ok(home.pilot.excluded >= 12);
       for (const c of home.checks) assert.equal(c.value, 0, `${c.id} doit ignorer les données fictives`);

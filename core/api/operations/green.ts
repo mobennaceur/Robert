@@ -1,7 +1,18 @@
 import { DAY, iso, local, ms } from '../../domain/time.ts';
 import { FACTORS, METHOD, REFERENCE, SOURCES } from '../../green/factors.ts';
 import { greenStanding, WINDOW_DAYS } from '../../green/levels.ts';
-import { type CarbonRide, compare, factsOf, groupUp, type Step, series, sumUp, toCsv, weekOf } from '../../green/report.ts';
+import {
+  type CarbonRide,
+  compare,
+  factsOf,
+  groupUp,
+  inElectric,
+  type Step,
+  series,
+  sumUp,
+  toCsv,
+  weekOf,
+} from '../../green/report.ts';
 import { fail } from '../errors.ts';
 import { audit, must, myDriver } from '../lib.ts';
 import { type Ctx, op } from '../op.ts';
@@ -182,11 +193,14 @@ async function report(ctx: Ctx, period: { from: string; to: string }, who: { dri
   );
   const list: CarbonRide[] = rows.map(asCarbon).filter((r) => r.day >= period.from && r.day <= period.to);
   const sorted = (key: (r: CarbonRide) => string) => groupUp(list, key).sort((a, b) => b.total - a.total);
+  const byEnergy = sorted((r) => r.footprint.energy);
   return {
     period,
     total: sumUp(list),
     byMonth: series(list, 'month'),
-    byEnergy: sorted((r) => r.footprint.energy),
+    byEnergy,
+    /** Trajets faits autrement qu'en voiture électrique, et ce qu'elle aurait évité. */
+    electric: inElectric(byEnergy),
     byVehicle: sorted((r) => r.vehicle),
     byTraveller: who.driverId ? [] : sorted((r) => r.traveller ?? 'Sans nom').slice(0, 200),
     byDriver: who.driverId || who.clientId ? [] : sorted((r) => r.driverId ?? '').slice(0, 200),

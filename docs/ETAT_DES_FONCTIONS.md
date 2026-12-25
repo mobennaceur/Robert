@@ -26,7 +26,7 @@ Ils utilisent les mêmes opérations dans la simulation, dans un salon et sur un
 | Niveaux Starter à Elite | Partielle | Calculés et vérifiés. Le contrôle de la carte grise demande une personne |
 | Tri des propositions par émissions | Opérationnelle | `live.test.ts` |
 | Missions, défi collectif, historique | Opérationnelle | `town.test.ts` |
-| Bilan par chauffeur, véhicule, énergie, période, entreprise, avec un fichier CSV | Opérationnelle | `pillars.test.ts`. Le portail d'entreprise n'a pas d'écran propre |
+| Bilan par chauffeur, véhicule, énergie, période, entreprise, avec un fichier CSV | Opérationnelle | `pillars.test.ts`, `test_screens.py`. Écran « Bilan » des comptes entreprise |
 
 ### Safe
 

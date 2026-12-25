@@ -13,6 +13,7 @@ import { Cascade, Meter, Part, Row } from '../ui/plots.tsx';
 import { dayMonth, euros, kilometers, lasting, minutes, plural, round } from '../ui/words.ts';
 import { Advice } from './advice.tsx';
 import { EnergyNearby } from './energy.tsx';
+import { OutingsNearby } from './outings.tsx';
 
 const FAMILY = {
   insurance: 'Assurance',
@@ -151,6 +152,7 @@ function Profit() {
           )}
         </Part>
       )}
+      <OutingsNearby />
       <EnergyNearby carrier={d.costs.carrier} />
       <Logbook days={days} />
     </>

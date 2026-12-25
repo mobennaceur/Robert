@@ -37,6 +37,10 @@ Points doublés au kilomètre dans une voiture sans échappement, missions du mo
 
 `green.report` rend le bilan d'une période par voyageur, véhicule, énergie et mois, avec un fichier CSV. Une ligne par trajet : date, voyageur, distances, énergie, base de consommation, émissions directes et amont, méthode. Le bilan d'émissions d'une entreprise range ces trajets dans ses déplacements professionnels.
 
+L'écran « Bilan » d'un compte entreprise montre la période choisie : émissions à l'échappement et à la production, grammes par kilomètre de voyage, mois par mois, par énergie, par voyageur. Il chiffre aussi le seul levier que tient l'entreprise : ce que les trajets thermiques et hybrides auraient émis en voiture électrique. Un réglage de réservation ne retient que ces voitures.
+
+Le bilan est compris dans le service aujourd'hui. Une version payante, avec un suivi plus poussé, se définira avec les premières entreprises.
+
 ## Données et opérations
 
 | Donnée | Provenance | Table |
@@ -58,6 +62,7 @@ Détail des entrées et sorties : [API.md](API.md).
 ## Limites
 
 - Les kilomètres à vide d'une course réservée à l'avance viennent de l'agenda, pas du GPS.
+- Le bilan d'une entreprise ne couvre que ses trajets faits ici.
 - Le nombre de passagers vaut un pour un départ immédiat : la carte ne le demande pas encore.
 - Les consommations des voitures de la simulation sont indicatives. Facteurs et calculs sont ceux du service.
 

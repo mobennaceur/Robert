@@ -141,7 +141,7 @@ class Together(Case):
         self.assertEqual([a['closing'] for a in alarms], ['safe'])
         # Points et bilan viennent du serveur, par le lien de la carte.
         c.page.locator('.rail').get_by_role('button', name='Rewards').click()
-        expect(c.page.locator('.rangs').last).to_contain_text('Sans échappement', timeout=20_000)
+        expect(c.page.locator('.rangs').last).to_contain_text('sans échappement', timeout=20_000)
         d.page.locator('.rail').get_by_role('button', name='Green').click()
         expect(d.page.locator('.defile')).to_contain_text('STARTER', timeout=20_000, ignore_case=True)
         # La conduite mesurée par le téléphone est arrivée sur le serveur, sans sa trace.

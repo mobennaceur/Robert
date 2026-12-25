@@ -218,7 +218,7 @@ type Trip = {
   from: keyof typeof P;
   to: keyof typeof P;
   who: 'claire' | 'paul' | 'hotel';
-  by: 'karim' | 'sonia';
+  by: 'karim' | 'sonia' | 'yanis';
   wait?: number;
   early?: number;
   passenger?: string;
@@ -230,6 +230,7 @@ const HISTORY: Trip[] = [
   { ago: 21, hour: 10, minute: 30, from: 'opera', to: 'roissy', who: 'hotel', by: 'karim', passenger: 'Mme Weber' },
   { ago: 19, hour: 11, from: 'vincennes', to: 'roissy', who: 'claire', by: 'sonia', early: 3 },
   { ago: 13, hour: 18, from: 'defense', to: 'vincennes', who: 'claire', by: 'karim' },
+  { ago: 11, hour: 16, from: 'opera', to: 'defense', who: 'hotel', by: 'yanis', passenger: 'Mme Weber' },
   { ago: 9, hour: 9, minute: 15, from: 'montreuil', to: 'lyon', who: 'paul', by: 'karim' },
   { ago: 6, hour: 8, from: 'vincennes', to: 'defense', who: 'claire', by: 'karim', wait: 14 },
   { ago: 4, hour: 15, from: 'opera', to: 'orly', who: 'hotel', by: 'karim', passenger: 'M. Tanaka' },
@@ -237,7 +238,7 @@ const HISTORY: Trip[] = [
 ];
 
 /**
- * Parcours complet avec des données fictives : dix courses passées, une course à venir, une demande en attente.
+ * Parcours complet avec des données fictives : onze courses passées, une course à venir, une demande en attente.
  * Rien n'est écrit directement en base : chaque ligne vient des opérations normales, jouées à une heure passée.
  */
 export async function demo(platform: Platform, clock: Clock, progress?: (done: number, total: number) => void): Promise<Role[]> {
@@ -314,7 +315,7 @@ export async function demo(platform: Platform, clock: Clock, progress?: (done: n
     step();
 
     const who = { claire, paul, hotel };
-    const by = { karim, sonia };
+    const by = { karim, sonia, yanis };
     const book = async (
       accountId: string,
       from: Address,
@@ -345,9 +346,11 @@ export async function demo(platform: Platform, clock: Clock, progress?: (done: n
       const pickupAt = fromLocal(addDays(day, -t.ago), t.hour * 60 + (t.minute ?? 0));
       clock.set(addMin(pickupAt, -(t.early ?? 1) * 1_440 + 130));
       const ride = await book(who[t.who], P[t.from], P[t.to], pickupAt, karim.id, t.passenger);
-      if (t.by !== 'karim') {
-        const [p] = await platform.run('driver.proposals', {}, asKarim);
-        await platform.run('proposals.decline', { id: p.id }, asKarim);
+      // La demande passe de confrère en confrère, dans l'ordre fixé par Karim, jusqu'à celui qui la prend.
+      for (const d of [karim, sonia, yanis]) {
+        if (d === by[t.by]) break;
+        const [p] = await platform.run('driver.proposals', {}, { accountId: d.id });
+        await platform.run('proposals.decline', { id: p.id }, { accountId: d.id });
       }
       const driverId = by[t.by].id;
       await accept(driverId, ride.id);

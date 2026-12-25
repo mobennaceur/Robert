@@ -93,7 +93,17 @@ BELIB = {'results': [
     {'adresse_station': '12 Rue d’Essai 75010 Paris', 'statut_pdc': s, 'last_updated': '2026-12-25T00:00:00+00:00', 'coordonneesxy': {'lat': 48.8772, 'lon': 2.3591}}
     for s in ('Disponible', 'Disponible', 'Occupé (en charge)')
 ]}
-DATA = {'opendata.paris.fr': BELIB, 'data.economie.gouv.fr': {'results': []}}
+
+
+def paris(path):
+    """Données ouvertes de Paris : les bornes, ou un concert qui se termine dans une heure."""
+    if 'que-faire' not in path:
+        return BELIB
+    at = lambda s: time.strftime('%Y-%m-%dT%H:%M:%S+00:00', time.gmtime(time.time() + s))
+    return {'results': [{'id': 1, 'title': 'Concert d’essai', 'address_name': 'Salle bleue', 'lat_lon': {'lat': 48.87, 'lon': 2.35}, 'occurrences': f'{at(-5400)}_{at(3600)}'}]}
+
+
+DATA = {'opendata.paris.fr': paris, 'data.economie.gouv.fr': lambda _: {'results': []}}
 
 
 OPEN = {'access-control-allow-origin': '*'}
@@ -113,7 +123,7 @@ def public_services(context, log):
             return r.abort()
         if u.netloc == TILES and u.path.endswith('.pbf'):
             return r.fulfill(status=200, content_type='application/x-protobuf', headers=OPEN, body=b'')
-        body = ign(u.path, q) if u.netloc == 'data.geopf.fr' else WIKI if u.netloc == 'fr.wikipedia.org' else PLANET if u.netloc == TILES else DATA.get(u.netloc)
+        body = ign(u.path, q) if u.netloc == 'data.geopf.fr' else WIKI if u.netloc == 'fr.wikipedia.org' else PLANET if u.netloc == TILES else DATA[u.netloc](u.path) if u.netloc in DATA else None
         if body is None:
             return r.abort()
         r.fulfill(status=200, content_type='application/json', headers=OPEN, body=json.dumps(body))

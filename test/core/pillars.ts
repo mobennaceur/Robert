@@ -116,6 +116,9 @@ export function pillars(makeStore: () => Promise<Store>) {
     const r = await w.call(hotel, 'green.report', { from: '2027-04-01', to: '2027-04-30' });
     assert.equal(r.total.rides, 1);
     assert.equal(r.byTraveller[0].key, 'M. Tanaka');
+    // Le levier de l'entreprise : la même course en voiture électrique, avec les mêmes kilomètres à vide.
+    assert.equal(r.electric.rides, 1);
+    assert.ok(r.electric.saved > 0.8 * r.total.total && r.electric.saved < r.total.total);
     assert.ok(r.total.direct > 0);
     assert.match(r.csv, /M\. Tanaka/);
     assert.match(r.csv, /Arrêté du 10 avril 2012/);

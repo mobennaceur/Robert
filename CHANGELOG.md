@@ -8,7 +8,7 @@ Cinq piliers deviennent des parcours complets, sur la carte. Chacun utilise les 
 
 ### Ajouté
 
-- **Green.** Bilan carbone de chaque course, émissions directes et amont séparées, kilomètres à vide compris, calcul affiché. Émissions mesurées sur les pleins. Quatre niveaux qui ne s'achètent pas, bilans et exports.
+- **Green.** Bilan carbone de chaque course, émissions directes et amont séparées, kilomètres à vide compris, calcul affiché. Émissions mesurées sur les pleins. Quatre niveaux qui ne s'achètent pas, bilans et exports. Un compte entreprise a son propre bilan, avec ce que l'électrique lui ferait gagner.
 - **Safe.** Veille du trajet, question avant toute alerte, lien de suivi chiffré pour un proche, bouclier sur tous les écrans, code sous contrainte, onze catégories d'incident avec leurs étapes.
 - **Driver Score.** Conduite analysée dans le téléphone, note avec sa fourchette, freinage d'urgence épargné, conseil chiffré, contestation à effet immédiat. Aucune sanction automatique.
 - **Driver Life.** Ce qui reste par heure une fois tout payé, comparaison des plateformes à coûts égaux, conseil de position jugé sur l'attente constatée, dépenses, carnet, rappels d'échéances, bornes libres et prix des carburants, achats groupés.

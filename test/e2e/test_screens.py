@@ -95,6 +95,11 @@ class Screens(Case):
         p.page.locator('a[href^="#/pilotage/chauffeur/"]').first.click()
         p.see('Pièces')
         self.check(p, f'{t}-51-dossier-verifie')
+        p.go('essai').see('Banc d’essai').page.locator('button.ligne', has_text='Hôtel des Rives').first.click()
+        p.page.wait_for_timeout(300)
+        p.go('avantages').see('Déplacements professionnels').page.get_by_role('radio', name='Cette année').click()
+        p.see('de CO₂e estimés').see('Par énergie')
+        self.check(p, f'{t}-55-bilan-entreprise')
         p.go('adresse-inconnue')
         self.check(p, f'{t}-60-introuvable')
         problems = sorted(set(self.problems))
@@ -149,6 +154,11 @@ class Screens(Case):
         p.go('agenda')
         p.first_ride()
         look('course')
+        p.go('essai').see('Banc d’essai').page.locator('button.ligne', has_text='Hôtel des Rives').first.click()
+        p.page.wait_for_timeout(300)
+        p.go('avantages').see('Déplacements professionnels').page.get_by_role('radio', name='Cette année').click()
+        p.see('Par énergie')
+        look('bilan-entreprise')
         self.assertEqual(problems, [])
 
     def test_text_twice_as_large(self):

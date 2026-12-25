@@ -5,6 +5,7 @@ import { euros, plainDate } from '../../format.ts';
 import { POINT } from '../../live/ui/names.ts';
 import { call, me, useData } from '../../platform/session.ts';
 import { Screen } from '../common/screen.tsx';
+import { CompanyCarbon } from './carbon.tsx';
 
 const LEVEL = {
   orange: { name: 'Orange', gives: '' },
@@ -14,15 +15,8 @@ const LEVEL = {
 
 export function Advantages() {
   const { data: d } = useData('points.wallet', { side: 'client' });
-  if (me.value?.client?.kind === 'company')
-    return (
-      <Screen cap="Avantages" title="Réservé aux particuliers">
-        <p class="vide">
-          Les points reviennent aux passagers qui voyagent pour eux-mêmes. Votre entreprise bénéficie d’un relevé mensuel et du
-          même prix ferme.
-        </p>
-      </Screen>
-    );
+  // Les points reviennent aux personnes qui voyagent pour elles-mêmes. Une entreprise a autre chose à lire : son bilan.
+  if (me.value?.client?.kind === 'company') return <CompanyCarbon />;
   if (!d)
     return (
       <Screen cap="Avantages">

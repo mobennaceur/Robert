@@ -33,7 +33,7 @@ Relevé du 24 décembre 2026, sur la version 0.3.0 en ligne, puis sur le code de
 | Tableau de bord du chauffeur : trajet, semaine, mois, cumul, véhicule, rang | Non | `green.driver` et son écran | Onglet Green du chauffeur |
 | Niveaux objectifs, non achetables | Non | Starter, Silver, Gold, Elite, critères affichés un par un | Même écran |
 | Historique, défi collectif, objectifs du client | Missions cachées | `green.client`, défi du mois, missions sur la carte | Onglet Green du client |
-| Bilans par chauffeur, véhicule, période, énergie, plateforme, entreprise | Non | `green.report`, `ops.green`, export CSV | `test/core/pillars.ts` |
+| Bilans par chauffeur, véhicule, période, énergie, plateforme, entreprise | Non | `green.report`, `ops.green`, export CSV, écran « Bilan » des comptes entreprise | « Mon activité », essai fictif, Hôtel des Rives |
 
 ### Safe
 

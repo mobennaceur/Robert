@@ -1,5 +1,5 @@
-import { type Footprint, measured, type Purchase } from './carbon.ts';
-import { FACTORS, METHOD, SOURCES } from './factors.ts';
+import { type Footprint, gramsPerKm, measured, type Purchase } from './carbon.ts';
+import { CATEGORY, FACTORS, METHOD, SOURCES } from './factors.ts';
 import type { GreenFacts } from './levels.ts';
 
 /** Course réduite à ce qu'un bilan environnemental utilise. */
@@ -66,6 +66,19 @@ export const factsOf = (list: CarbonRide[], verified: boolean): GreenFacts => {
   const s = sumUp(list);
   return { paidM: s.paidM, emptyM: s.emptyM, zeroM: s.zeroM, grams: s.total, verified };
 };
+
+/**
+ * Les mêmes kilomètres dans une voiture électrique de catégorie : ce qu'une entreprise gagnerait à la choisir.
+ * Une comparaison entre deux estimations, jamais une mesure.
+ */
+export function inElectric(byEnergy: Group[]): { rides: number; saved: number } {
+  const perKm = gramsPerKm(CATEGORY.electric).total;
+  const others = byEnergy.filter((g) => g.key !== 'electric');
+  return {
+    rides: others.reduce((t, g) => t + g.rides, 0),
+    saved: Math.round(others.reduce((t, g) => t + Math.max(0, g.total - ((g.paidM + g.emptyM) / 1000) * perKm), 0)),
+  };
+}
 
 /** Écart entre l'estimation et l'énergie réellement achetée sur la même période. */
 export function compare(list: CarbonRide[], purchases: Purchase[]) {
