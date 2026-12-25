@@ -1,13 +1,19 @@
 """Mode autonome : l'application seule, sans serveur, avec le banc d'essai."""
 import json
 import unittest
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from harness import BROWSER, Case, expect, route_seen
 
 
 class Local(Case):
-    def demo(self):
-        p = self.phone().open()
+    def demo(self, hour=None):
+        p = self.phone()
+        if hour is not None:
+            # L'heure du téléphone est fixée : à l'aube, le trajet proposé à 8 heures est déjà assez proche pour partir.
+            p.context.clock.install(time=datetime.now(ZoneInfo('Europe/Paris')).replace(hour=hour, minute=0, second=0, microsecond=0))
+        p.open()
         p.tap('Essai avec données fictives')
         return p.at('trajets', timeout=40_000).see('données fictives')
 
@@ -31,7 +37,7 @@ class Local(Case):
         p.at('reserver').see('Où allons-nous, Claire')
 
     def test_ride_from_request_to_invoice(self):
-        p = self.demo()
+        p = self.demo(hour=10)
         p.go('reserver')
         p.page.locator('.habitude').first.click()
         p.see('Prix ferme')
