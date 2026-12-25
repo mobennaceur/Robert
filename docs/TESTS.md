@@ -4,15 +4,15 @@
 
 | Niveau | Contenu | Où |
 |---|---|---|
-| Règles métier | Prix, commissions, agenda, attribution, fidélité, factures, liens échangés entre téléphones | `test/core/` |
+| Règles métier | Prix, commissions, agenda, attribution, factures, liens échangés entre téléphones ; calcul carbone, conduite, veille du trajet, rentabilité, points et leur financement | `test/core/` |
 | Temps réel | États, visibilité, prix des retours, messages malformés, coupures, simulation, chiffrement du salon | `test/core/{live,host,simulation,room}.test.ts` |
 | Parcours complets | Les mêmes scénarios sur le magasin en mémoire et sur PostgreSQL | `test/core/scenarios.ts` |
 | Serveur | API, droits, limites, transactions simultanées, migrations, commandes, exemple de la documentation, 1 800 requêtes tordues ; une course entière par WebSocket, jusqu'à la facture | `test/server/` |
-| Navigateurs | Carte du client et du chauffeur, deux comptes sur un serveur, salon chiffré, mode connecté, coupures de réseau, passage d'une version à la suivante, tous les écrans | `test/e2e/` avec Chromium et WebKit, le moteur de Safari |
-| iPhone simulé | Application installée : une course sur la carte de chaque côté, une réservation jusqu'à la facture, réouverture, texte agrandi, puis le site dans Safari | `test/ios/`, sur une machine Apple de GitHub |
+| Navigateurs | Carte du client et du chauffeur, cinq parcours de bout en bout pour les piliers, deux comptes sur un serveur, salon chiffré, mode connecté, coupures de réseau, passage d'une version à la suivante, tous les écrans | `test/e2e/` avec Chromium et WebKit, le moteur de Safari |
+| iPhone simulé | Application installée : une course sur la carte de chaque côté, chaque pilier ouvert, une réservation jusqu'à la facture, réouverture, texte agrandi, puis le site dans Safari | `test/ios/`, sur une machine Apple de GitHub |
 | Déploiement | Image construite, HTTPS, sauvegarde puis restauration | `.github/workflows/controles.yml` |
 | Sécurité | CodeQL, qui échoue à la première alerte, et bibliothèques vulnérables | `.github/workflows/securite.yml` et `controles.yml` |
-| Services publics | IGN, Photon, OSRM, OpenFreeMap, Wikipédia et les relais du salon répondent sous la forme attendue | `test/live/`, chaque semaine |
+| Services publics | IGN, Photon, OSRM, Valhalla, OpenFreeMap, Wikipédia, bornes Belib', prix des carburants, « Que faire à Paris » et les relais du salon répondent sous la forme attendue | `test/live/`, chaque semaine |
 | Vraie carte | L'accueil, de jour et de nuit, et un trajet, dans Chromium et WebKit, avec le vrai fond de carte | `test/live/carte.py`, chaque semaine |
 
 ## Résultats du 24 décembre 2026, version 0.3.0
@@ -86,6 +86,15 @@ Ces défauts existaient dans le code et ne se voyaient pas à la lecture. Chacun
 | Une étiquette neuve passait un instant par le coin de l'écran, sur la marque | Contrôle d'accessibilité |
 | Au retour de « Choisir sur la carte », un téléphone lent restait collé à la rue et n'affichait plus aucun retour | Navigateurs, sur une machine lente |
 | Un téléphone qui avait déjà ouvert l'application affichait encore l'ancienne version | Mise à jour rejouée depuis la vraie version 0.2.0 |
+| Sur un vrai serveur, la liaison de la carte refusait les opérations des cinq piliers : elles ne fonctionnaient qu'en simulation | Deux comptes sur un serveur |
+| « Couper » arrêtait l'affichage du partage, et le lien du proche restait ouvert | Même essai : le lien coupé est relu directement sur le serveur |
+| La veille redemandait sans fin si un détour déjà accepté était normal | Navigateurs, puis douze villes simulées |
+| Un lien de suivi forgé pouvait faire appeler à la page du proche un serveur choisi par son auteur | CodeQL ; le lien ne porte plus aucune adresse de serveur |
+| Dans WebKit, une conduite réelle n'était jamais notée : l'heure de chaque position arrivait multipliée par mille | Deux comptes sur un serveur, sous WebKit |
+| Le bilan d'une course différait de trois grammes entre l'écran et la base | Comparaison du reçu et de la base |
+| Les messages et les pièces d'un dossier d'incident survivaient à la suppression du compte | Recherche de traces dans toutes les tables |
+| Le programme de points, équilibré sur une course, ne l'était plus sur un mois ; un chauffeur atteignait le dernier niveau en quelques semaines | Calcul du programme sur un mois entier |
+| Dans l'application installée depuis l'App Store, un lien à envoyer désignait le téléphone au lieu du site | Relecture |
 
 ## Ce qui n'est pas vérifié
 

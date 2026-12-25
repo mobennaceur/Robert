@@ -5,7 +5,7 @@ Comment la note se calcule, pourquoi ces poids, et ce que la mesure ne permet pa
 ## Chaîne de calcul
 
 1. **Mesurer.** Une fois par seconde : position, vitesse Doppler, précision annoncée, cap. Le capteur de mouvement donne en plus l'accélération horizontale.
-2. **Nettoyer.** Une mesure à plus de 30 m de précision est écartée. Un trou de plus de 3,2 s coupe le calcul. Une pointe isolée est effacée par une médiane sur trois mesures.
+2. **Nettoyer.** Une mesure datée à plus d'une minute de l'heure du téléphone prend l'heure de sa réception. Une mesure à plus de 30 m de précision est écartée. Un trou de plus de 3,2 s coupe le calcul. Une pointe isolée est effacée par une médiane sur trois mesures.
 3. **Repérer.** Freinage, démarrage, virage, excès de vitesse.
 4. **Écarter.** Freinage d'urgence isolé, événement contesté.
 5. **Rapporter.** Chaque partie devient un taux : par 100 km, par heure, ou en part du temps.

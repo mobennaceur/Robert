@@ -3,6 +3,7 @@ import { RELAYS } from '../../../core/live/room.ts';
 import { forRelative, forRescue, forSharing, type Situation, smsLink, whatsappLink } from '../../../core/safe/alarm.ts';
 import { type Beacon, beaconText, beaconTopics, newBeacon, readBeacon, Seal } from '../../../core/safe/beacon.ts';
 import { type FromRelative, snapshotOf } from '../../../core/safe/share.ts';
+import { publicPage } from '../../platform/native.ts';
 import { pocket } from '../../platform/storage.ts';
 import { clock } from '../ui/words.ts';
 import { client, driver, kind, me, profile, say, send, server, session } from './app.ts';
@@ -149,7 +150,7 @@ function again(b: Beacon, s: Seal) {
     });
   }, 2_500);
 }
-const page = (rest: string) => new URL(`proche.html#${rest}`, document.baseURI).href;
+const page = (rest: string, site?: string) => publicPage(`proche.html#${rest}`, site);
 const RELATIVE = 'Votre proche';
 
 /** Lien tenu par le serveur. Le même sert pour toute la course. */
@@ -164,7 +165,8 @@ async function served(rideId: string): Promise<string | null> {
   };
   timer = setInterval(() => void look(), 5_000);
   void look();
-  return page(`/t/${token}${server && server !== location.origin ? `@${encodeURIComponent(server)}` : ''}`);
+  // La page du proche est celle du serveur qui tient le partage : le lien ne porte jamais l'adresse d'un autre serveur.
+  return page(`/t/${token}`, server ? `${server.replace(/\/+$/, '')}/` : undefined);
 }
 async function relayed(rideId: string): Promise<string | null> {
   const old = kept.read(rideId);

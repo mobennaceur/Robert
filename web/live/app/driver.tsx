@@ -399,7 +399,7 @@ function Done({ d }: { d: DriverView }) {
       <p>
         {end.carbon && (
           <>
-            {carbon(end.carbon.total)} de CO2e estimés, contre {carbon(end.carbon.reference)} en voiture à essence.{' '}
+            {carbon(end.carbon.total)} de CO₂e estimés, contre {carbon(end.carbon.reference)} en voiture à essence.{' '}
           </>
         )}
         {drive && `Cette conduite vaut ${drive.score} sur 100.`}

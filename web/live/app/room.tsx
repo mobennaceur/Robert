@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import type { Role } from '../../../core/live/protocol.ts';
 import { type Invitation, invitationText } from '../../../core/live/room.ts';
-import { share } from '../../platform/native.ts';
+import { publicPage, share } from '../../platform/native.ts';
 import { enterSimulation, invited, joinRoom, mine, openRoom, role, room, say, session, set, show } from '../state/app.ts';
 import { ownRelay, setRelay } from '../state/room.ts';
 import { Code } from '../ui/code.tsx';
@@ -9,7 +9,7 @@ import { Act, Dock } from '../ui/dock.tsx';
 import { Choice, Head, Text } from '../ui/parts.tsx';
 import { plural } from '../ui/words.ts';
 
-const linkOf = (i: Invitation) => `${location.href.split(/[?#]/)[0]}#/salon/${invitationText(i)}`;
+const linkOf = (i: Invitation) => publicPage(`./#/salon/${invitationText(i)}`);
 
 /** Qui entre dans le salon : un prénom, un rôle, et la voiture de celui qui conduit. */
 function Who() {

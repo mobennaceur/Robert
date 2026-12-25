@@ -66,7 +66,7 @@ function ClientSteps() {
     },
     {
       title: 'Le calcul de ses émissions',
-      proof: ride ? `${carbon(ride.total)} de CO2e estimés, contre ${carbon(ride.reference)} en voiture à essence` : null,
+      proof: ride ? `${carbon(ride.total)} de CO₂e estimés, contre ${carbon(ride.reference)} en voiture à essence` : null,
       hint: 'Le bilan s’écrit à l’arrivée, ligne par ligne.',
       action: 'Voir le calcul',
       run: () => (ride ? show({ name: 'carbon', ride: ride.id }) : show({ name: 'green' })),

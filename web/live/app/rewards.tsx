@@ -169,7 +169,7 @@ export function RewardsMethod() {
         <div class="rangs">
           <Row what="Chaque kilomètre avec client" value={`+${EARN.perKm}`} />
           <Row what="Sans émission à l’échappement" note="Par kilomètre" value={`+${EARN.zeroKm}`} />
-          <Row what={`Sous ${EARN.lowGrams} g de CO2e au kilomètre`} note="Par kilomètre" value={`+${comma(EARN.lowKm)}`} />
+          <Row what={`Sous ${EARN.lowGrams} g de CO₂e au kilomètre`} note="Par kilomètre" value={`+${comma(EARN.lowKm)}`} />
           <Row what="Retour partagé" note="Par kilomètre" value={`+${comma(EARN.sharedKm)}`} />
           {side === 'driver' && (
             <Row

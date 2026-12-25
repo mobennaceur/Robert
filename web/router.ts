@@ -1,4 +1,5 @@
 import { signal } from '@preact/signals';
+import { PUBLIC_SITE } from './platform/native.ts';
 
 const read = () => decodeURI(location.hash.replace(/^#\/?/, ''));
 export const path = signal(read());
@@ -26,6 +27,5 @@ addEventListener('hashchange', () => {
 });
 
 /** Adresse publique de l'application, sans sa partie variable. */
-export const here = () =>
-  location.protocol.startsWith('http') ? location.href.split('#')[0] : 'https://mobennaceur.github.io/Robert/';
+export const here = () => (location.protocol.startsWith('http') ? location.href.split('#')[0] : PUBLIC_SITE);
 export const linkTo = (hash: string) => `${here()}#/${hash}`;

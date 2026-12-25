@@ -73,7 +73,7 @@ class Together(Case):
         self.panel(client, 'Descente loin de la destination')
         self.tap(client, 'Oui, je l’ai demandé')
         self.panel(client, 'Course terminée')
-        expect(client.page.locator('.panneau')).to_contain_text('CO2e de ce trajet, estimé')
+        expect(client.page.locator('.panneau')).to_contain_text('CO₂e de ce trajet, estimé')
 
     def shared(self, client):
         """Partage le trajet depuis l'écran de bord. Rend le lien, puis le téléphone du proche déjà ouvert dessus."""

@@ -15,7 +15,7 @@ import { RelativePanel } from './view.tsx';
 
 /**
  * Page d'un proche. Elle s'ouvre par un lien, sans compte ni installation, et ne garde rien.
- * Deux chemins : un suivi chiffré relayé d'un téléphone à l'autre, ou un partage lu sur le serveur du service.
+ * Deux chemins : un suivi chiffré relayé d'un téléphone à l'autre, ou un partage lu sur le serveur qui livre cette page.
  */
 const shot = signal<Snapshot | null>(null);
 const at = signal(0);
@@ -65,8 +65,8 @@ function relayed(text: string) {
   };
   open();
 }
-function served(token: string, server: string) {
-  const base = `${server.replace(/\/+$/, '')}/v1/public/shares/${encodeURIComponent(token)}`;
+function served(token: string) {
+  const base = `v1/public/shares/${encodeURIComponent(token)}`;
   answer = (m) => {
     if (m.t === 'seen') void fetch(`${base}/seen`, { method: 'POST' }).catch(() => undefined);
   };
@@ -187,9 +187,7 @@ function Follow() {
 document.documentElement.dataset.lumiere = isDay(new Date()) ? 'jour' : 'nuit';
 const [, kind, rest = ''] = /^#\/([st])\/(.+)$/.exec(location.hash) ?? [];
 if (kind === 's') relayed(rest);
-else if (kind === 't') {
-  const [token, server] = rest.split('@');
-  served(token, server ? decodeURIComponent(server) : location.origin);
-} else trouble.value = 'Ce lien ne montre aucun trajet.';
+else if (kind === 't' && /^[\w-]{40,80}$/.test(rest)) served(rest);
+else trouble.value = 'Ce lien ne montre aucun trajet.';
 render(<Follow />, document.getElementById('scene') as HTMLElement);
 document.documentElement.dataset.pret = 'oui';

@@ -71,7 +71,7 @@ class Pillars(Case):
         self.tap(p, 'Je suis à l’intérieur')
         self.panel(p, 'Course terminée')
         end = p.page.locator('.panneau')
-        expect(end).to_contain_text('CO2e de ce trajet, estimé')
+        expect(end).to_contain_text('CO₂e de ce trajet, estimé')
         expect(end).to_contain_text('sans échappement')
         gained = self.number(re.search(r'\+\s*(\d+) points', end.inner_text()).group(1))
         self.tap(p, 'Voir le calcul')

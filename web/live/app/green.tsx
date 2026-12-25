@@ -27,7 +27,7 @@ const bars = (list: (Sum & { key: string })[], name: (key: string) => string): B
     label: name(m.key),
     value: m.total,
     ghost: m.reference,
-    text: `${carbon(m.total)} de CO2e estimés`,
+    text: `${carbon(m.total)} de CO₂e estimés`,
     note: `${plural(m.rides, 'trajet', 'trajets')}, ${kilometers(m.paidM + m.emptyM)} roulés, contre ${carbon(m.reference)} en voiture à essence moyenne`,
   }));
 const LEGEND: [string, string] = ['Émissions estimées', 'Même distance, voiture à essence moyenne'];
@@ -86,7 +86,7 @@ export function ClientGreen() {
       <div class="mesure">
         <Figures value={value} height={62} tone="vert" label={`${value} ${unit}`} />
         <span>
-          {unit} de CO2e
+          {unit} de CO₂e
           <br />
           ce mois-ci, estimés
         </span>
@@ -104,7 +104,7 @@ export function ClientGreen() {
         )}
       </p>
       {d.series.length > 0 && (
-        <Part title="Vos six derniers mois">
+        <Part title="Vos derniers mois">
           <Bars list={bars(d.series, monthName)} unit="Émissions par mois" legend={LEGEND} />
         </Part>
       )}
@@ -208,7 +208,7 @@ export function DriverGreen() {
       <div class="mesure">
         <Figures value={String(s.perKm)} height={62} tone="vert" label={`${s.perKm} grammes par kilomètre`} />
         <span>
-          g de CO2e par km
+          g de CO₂e par km
           <br />
           avec client, à vide compris
         </span>
@@ -319,7 +319,7 @@ export function RideCarbon({ id }: { id: string }) {
       <div class="mesure">
         <Figures value={value} height={62} tone="vert" label={`${value} ${name}`} />
         <span>
-          {name} de CO2e
+          {name} de CO₂e
           <br />
           estimés, à {percent(f.margin)} près
         </span>
@@ -388,7 +388,7 @@ export function GreenMethod() {
           venir chercher le client en font partie. La fabrication de la voiture n’y est pas : la loi ne la compte pas.
         </p>
       </Part>
-      <Part title="Facteurs d’émission, en kg de CO2e">
+      <Part title="Facteurs d’émission, en kg de CO₂e">
         <div class="rangs">
           {Object.values(FACTORS).map((f) => (
             <Row

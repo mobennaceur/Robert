@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { detect } from '../../core/drive/events.ts';
 import type { Limit } from '../../core/drive/limits.ts';
-import { Recorder } from '../../core/drive/recorder.ts';
+import { Recorder, timeOf } from '../../core/drive/recorder.ts';
 import { exposure, merge, NOTHING, PARTS, type Score, score } from '../../core/drive/score.ts';
 import { analyse, blank, type Drive } from '../../core/drive/session.ts';
 import { Pilot, STYLES } from '../../core/drive/style.ts';
@@ -181,6 +181,13 @@ test('l’enregistreur d’un téléphone rend le même résumé que l’analyse
   assert.deepEqual(got, want, 'une mesure répétée ne compte qu’une fois');
   assert.equal(r.seconds, 0);
   assert.equal(r.finish(), null);
+});
+
+test('une mesure datée dans une autre unité garde l’heure du téléphone', () => {
+  const now = 1_766_620_800_000;
+  assert.equal(timeOf(now - 900, now), now - 900);
+  // Vu dans WebKit : l'heure en millisecondes, multipliée une seconde fois par mille.
+  for (const wrong of [now * 1000, Math.round(now / 1000), 0, now - 3_600_000]) assert.equal(timeOf(wrong, now), now);
 });
 
 test('le capteur confirme un freinage, que le téléphone soit posé, debout ou incliné', () => {

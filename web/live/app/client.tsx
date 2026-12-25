@@ -95,7 +95,7 @@ const Offer = ({ p, on }: { p: Proposal; on: boolean }) => {
         <small>dans {p.waitMin} min</small>
         <span class="faits">
           <span class={c.direct === 0 ? 'propre' : ''}>
-            <b>{carbon(c.total)}</b> de CO2e
+            <b>{carbon(c.total)}</b> de CO₂e
           </span>
           <span>
             conduite <b>{p.drive ? p.drive.value : 'non mesurée'}</b>
@@ -268,7 +268,7 @@ function Approach({ r }: { r: RideView }) {
         <p class="doux">
           {near ? 'Sortez maintenant, ' : `Sortez dans ${minutes(Math.max(1, r.minutes - 2))}, `}
           {short(r.from.label)}. {euros(r.clientPays)} à régler au chauffeur.
-          {r.drive ? ` Conduite notée ${r.drive.value} sur 100.` : ''} {carbon(r.carbon.total)} de CO2e prévus.
+          {r.drive ? ` Conduite notée ${r.drive.value} sur 100.` : ''} {carbon(r.carbon.total)} de CO₂e prévus.
         </p>
       </div>
       <Stale age={r.car?.ageS ?? 0} who="de la voiture" />
@@ -420,7 +420,7 @@ function Done({ end }: { end: NonNullable<ClientView['last']> }) {
         <Meter
           tone="vert"
           part={c.reference ? c.total / c.reference : 0}
-          label="CO2e de ce trajet, estimé"
+          label="CO₂e de ce trajet, estimé"
           value={carbon(c.total)}
           note={
             c.avoided > 0

@@ -12,19 +12,24 @@ const NAME = /export const NAME = '([^']+)'/.exec(readFileSync('core/name.ts', '
 const TARGET = ['safari16.4', 'chrome111', 'firefox115'];
 
 /* Un serveur ROBERT à une autre adresse peut être choisi dans l'application : les connexions https sont donc permises. */
-const CSP = [
-  "default-src 'self'",
-  "script-src 'self'",
-  "style-src 'self'",
-  "img-src 'self' data: blob: https://upload.wikimedia.org https://tiles.openfreemap.org",
-  "connect-src 'self' https: wss: http://localhost:* http://127.0.0.1:* ws://localhost:* ws://127.0.0.1:*",
-  "font-src 'self'",
-  "worker-src 'self' blob:",
-  "manifest-src 'self'",
-  "object-src 'none'",
-  "base-uri 'none'",
-  "form-action 'self'",
-].join('; ');
+const ANYWHERE = 'https: wss: http://localhost:* http://127.0.0.1:* ws://localhost:* ws://127.0.0.1:*';
+/* La page d'un proche s'ouvre par un lien reçu : elle ne joint que son propre site, le fond de carte et un relais. */
+const FOLLOW = 'https://tiles.openfreemap.org wss: ws://localhost:* ws://127.0.0.1:*';
+const csp = (hosts) =>
+  [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self'",
+    "img-src 'self' data: blob: https://upload.wikimedia.org https://tiles.openfreemap.org",
+    `connect-src 'self' ${hosts}`,
+    "font-src 'self'",
+    "worker-src 'self' blob:",
+    "manifest-src 'self'",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'self'",
+  ].join('; ');
+const CSP = csp(ANYWHERE);
 
 const MARK = `<svg viewBox="-5 -5 110 120" height="96" fill="none" stroke-width="10" aria-hidden="true"><path stroke="#FE9C24" d="M5 110V29A24 24 0 0 1 29 5H60"/><path stroke="#FD4A8C" d="M60 5A30 30 0 0 1 60 65H45"/><path stroke="#2F7BE6" d="M25 110V35A10 10 0 0 1 35 25H60A10 10 0 0 1 60 45H30"/><path stroke="#9B2BD8" d="M45 65A45 45 0 0 1 90 110"/><path stroke="#2F8BEC" d="M45 85A25 25 0 0 1 70 110"/></svg>`;
 
@@ -114,7 +119,7 @@ const relative = () => `<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="${CSP}">
+<meta http-equiv="Content-Security-Policy" content="${csp(FOLLOW)}">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow">
 <title>${NAME}, trajet partagé</title>

@@ -7,6 +7,10 @@ export const installed = () =>
   matchMedia('(display-mode: standalone)').matches ||
   (navigator as any).standalone === true ||
   document.documentElement.dataset.app === 'ios';
+/** Site public. Les pages de l'application installée depuis l'App Store viennent du téléphone : un lien à envoyer part donc du site. */
+export const PUBLIC_SITE = 'https://mobennaceur.github.io/Robert/';
+export const publicPage = (name: string, site?: string) =>
+  new URL(name, site ?? (location.protocol.startsWith('http') ? document.baseURI : PUBLIC_SITE)).href;
 /** Un navigateur de bureau ou Android peut proposer lui-même l'installation. */
 let offer: any = null;
 export const installable = signal(false);

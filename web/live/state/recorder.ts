@@ -1,6 +1,6 @@
 import { effect, signal } from '@preact/signals';
 import type { Limit } from '../../../core/drive/limits.ts';
-import { Recorder } from '../../../core/drive/recorder.ts';
+import { Recorder, timeOf } from '../../../core/drive/recorder.ts';
 import type { Drive } from '../../../core/drive/session.ts';
 import type { DriverView } from '../../../core/live/protocol.ts';
 import type { Session } from './session.ts';
@@ -103,7 +103,7 @@ export function measure(session: Session, done: () => void): { fix(p: Geolocatio
       const still = v === null || !Number.isFinite(v) || v < 0;
       if (rideId)
         r.sample({
-          t: p.timestamp || Date.now(),
+          t: timeOf(p.timestamp, Date.now()),
           lon,
           lat,
           v: still ? null : v,

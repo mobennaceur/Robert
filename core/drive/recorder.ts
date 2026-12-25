@@ -13,6 +13,12 @@ const ROLLING = 2.8;
 /** Lissage du capteur de mouvement, en secondes : une vibration du moteur n'est pas un freinage. */
 const SMOOTH_S = 0.25;
 
+/**
+ * Heure d'une mesure. Un navigateur peut la donner dans une autre unité ou figée dans le passé : toutes les durées seraient fausses.
+ * L'heure de réception la remplace alors.
+ */
+export const timeOf = (stamp: number, now: number): number => (Math.abs(stamp - now) < 60_000 ? stamp : now);
+
 type Vector = { x: number; y: number; z: number };
 const dot = (a: Vector, b: Vector) => a.x * b.x + a.y * b.y + a.z * b.z;
 

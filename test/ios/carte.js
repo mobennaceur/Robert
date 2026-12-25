@@ -109,7 +109,7 @@ async function client() {
     await panel('Destination');
   });
   await step('Green, Safe et Rewards gardent la trace de cette course', async () => {
-    await pillar('Green', 'CO2e', '70-green');
+    await pillar('Green', 'CO₂e', '70-green');
     await pillar('Safe', 'Mes proches', '71-safe');
     await pillar('Rewards', 'Missions du mois', '72-rewards');
     await pillar('Trajet', 'Où allez-vous');
@@ -125,7 +125,7 @@ async function driver() {
     // Avant de travailler : sa conduite, ce que son heure lui laisse, ses émissions.
     await pillar('Score', 'sur 100', '73-score');
     await pillar('Life', 'une fois tout payé', '74-life');
-    await pillar('Green', 'CO2e', '75-green-chauffeur');
+    await pillar('Green', 'CO₂e', '75-green-chauffeur');
     await pillar('Route', 'Me mettre en ligne');
     await tap('Me mettre en ligne');
     await see('connectés', 20_000);

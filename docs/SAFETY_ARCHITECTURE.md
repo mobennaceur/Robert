@@ -25,9 +25,11 @@ Une position n'est jamais écrite en base pendant une course ordinaire. Seule un
 
 ## Lien de suivi
 
-**Avec un serveur.** Jeton de deux tirages aléatoires, révocable, limité à la course, au plus cinq par course. `safe.watch` ne rend que la vue du proche.
+**Avec un serveur.** Jeton de deux tirages aléatoires, révocable, limité à la course, au plus cinq par course. `safe.watch` ne rend que la vue du proche. La page est livrée par le serveur qui tient le partage, et le lien ne porte jamais l'adresse d'un autre : un lien forgé ne peut pas la faire parler à un serveur choisi par un tiers.
 
 **Sans serveur**, pour les essais. Le téléphone chiffre chaque envoi en AES-256-GCM avec une clé tirée au hasard. La clé voyage dans la partie du lien après `#`, que le navigateur ne transmet à aucun serveur. Le relais voit passer des octets et un nom de salon aléatoire. Un message rejoué ou envoyé dans le mauvais sens est ignoré : le sens et un numéro croissant sont chiffrés avec le contenu.
+
+La politique de sécurité de la page du proche ne la laisse joindre que son propre site, le fond de carte et un relais.
 
 Dans les deux cas, **le lien vaut autorisation** : qui le possède voit la course. L'application le dit et permet de le couper.
 
