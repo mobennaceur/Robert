@@ -30,7 +30,7 @@ Chaque étape se valide toute seule, quand le fait a vraiment eu lieu dans la si
 
 | Étape | Ce que vous faites | Ce que vous devez voir |
 |---|---|---|
-| Trajet électrique | Lancer le trajet, trier par « Plus propre », choisir une voiture à éclair | Les grammes prévus de chaque voiture |
+| Trajet électrique | Lancer le trajet, trier par « Plus propre », choisir une voiture à éclair | Les émissions prévues de chaque voiture, rangées de la plus propre à la moins propre |
 | Calcul des émissions | À l'arrivée, « Voir le calcul » | Kilomètres, consommation, facteur, échappement et production séparés |
 | Points | Onglet Rewards | Une ligne par course, avec ses raisons |
 | Partage | À bord, onglet Safe, partager avec Sofia, une proche fictive, ou envoyer le lien à un second téléphone | La page du proche suit la voiture |

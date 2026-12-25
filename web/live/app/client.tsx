@@ -10,7 +10,7 @@ import { sharing } from '../state/near.ts';
 import { recents, split } from '../state/where.ts';
 import { Act, Dock, Face } from '../ui/dock.tsx';
 import { Figures } from '../ui/figures.tsx';
-import { carbon, gains } from '../ui/names.ts';
+import { carbon, forecast, gains } from '../ui/names.ts';
 import { secondsTo, useNow } from '../ui/parts.tsx';
 import { Meter } from '../ui/plots.tsx';
 import { car, clock, euros, initial, kilometers, minutes, plural, sentence } from '../ui/words.ts';
@@ -95,7 +95,7 @@ const Offer = ({ p, on }: { p: Proposal; on: boolean }) => {
         <small>dans {p.waitMin} min</small>
         <span class="faits">
           <span class={c.direct === 0 ? 'propre' : ''}>
-            <b>{carbon(c.total)}</b> de CO₂e
+            <b>{forecast(c.total)}</b> de CO₂e
           </span>
           <span>
             conduite <b>{p.drive ? p.drive.value : 'non mesurée'}</b>
@@ -107,7 +107,7 @@ const Offer = ({ p, on }: { p: Proposal; on: boolean }) => {
         {on && (
           <small class="detail">
             {[car(p.car), `${p.car.seats} places`, p.note].filter(Boolean).join(', ')}.{' '}
-            {c.reference > c.total && `${carbon(c.reference)} en voiture à essence moyenne.`}
+            {c.reference > c.total && `${forecast(c.reference)} en voiture à essence moyenne.`}
           </small>
         )}
       </button>
@@ -268,7 +268,7 @@ function Approach({ r }: { r: RideView }) {
         <p class="doux">
           {near ? 'Sortez maintenant, ' : `Sortez dans ${minutes(Math.max(1, r.minutes - 2))}, `}
           {short(r.from.label)}. {euros(r.clientPays)} à régler au chauffeur.
-          {r.drive ? ` Conduite notée ${r.drive.value} sur 100.` : ''} {carbon(r.carbon.total)} de CO₂e prévus.
+          {r.drive ? ` Conduite notée ${r.drive.value} sur 100.` : ''} {forecast(r.carbon.total)} de CO₂e prévus.
         </p>
       </div>
       <Stale age={r.car?.ageS ?? 0} who="de la voiture" />

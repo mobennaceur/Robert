@@ -8,10 +8,12 @@ Méthode de calcul : [CARBON_CALCULATION.md](CARBON_CALCULATION.md). État de ch
 
 | Moment | Ce que voit le client | Ce que voit le chauffeur |
 |---|---|---|
-| Choix | Grammes prévus de chaque proposition, tri « Plus propre », points gagnés | Points de la course |
+| Choix | Émissions prévues de chaque proposition, au dixième de kilo, tri « Plus propre », points gagnés | Points de la course |
 | Trajet | Émissions prévues | |
 | Arrivée | Bilan, comparaison, points, puis le calcul ligne par ligne | Bilan et points |
 | Ensuite | Mois, année, défi collectif, export | Niveau, critères manquants, semaines, mois, rang, mesuré à côté de l'estimé |
+
+**Un tri qui se vérifie.** « Moins cher », « Plus propre » et « Mieux conduit » rangent les voitures sur la valeur affichée, sans pondération cachée. À égalité, la moins chère passe devant. Avant la course, une prévision au gramme serait une fausse précision : deux voitures électriques à 80 et 88 g s'affichent toutes deux à 0,1 kg, et le prix les départage. Le bilan d'arrivée, lui, donne le résultat du calcul.
 
 ## Niveaux du chauffeur
 

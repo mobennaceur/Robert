@@ -52,6 +52,9 @@ export function gramsPerKm(card: Pick<EnergyCard, 'carrier' | 'per100'>): { dire
   return { direct, upstream, total: direct + upstream };
 }
 
+/** Dixièmes de kilo. Avant la course, les émissions sont une prévision : elles s'annoncent et se comparent à cette précision, jamais au gramme. */
+export const tenths = (grams: number): number => Math.round(grams / 100);
+
 export type Trip = {
   /** Distance avec le client à bord. */
   paidM: number;

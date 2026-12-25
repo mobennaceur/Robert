@@ -1,5 +1,6 @@
 import type { DriveKind } from '../../../core/drive/events.ts';
 import type { DriveClass, PartId } from '../../../core/drive/score.ts';
+import { tenths } from '../../../core/green/carbon.ts';
 import type { GreenLevel } from '../../../core/green/levels.ts';
 import type { Reason as Gain, Move } from '../../../core/rewards/rules.ts';
 import type { Anomaly, Reason } from '../../../core/safe/watch.ts';
@@ -78,4 +79,6 @@ export const carbon = (g: number) =>
 export const carbonParts = (g: number): [string, string] =>
   Math.abs(g) < 1000 ? [String(Math.round(g)), 'grammes'] : [(g / 1000).toFixed(1).replace('.', ','), 'kilos'];
 export const comma = (v: number, digits = 1) => v.toFixed(digits).replace('.', ',');
+/** Avant la course : une prévision au dixième de kilo, dans la même unité pour toutes les voitures. */
+export const forecast = (g: number) => (tenths(g) ? `${comma(tenths(g) / 10)}${nb}kg` : `moins de 0,1${nb}kg`);
 export const percent = (v: number) => `${Math.round(100 * v)}${nb}%`;

@@ -133,8 +133,8 @@ export function startMap(container: HTMLElement, first: MapState, onFail: () => 
     const from = marker.getLngLat();
     const began = performance.now();
     cancelAnimationFrame(frame);
-    const step = (now: number) => {
-      const k = Math.min(1, (now - began) / 900);
+    const step = () => {
+      const k = Math.max(0, Math.min(1, (performance.now() - began) / 900));
       marker?.setLngLat([from.lng + (to[0] - from.lng) * k, from.lat + (to[1] - from.lat) * k]);
       if (k < 1) frame = requestAnimationFrame(step);
     };

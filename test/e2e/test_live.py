@@ -61,6 +61,32 @@ class Live(Case):
         expect(p.page.locator('.trajets')).to_contain_text('Place de la Bastille')
         self.assertEqual(p.errors, [])
 
+    def test_a_phone_that_skips_images_keeps_its_map(self):
+        """Sans dessin accéléré, et avec des images datées cinq secondes trop tôt : la carte à plat se cadre quand même sur le trajet."""
+        p = self.city()
+        p.context.add_init_script("""
+            const { getContext } = HTMLCanvasElement.prototype;
+            HTMLCanvasElement.prototype.getContext = function (kind, ...rest) { return kind.startsWith('webgl') ? null : getContext.call(this, kind, ...rest); };
+            const later = window.requestAnimationFrame.bind(window);
+            window.requestAnimationFrame = (run) => later((t) => run(t - 5000));
+        """)
+        p.page.goto(p.root)
+        p.page.reload()
+        self.panel(p, 'Destination')
+        expect(p.page.locator('.ville')).to_have_attribute('data-fond', 'plan', timeout=15_000)
+        self.tap(p, 'Place d’Italie')
+        self.panel(p, 'Propositions')
+        p.page.wait_for_timeout(3_000)
+        # Les deux rubans du trajet, peints sur le calque : quelques milliers de points très colorés au-dessus du panneau.
+        painted = p.page.evaluate("""() => {
+            const c = document.querySelector('.calque');
+            const d = c.getContext('2d').getImageData(0, 0, c.width, Math.round(c.height * 0.4)).data;
+            let n = 0;
+            for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 220 && Math.max(d[i], d[i + 1], d[i + 2]) > 200) n++;
+            return n;
+        }""")
+        self.assertGreater(painted, 3_000, 'le trajet n’est pas visible sur la carte à plat')
+
     def test_driver_sells_the_way_home(self):
         p = self.city('driver')
         self.panel(p, 'Hors ligne')

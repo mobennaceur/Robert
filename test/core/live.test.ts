@@ -10,6 +10,7 @@ import {
   type Order,
   type Place,
   type Profile,
+  type Proposal,
   type RouteInfo,
   TAXI_FREE,
 } from '../../core/live/protocol.ts';
@@ -672,6 +673,55 @@ test('le client trie par prix, par émissions ou par conduite, et chaque proposi
   assert.ok(b.carbon.total > 10 * a.carbon.total && a.points > b.points);
   assert.equal(a.drive?.value, 62);
   assert.ok(!JSON.stringify(w.c('c1')).includes('GK-482-RB'), 'la plaque attend la réservation');
+});
+
+test('chaque tri suit la valeur affichée ; à égalité, le moins cher passe devant', () => {
+  const w = city();
+  w.client('c1');
+  const spots = [
+    [48.8785, 2.341],
+    [48.872, 2.352],
+    [48.885, 2.335],
+    [48.876, 2.36],
+    [48.869, 2.343],
+    [48.8835, 2.3505],
+  ];
+  const cars: [[number, number], number | null][] = [
+    [[0, 9], 88],
+    [[150, 40], 96],
+    [[0, 13], 95],
+    [[90, 24], null],
+    [[0, 11], 95],
+    [[180, 46], 71],
+  ];
+  cars.forEach(([grams, score], i) => {
+    w.driver(`d${i}`, { lat: spots[i][0], lon: spots[i][1] }, greener(`Voiture ${i}`, grams, score));
+    // La moitié des voitures rentre, avec des remises différentes. L'électrique la plus sobre, elle, vient au plein tarif.
+    if ([2, 3, 5].includes(i)) w.ok(`d${i}`, { kind: 'openReturn', to: CLICHY, discount: 0.1 * i, maxDetourMin: 40 });
+  });
+  w.search('c1', undefined, CLICHY);
+  const shown = (by: 'price' | 'green' | 'smooth') => {
+    w.ok('c1', { kind: 'sort', by });
+    return w.c('c1').search?.proposals ?? [];
+  };
+  const worth = {
+    price: (p: Proposal) => p.price,
+    green: (p: Proposal) => Math.round(p.carbon.total / 100),
+    smooth: (p: Proposal) => -(p.drive?.value ?? -1),
+  };
+  for (const by of ['price', 'green', 'smooth'] as const) {
+    const list = shown(by);
+    assert.equal(list.length, 3, by);
+    for (const [i, p] of list.entries()) {
+      const next = list[i + 1];
+      if (!next) break;
+      const gap = worth[by](next) - worth[by](p);
+      assert.ok(gap > 0 || (gap === 0 && next.price >= p.price), `${by} : ${p.name} avant ${next.name}`);
+    }
+  }
+  // Trois électriques à quelques grammes près : la prévision ne prétend pas les distinguer, le prix décide.
+  assert.ok(shown('green').every((p) => p.carbon.direct === 0));
+  assert.equal(shown('smooth')[0].drive?.value, 96);
 });
 
 test('la note de conduite ne change ni l’ordre par défaut, ni les demandes reçues, ni leur prix', () => {

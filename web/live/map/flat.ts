@@ -4,6 +4,7 @@ import { LIGHT, SEINE, type Theme } from './style.ts';
 type LngLat = [number, number];
 type Pad = { top: number; bottom: number; left: number; right: number };
 type View = { center: LngLat; zoom: number };
+type Framed = View & { pad: Pad };
 const NO_PAD: Pad = { top: 0, bottom: 0, left: 0, right: 0 };
 const mercator = (lat: number) => (1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2;
 const latitude = (y: number) => (Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180) / Math.PI;
@@ -24,6 +25,8 @@ export class FlatMap {
   private theme: Theme;
   private streets: { line: LngLat[]; axis: boolean; box: [number, number, number, number] }[];
   private listeners = new Map<string, Set<(e?: any) => void>>();
+  /** Mouvement en cours. Sa place se calcule à l'heure du téléphone, jamais au nombre d'images. */
+  private move: { from: Framed; to: Framed; began: number; ms: number } | null = null;
   private frame = 0;
   private dirty = 0;
   private eye: ResizeObserver;
@@ -123,30 +126,38 @@ export class FlatMap {
     return [a.lng, a.lat, b.lng, b.lat];
   }
 
+  /** Place la vue là où le mouvement en cours en est à cet instant, même si le téléphone a sauté des images. */
+  private advance() {
+    if (!this.move) return;
+    const { from, to, began, ms } = this.move;
+    const k = ms ? ease(Math.max(0, Math.min(1, (performance.now() - began) / ms))) : 1;
+    const mix = (a: number, b: number) => a + (b - a) * k;
+    this.view = {
+      center: [mix(from.center[0], to.center[0]), mix(from.center[1], to.center[1])],
+      zoom: mix(from.zoom, to.zoom),
+    };
+    this.pad = {
+      top: mix(from.pad.top, to.pad.top),
+      bottom: mix(from.pad.bottom, to.pad.bottom),
+      left: mix(from.pad.left, to.pad.left),
+      right: mix(from.pad.right, to.pad.right),
+    };
+    if (k === 1) this.move = null;
+  }
   easeTo(o: { center?: LngLat; zoom?: number; padding?: Pad; duration?: number }) {
+    // Un mouvement interrompu repart de sa vraie place : suivre une voiture chaque seconde ne prend jamais de retard.
+    this.advance();
     const from = { ...this.view, pad: this.pad };
     const to = { center: o.center ?? from.center, zoom: o.zoom ?? from.zoom, pad: o.padding ?? this.pad };
-    const ms = o.duration ?? 800;
-    const began = performance.now();
+    this.move = { from, to, began: performance.now(), ms: o.duration ?? 800 };
     cancelAnimationFrame(this.frame);
-    const step = (now: number) => {
-      const k = ms ? ease(Math.min(1, (now - began) / ms)) : 1;
-      const mix = (a: number, b: number) => a + (b - a) * k;
-      this.view = {
-        center: [mix(from.center[0], to.center[0]), mix(from.center[1], to.center[1])],
-        zoom: mix(from.zoom, to.zoom),
-      };
-      this.pad = {
-        top: mix(from.pad.top, to.pad.top),
-        bottom: mix(from.pad.bottom, to.pad.bottom),
-        left: mix(from.pad.left, to.pad.left),
-        right: mix(from.pad.right, to.pad.right),
-      };
+    const step = () => {
+      this.advance();
       this.paint();
-      if (k < 1) this.frame = requestAnimationFrame(step);
+      if (this.move) this.frame = requestAnimationFrame(step);
       else this.emit('moveend');
     };
-    step(began);
+    step();
     return this;
   }
   jumpTo(o: { center?: LngLat; zoom?: number; padding?: Pad }) {
@@ -180,6 +191,8 @@ export class FlatMap {
     };
     host.addEventListener('pointerdown', (e) => {
       cancelAnimationFrame(this.frame);
+      this.advance();
+      this.move = null;
       fingers.set(e.pointerId, local(e));
       spread = 0;
       this.emit('dragstart');

@@ -84,8 +84,9 @@ export class Overlay {
     host.append(this.canvas);
     this.follow(map);
     this.resize();
-    const loop = (t: number) => {
+    const loop = () => {
       this.frame = requestAnimationFrame(loop);
+      const t = performance.now();
       // Trente images par seconde suffisent à des voitures ; la carte, elle, dessine à sa cadence quand on la déplace.
       const wait = this.still ? 1500 : this.calm.matches ? 480 : 30;
       if (t - this.last > wait && !document.hidden) this.draw(t);
