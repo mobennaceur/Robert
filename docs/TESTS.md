@@ -96,6 +96,7 @@ Ces défauts existaient dans le code et ne se voyaient pas à la lecture. Chacun
 | Le programme de points, équilibré sur une course, ne l'était plus sur un mois ; un chauffeur atteignait le dernier niveau en quelques semaines | Calcul du programme sur un mois entier |
 | Dans l'application installée depuis l'App Store, un lien à envoyer désignait le téléphone au lieu du site | Relecture |
 | « Plus propre » rangeait une voiture à 88 g devant une autre à 80 g : le prix et l'attente entraient dans le calcul sans être annoncés | Version en ligne parcourue à la main ; sur 32 recherches simulées, 19 étaient dans ce cas |
+| De jour, le bouton « Je suis en danger » portait un texte brun sur fond rouge, presque illisible ; « Je suis à bord » manquait aussi de contraste | Captures regardées ; axe ne juge pas un texte sur un dégradé, un contrôle le mesure maintenant sur chaque écran |
 | Sur un appareil sans dessin accéléré, la carte pouvait se vider à bord : des images en retard éloignaient la vue de la voiture | Version en ligne parcourue à la main ; un essai rejoue maintenant ces retards |
 
 ## Ce qui n'est pas vérifié

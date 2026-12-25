@@ -11,7 +11,7 @@ const AHEAD_MS = 5 * 3_600_000;
 const Show = (h: Happening) => (
   <a key={h.id} class="rang" href={plans(h.at)} target="_blank" rel="noopener noreferrer">
     <span class="quoi">
-      {h.name}
+      <span class="vers">{h.name}</span>
       {here.value && <small>{kilometers(distanceM(here.value, h.at))} à vol d’oiseau</small>}
     </span>
     <b>{clock(h.from)}</b>

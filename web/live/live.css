@@ -24,6 +24,8 @@
   --chaud: linear-gradient(90deg, #ffb02e, #fe8a3c 45%, #fd4a8c);
   --froid: linear-gradient(90deg, #1fc2ff, #3f8df7 60%, #6f63f0);
   --union: linear-gradient(90deg, #1fb1f8, #a13fe6 55%, #e01fd0);
+  /* Les mêmes teintes, assez profondes pour porter un texte blanc sur toute leur longueur. */
+  --union-bouton: linear-gradient(90deg, #0a6fc4, #7b2fd6 55%, #b5129c);
   color-scheme: dark;
   font-family: "Figtree", system-ui, sans-serif;
   font-size: 16px;
@@ -251,7 +253,7 @@ p {
   color: #020a1c;
 }
 .agir.union {
-  background: var(--union);
+  background: var(--union-bouton);
   color: #fff;
 }
 .agir .cote {
@@ -531,6 +533,9 @@ p {
   position: absolute;
   inset: 6px 0 0;
   overflow: hidden auto;
+  /* Sur un ordinateur, la barre de défilement reste fine et suit les couleurs du panneau. */
+  scrollbar-width: thin;
+  scrollbar-color: var(--eteint) transparent;
   overscroll-behavior: contain;
   padding: 22px 22px calc(28px + env(safe-area-inset-bottom) + var(--clavier, 0px));
   display: grid;
@@ -592,7 +597,7 @@ p {
 .panneau h2 + :is(.doux, p) {
   margin-top: 6px;
 }
-.panneau a:not(.calme, .agir) {
+.panneau a:not(.calme, .agir, .rang, .numeros a) {
   text-decoration: underline;
   text-underline-offset: 3px;
   color: var(--texte);
@@ -759,11 +764,12 @@ input[type="search"]::-webkit-search-cancel-button {
     transform: translateX(-100%);
   }
 }
-.alerte {
+/* Une phrase d'alerte, et elle seule : les boutons d'alerte ont leurs propres couleurs. */
+p.alerte {
   font-weight: 600;
   color: #ffb02e;
 }
-:root[data-lumiere="jour"] .alerte {
+:root[data-lumiere="jour"] p.alerte {
   color: #9a4b00;
 }
 .plaque-mot {
@@ -1117,7 +1123,7 @@ input[type="search"]::-webkit-search-cancel-button {
 :root {
   --rail: 0px;
   --vert: linear-gradient(90deg, #b9ee3c, #3be07a 50%, #12c2a0);
-  --alerte: linear-gradient(90deg, #ff5a3c, #f42f4c 55%, #e3124a);
+  --alerte: linear-gradient(90deg, #dc2a26, #d4143f 55%, #c40d42);
   --marque-vert: #3be07a;
   --marque-froid: #4aa3ff;
   --marque-chaud: #ff6f9e;
@@ -1372,9 +1378,10 @@ input[type="search"]::-webkit-search-cancel-button {
   min-height: 48px;
   padding: 6px 0;
 }
-a.rang {
-  color: inherit;
-  text-decoration: none;
+/* Une ligne entière mène à un itinéraire : seul le nom du lieu porte le trait. */
+.rang .vers {
+  text-decoration: underline 2px var(--trait);
+  text-underline-offset: 4px;
 }
 .rang .quoi {
   flex: 1;
@@ -1723,6 +1730,10 @@ figcaption span {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 4px 18px;
+}
+.numeros b {
+  text-decoration: underline 2px var(--trait);
+  text-underline-offset: 5px;
 }
 .panneau .numeros > * {
   display: grid;

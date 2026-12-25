@@ -2,7 +2,7 @@
 import json
 
 from harness import Case, expect
-from test_screens import AXE, WIDE
+from test_screens import AXE, GRADIENT, WIDE
 
 # Un texte coupé, ou un élément du panneau qui sort de l'écran. Les rangées qui défilent exprès sont mises à part.
 OUTSIDE = """() => {
@@ -54,6 +54,7 @@ class LiveScreens(Case):
         found = p.page.evaluate("""async () => (await axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] }))
           .violations.flatMap((v) => v.nodes.map((n) => `${v.id} : ${n.target.join(' ')} ${n.any[0]?.message ?? ''}`))""")
         self.problems += [f'{name}, {f}' for f in found]
+        self.problems += [f'{name}, {f}' for f in p.page.evaluate(GRADIENT)]
         self.problems += [f'{name}, sort de l’écran ou coupé : {f}' for f in p.page.evaluate(OUTSIDE)]
         self.problems += [f'{name}, {f}' for f in p.page.evaluate(LABELS)]
         extra = p.page.evaluate(WIDE)

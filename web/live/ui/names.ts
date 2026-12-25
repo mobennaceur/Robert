@@ -81,4 +81,7 @@ export const carbonParts = (g: number): [string, string] =>
 export const comma = (v: number, digits = 1) => v.toFixed(digits).replace('.', ',');
 /** Avant la course : une prévision au dixième de kilo, dans la même unité pour toutes les voitures. */
 export const forecast = (g: number) => (tenths(g) ? `${comma(tenths(g) / 10)}${nb}kg` : `moins de 0,1${nb}kg`);
+/** Au centième, sans zéro de trop : les nombres d'un calcul que la personne peut refaire. */
+export const hundredth = (v: number) => Math.round(v * 100) / 100;
+export const exact = (v: number) => String(hundredth(v)).replace('.', ',');
 export const percent = (v: number) => `${Math.round(100 * v)}${nb}%`;

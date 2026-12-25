@@ -7,7 +7,7 @@ import { kind, session, show } from '../state/app.ts';
 import { act, useDesk } from '../state/desk.ts';
 import { Act, Dock } from '../ui/dock.tsx';
 import { Figures } from '../ui/figures.tsx';
-import { carbon, carbonParts, comma, LEVEL, percent } from '../ui/names.ts';
+import { carbon, carbonParts, comma, exact, hundredth, LEVEL, percent } from '../ui/names.ts';
 import { Choice, Head, Text } from '../ui/parts.tsx';
 import { type Bar, Bars, Meter, Part, Row } from '../ui/plots.tsx';
 import { dayMonth, kilometers, plural } from '../ui/words.ts';
@@ -310,7 +310,9 @@ export function DriverGreen() {
 export function RideCarbon({ id }: { id: string }) {
   const { data: f, error } = useDesk('green.ride', { id });
   if (!f) return <Wait error={error} tone="vert" />;
-  const km = (f.paidM + f.emptyM) / 1000;
+  // Chaque ligne repart des nombres affichés au-dessus : une calculette retrouve le même résultat.
+  const [paid, empty, per100] = [hundredth(f.paidM / 1000), hundredth(f.emptyM / 1000), hundredth(f.per100)];
+  const km = hundredth(paid + empty);
   const unit = f.factor.unit;
   const [value, name] = carbonParts(f.total);
   return (
@@ -326,13 +328,13 @@ export function RideCarbon({ id }: { id: string }) {
       </div>
       <Part title="Le calcul">
         <div class="rangs calcul">
-          <Row what="Distance avec le client" value={kilometers(f.paidM)} />
-          <Row what="Distance à vide pour venir" note="Elle appartient à la course" value={kilometers(f.emptyM)} />
-          <Row what={`Consommation, en ${unit} aux 100 km`} note={BASIS[f.basis]} value={comma(f.per100)} />
+          <Row what="Distance avec le client" value={`${exact(paid)} km`} />
+          <Row what="Distance à vide pour venir" note="Elle appartient à la course" value={`${exact(empty)} km`} />
+          <Row what={`Consommation, en ${unit} aux 100 km`} note={BASIS[f.basis]} value={exact(per100)} />
           <Row
             what={`Énergie de la course, ${f.factor.label}`}
-            note={`${comma(km)} km × ${comma(f.per100)} ÷ 100`}
-            value={`${comma(f.used, 2)} ${unit}`}
+            note={`${exact(km)} km × ${exact(per100)} ÷ 100`}
+            value={`${exact((km * per100) / 100)} ${unit}`}
           />
           <Row what="Émis à l’échappement" note={`${comma(f.factor.direct, 2)} kg par ${unit}`} value={carbon(f.direct)} />
           <Row

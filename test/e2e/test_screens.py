@@ -4,6 +4,47 @@ import re
 from harness import CUT, ROOT, Case
 
 AXE = (ROOT / 'node_modules' / 'axe-core' / 'axe.min.js').read_text()
+# Axe ne juge pas un texte posé sur un dégradé. Ici, le contraste se mesure contre les couleurs qui passent vraiment sous les lettres.
+GRADIENT = r"""() => {
+  const read = (c) => { const v = c.match(/[\d.]+/g).map(Number); return { rgb: v.slice(0, 3), a: v[3] ?? 1 }; };
+  const lum = (c) => { const [r, g, b] = c.map((v) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
+  const stops = (image) => {
+    const list = [...image.matchAll(/(rgba?\([^)]+\))(?:\s+([\d.]+)(%|px))?/g)].map((m) => ({ ...read(m[1]), at: m[3] === '%' ? Number(m[2]) / 100 : null }));
+    list.forEach((s, i) => { if (s.at === null) s.at = i ? (i === list.length - 1 ? 1 : null) : 0; });
+    list.forEach((s, i) => { if (s.at === null) { const j = list.findIndex((t, n) => n > i && t.at !== null); s.at = list[i - 1].at + (list[j].at - list[i - 1].at) / (j - i + 1); } });
+    return list;
+  };
+  const found = [];
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (walk.nextNode()) {
+    const node = walk.currentNode, el = node.parentElement;
+    if (!node.data.trim() || el.closest('script, style, noscript, [aria-disabled=true], [disabled], [aria-busy=true], .sr, .visage')) continue; // La lettre d'un visage repose sur un disque sombre, le dégradé n'est que son anneau.
+    const look = getComputedStyle(el), range = document.createRange();
+    range.selectNodeContents(node);
+    const box = range.getBoundingClientRect();
+    if (!box.width || look.visibility !== 'visible' || box.bottom < 0 || box.top > innerHeight) continue;
+    let under = el, seen = 1;
+    while (under && under !== document.body) {
+      const s = getComputedStyle(under);
+      seen *= Number(s.opacity);
+      if (s.backgroundImage.includes('gradient')) break;
+      if (read(s.backgroundColor).a > 0.95) { under = null; break; }
+      under = under.parentElement;
+    }
+    if (!under || under === document.body || !seen) continue;
+    const image = getComputedStyle(under).backgroundImage, list = stops(image), host = under.getBoundingClientRect();
+    if (list.some((s) => s.a < 0.95)) continue;
+    const flat = image.includes('repeating') || !/^linear-gradient\(90deg/.test(image);
+    const at = (x) => { const k = Math.max(0, Math.min(1, (x - host.left) / host.width)); const j = Math.max(1, list.findIndex((s) => s.at >= k)); const [a, b] = [list[j - 1], list[j]]; return mix(a.rgb, b.rgb, (k - a.at) / Math.max(1e-6, b.at - a.at)); };
+    const back = flat ? list.map((s) => s.rgb) : [0, 0.25, 0.5, 0.75, 1].map((k) => at(box.left + box.width * k));
+    const ink = read(look.color), size = parseFloat(look.fontSize), big = size >= 24 || (size >= 18.66 && Number(look.fontWeight) >= 700);
+    const low = Math.min(...back.map((c) => ratio(mix(c, ink.rgb, ink.a * seen), c)));
+    if (low < (big ? 3 : 4.5)) found.push(`contraste ${low.toFixed(1)} sur un dégradé : « ${node.data.trim().slice(0, 40)} » (${el.className || el.tagName} dans ${under.className})`);
+  }
+  return [...new Set(found)];
+}"""
 WIDE = 'document.documentElement.scrollWidth - document.documentElement.clientWidth'
 # Éléments qui sortent de l'écran, ou boutons dont le texte est coupé. Les rangées qui défilent exprès et la carte sont mises à part.
 OUTSIDE = """() => {
@@ -22,6 +63,7 @@ class Screens(Case):
           .violations.flatMap((v) => v.nodes.map((n) => `${v.id} : ${n.target.join(' ')} ${n.any[0]?.message ?? ''}`))""")
         for f in found:
             self.problems.append(f'{name}, {f}')
+        self.problems += [f'{name}, {f}' for f in p.page.evaluate(GRADIENT)]
         cut = p.page.evaluate(CUT)
         if cut:
             self.problems.append(f'{name}, {cut}')

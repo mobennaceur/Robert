@@ -12,7 +12,7 @@ const ago = (at: string | null) => {
 const Spot = (s: EnergySpot) => (
   <a key={s.id} class="rang" href={plans(s.at)} target="_blank" rel="noopener noreferrer">
     <span class="quoi">
-      {s.name}
+      <span class="vers">{s.name}</span>
       <small>
         {kilometers(s.meters)} à vol d’oiseau{ago(s.updated)}
       </small>
