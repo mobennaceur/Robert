@@ -45,6 +45,17 @@ class Pillars(Case):
         dialog.get_by_role('button', name='Je suis à bord').click()
         self.panel(p, 'À bord')
 
+    def provoke(self, p, name):
+        """Demande une situation d'essai. Trop près du départ, l'application dit d'attendre : l'essai attend, comme une personne."""
+        choice = p.page.get_by_role('button', name=name)
+        for _ in range(12):
+            choice.first.click()
+            p.page.wait_for_timeout(500)
+            if not choice.count():
+                return
+            p.page.wait_for_timeout(2_500)
+        self.fail(f'« {name} » reste impossible')
+
     def number(self, text):
         return int(re.sub(r'\D', '', text))
 
@@ -84,7 +95,7 @@ class Pillars(Case):
         self.board(p)
         p.page.wait_for_timeout(5_000)
         self.pillar(p, 'Safe')
-        self.tap(p, 'Un arrêt long')
+        self.provoke(p, 'Un arrêt long')
         self.panel(p, 'Vérification du trajet', timeout=45_000)
         expect(p.page.locator('.panneau')).to_contain_text('arrêtée depuis')
         expect(p.page.locator('.panneau')).to_contain_text('répond : un bouchon', timeout=30_000)
@@ -152,13 +163,14 @@ class Pillars(Case):
         self.board(p)
         p.page.wait_for_timeout(5_000)
         self.pillar(p, 'Safe')
-        self.tap(p, 'Un détour')
+        self.provoke(p, 'Un détour')
         self.panel(p, 'Vérification du trajet', timeout=60_000)
         expect(p.page.locator('.panneau')).to_contain_text('de plus')
         self.tap(p, 'Tout va bien')
         self.panel(p, 'À bord')
         expect(p.page.locator('.veille')).to_contain_text('Le prix ne change pas')
-        self.panel(p, 'Arrivée', timeout=200_000)
+        # Un détour peut ajouter cinq kilomètres, soit plusieurs minutes même en accéléré.
+        self.panel(p, 'Arrivée', timeout=330_000)
         self.tap(p, 'Je suis à l’intérieur')
         self.tap(p, 'Signaler')
         self.tap(p, 'Objet oublié')
@@ -178,7 +190,7 @@ class Pillars(Case):
         # Les relevés d'une autre plateforme entrent dans le même calcul.
         self.tap(p, 'Ajouter ma semaine sur une autre plateforme')
         for label, value in (('Plateforme', 'Plateforme B'), ('Payé par les clients', '412,50'), ('Prélevé par la plateforme', '103,10'), ('Heures en ligne', '15,5'), ('Kilomètres roulés', '260'), ('Nombre de courses', '19')):
-            p.page.get_by_label(label).fill(value)
+            p.page.get_by_label(label, exact=label == 'Plateforme').fill(value)
         self.tap(p, 'Ajouter ce relevé')
         expect(p.page.locator('.annonce')).to_contain_text('toutes vos plateformes')
         expect(p.page.locator('.panneau')).to_contain_text('Plateforme B')

@@ -26,7 +26,7 @@ Les seuils sont des points de départ. Un bouchon parisien dure souvent trois mi
 4. Sans réponse à nouveau, la page du proche l'écrit.
 5. « Ça ne va pas » ouvre l'aide. Le chauffeur ne voit rien de cette réponse.
 
-La même question ne revient pas avant douze minutes. Le prix ne change jamais à cause d'un détour.
+La même question ne revient pas avant douze minutes. Un détour accepté devient la référence : la question ne revient que si le trajet s'allonge encore de 700 m. Le prix ne change jamais à cause d'un détour.
 
 ## Relais du passager
 

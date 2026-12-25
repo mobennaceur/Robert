@@ -51,10 +51,17 @@ jobs:
   navigateurs:
     needs: code
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
-      matrix: { navigateur: [chromium, webkit] }
+      matrix:
+        navigateur: [chromium, webkit]
+        # La carte joue des courses entières, à la vitesse de la simulation : elle a sa propre machine.
+        # Un nouveau fichier d'essai s'ajoute à l'une des deux listes.
+        partie: [carte, activite]
+        include:
+          - { partie: carte, essais: test_live test_live_screens test_pillars test_together }
+          - { partie: activite, essais: test_connected test_links test_local test_screens test_update }
     services:
       base:
         image: postgres:17-alpine
@@ -74,10 +81,11 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: pip install -r test/e2e/requirements.txt && python -m playwright install --with-deps ${{ matrix.navigateur }}
-      - run: python -W ignore -m unittest discover -v -s test/e2e
+      - run: python -W ignore -m unittest -v ${{ matrix.essais }}
+        working-directory: test/e2e
       - uses: actions/upload-artifact@v7
         if: always()
-        with: { name: "captures-${{ matrix.navigateur }}", path: captures, if-no-files-found: ignore }
+        with: { name: "captures-${{ matrix.navigateur }}-${{ matrix.partie }}", path: captures, if-no-files-found: ignore }
 
   image:
     needs: code
@@ -109,7 +117,7 @@ jobs:
           docker compose exec -T base pg_restore -U robert -d robert < "$(ls sauvegardes/*.dump | head -1)"
           docker compose start robert && docker compose up -d --wait --wait-timeout 60 robert
           curl -fsSk https://localhost/v1/health
-          docker compose exec -T base psql -U robert -tAc "select count(*) from migration" | grep -qx 1
+          docker compose exec -T base psql -U robert -tAc "select count(*) from migration" | grep -qx "$(ls server/migrations/*.sql | wc -l)"
           docker compose exec -T base psql -U robert -tAc "select count(*) from setting where id = 'apres-sauvegarde'" | grep -qx 0
       - if: failure()
         run: docker compose logs --tail 80

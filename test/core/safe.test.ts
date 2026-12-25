@@ -81,6 +81,29 @@ test('un autre itinéraire de même longueur est montré, seul un vrai détour p
   assert.equal(longer.watch.extraM, 1500);
 });
 
+test('un détour accepté ne revient pas en question, sauf si le trajet s’allonge encore', () => {
+  const plan = { from: FROM, to: TO, meters: METERS };
+  const off = (more: number) => (s: number) => ({
+    m: s * 2,
+    offM: s > 60 ? 400 : 5,
+    leftM: METERS - s * 2 + (s > 60 ? more : 0),
+  });
+  const ask = (later: number) => {
+    const watch = new Watch(plan);
+    const first = live(200, off(1500), watch);
+    assert.equal(first.asked[0]?.kind, 'detour');
+    assert.ok(watch.answer(watch.check?.id as string, 'fine', 200_000));
+    for (let s = 201; s < 200 + WATCH.againS + 600; s++) {
+      const { m, ...rest } = off(s < 600 ? 1500 : later)(s);
+      watch.see({ now: s * 1000, at: east(m), ageS: 0, drivenM: m, ...rest });
+      if (watch.check) return watch.check.kind;
+    }
+    return null;
+  };
+  assert.equal(ask(1500), null, 'le même détour, douze minutes plus tard');
+  assert.equal(ask(2600), 'detour', 'onze cents mètres de plus');
+});
+
 test('une perte de réseau est signalée, et s’efface quand la position revient', () => {
   const { asked, watch } = live(600, (s) => ({ m: s * 6, ageS: s > 200 && s < 420 ? s - 200 : 0 }));
   assert.equal(asked[0].kind, 'silence');

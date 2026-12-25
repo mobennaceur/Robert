@@ -72,6 +72,8 @@ export class Watch {
   private offSince: number | null = null;
   private best: { m: number; t: number } | null = null;
   private quiet = new Map<Anomaly, number>();
+  /** Rallongement que le passager a déjà accepté : la question ne revient que si le trajet s'allonge encore. */
+  private agreed = 0;
   private count = 0;
 
   constructor(plan: Plan) {
@@ -102,8 +104,8 @@ export class Watch {
     if (s.ageS >= WATCH.silence.seconds) return 'silence';
     if (!at || !this.anchor) return null;
     const near = Math.min(distanceM(at, this.plan.from), distanceM(at, this.plan.to));
-    if (this.offSince !== null && now - this.offSince >= WATCH.detour.seconds * 1000 && extra >= WATCH.detour.extraM)
-      return 'detour';
+    const longer = extra - this.agreed >= WATCH.detour.extraM;
+    if (longer && this.offSince !== null && now - this.offSince >= WATCH.detour.seconds * 1000) return 'detour';
     if (now - this.anchor.t >= WATCH.stop.seconds * 1000 && near > WATCH.stop.nearM) return 'stop';
     if (this.best && now - this.best.t >= WATCH.still.seconds * 1000 && near > WATCH.stop.nearM) return 'still';
     return null;
@@ -152,8 +154,14 @@ export class Watch {
   answer(id: string, says: ClientSays, now: number): boolean {
     const c = this.check;
     if (!c || c.id !== id) return false;
-    if (says === 'fine') this.end(now, 'cleared');
-    else {
+    if (says === 'fine') {
+      if (c.kind === 'detour') {
+        // La nouvelle route devient la référence : le chemin qui reste se mesure à partir d'ici.
+        this.agreed = Math.max(this.agreed, this.extraM);
+        this.best = null;
+      }
+      this.end(now, 'cleared');
+    } else {
       c.client = 'worried';
       c.stage = 'worried';
       c.until = null;
