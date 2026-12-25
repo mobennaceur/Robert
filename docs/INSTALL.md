@@ -22,6 +22,32 @@ La carte s'ouvre sur une ville de simulation, signalée par l'étiquette rayée 
 
 Les trajets passent plus vite qu'en vrai. Le temps reprend son cours normal dès qu'une décision vous attend.
 
+## Essayer les cinq piliers, en dix minutes
+
+Chaque étape se valide toute seule, quand le fait a vraiment eu lieu dans la simulation.
+
+**Côté client.** Sous « Où allez-vous ? », touchez **Essayer Green, Safe et Rewards, pas à pas**.
+
+| Étape | Ce que vous faites | Ce que vous devez voir |
+|---|---|---|
+| Trajet électrique | Lancer le trajet, trier par « Plus propre », choisir une voiture à éclair | Les grammes prévus de chaque voiture |
+| Calcul des émissions | À l'arrivée, « Voir le calcul » | Kilomètres, consommation, facteur, échappement et production séparés |
+| Points | Onglet Rewards | Une ligne par course, avec ses raisons |
+| Partage | À bord, onglet Safe, partager avec Sofia, une proche fictive, ou envoyer le lien à un second téléphone | La page du proche suit la voiture |
+| Alerte | À bord, « Un arrêt long », puis « Ça ne va pas » | Une question d'abord, puis l'aide. Dans la simulation, aucun numéro de secours n'est composé |
+
+À bord, essayez aussi « Un détour » et « Le téléphone du chauffeur s'éteint ».
+
+**Côté chauffeur.** Touchez **Simulation**, puis **Nadia, chauffeuse**, puis **Essayer Score, Life et Rewards, pas à pas**.
+
+| Étape | Ce que vous faites | Ce que vous devez voir |
+|---|---|---|
+| Score de conduite | Se mettre en ligne, prendre une demande, rouler jusqu'à l'arrivée | La note de ce trajet, puis la note générale qui bouge |
+| Avantages | Onglet Rewards, échanger des points | 4 € ajoutés aux revenus, puis l'attente d'une semaine |
+| Ce qu'il reste | Onglet Life, noter une dépense ou un relevé d'une autre plateforme | Le revenu par heure change aussitôt |
+
+**Côté entreprise.** Dans « Mon activité », avec les données fictives : bandeau **Essai**, puis **Hôtel des Rives**, onglet **Bilan**.
+
 ## Essayer à plusieurs téléphones, sans serveur
 
 1. Sur un téléphone, touchez **Simulation**, puis **Essayer avec de vrais téléphones**. Donnez votre prénom, choisissez client ou chauffeur, puis **Ouvrir un salon**.

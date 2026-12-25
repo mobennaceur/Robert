@@ -1,3 +1,4 @@
+import { EXPENSES } from '../../../core/life/costs.ts';
 import type { Role } from '../../../core/live/protocol.ts';
 import { client, driver, enterSimulation, role, say, searchRide, send, setPace, show } from '../state/app.ts';
 import { useDesk } from '../state/desk.ts';
@@ -6,7 +7,7 @@ import { Dock } from '../ui/dock.tsx';
 import { carbon } from '../ui/names.ts';
 import { Head } from '../ui/parts.tsx';
 import { Part } from '../ui/plots.tsx';
-import { clock, kilometers } from '../ui/words.ts';
+import { clock, euros, kilometers } from '../ui/words.ts';
 import { openLife } from './life.tsx';
 import { Troubles } from './safe.tsx';
 
@@ -113,6 +114,10 @@ function ClientSteps() {
 function DriverSteps() {
   const { data: score } = useDesk('drive.score', {});
   const { data: wallet } = useDesk('points.wallet', { side: 'driver' });
+  const { data: spent } = useDesk('life.expenses', {});
+  const { data: other } = useDesk('life.elsewhere', {});
+  const expense = spent?.list.find((e) => !e.id.startsWith(PAST));
+  const statement = other?.find((e) => !e.id.startsWith(PAST));
   const d = driver.value;
   const drive = score?.last.find((t) => t.rideId);
   const used = wallet?.vouchers[0];
@@ -140,8 +145,12 @@ function DriverSteps() {
     },
     {
       title: 'Ce qu’il reste vraiment',
-      proof: null,
-      hint: 'Courses, prélèvements, énergie, entretien, charges et cotisations.',
+      proof: statement
+        ? `${statement.platform} entre dans le calcul, avec ${euros(statement.fares)} payés par les clients`
+        : expense
+          ? `${EXPENSES[expense.kind as keyof typeof EXPENSES].label} : ${euros(expense.amount)} comptés dans votre revenu par heure`
+          : null,
+      hint: 'Notez une dépense, ou le relevé d’une autre plateforme : votre revenu par heure change aussitôt.',
       action: 'Voir mon heure réelle',
       run: () => openLife('profit'),
     },

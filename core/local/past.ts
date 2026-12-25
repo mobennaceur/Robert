@@ -168,7 +168,7 @@ export async function writePast(town: Town, cast: Cast, random: () => number): P
     more: { quantity?: number; odometer?: number; every?: boolean } = {},
   ) =>
     ctx.tx.insert('expense', {
-      id: ctx.id(),
+      id: `s-passe-${count++}`,
       driverId: cast.driver.id,
       kind,
       amount,
@@ -220,7 +220,7 @@ export async function writePast(town: Town, cast: Cast, random: () => number): P
     const to = addDays(today, -ago + 6);
     at(ms(`${to < today ? to : addDays(today, -1)}T20:00:00Z`), (ctx) =>
       ctx.tx.insert('elsewhere', {
-        id: ctx.id(),
+        id: `s-passe-${count++}`,
         driverId: cast.driver.id,
         platform: 'Plateforme A, fictive',
         from: addDays(today, -ago),
