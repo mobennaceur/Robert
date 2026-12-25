@@ -20,7 +20,7 @@ Corrections trouvées en parcourant la version 0.4.0 en ligne, dans WebKit et su
 - Le récit de route couvre tout le trajet et choisit le lieu le plus parlant de chaque étape. Stations, simples rues, accidents, crimes et deuils sont écartés.
 - L'écran d'approche répète les émissions annoncées au moment du choix ; elles pouvaient changer d'un dixième de kilo.
 - Après une coupure de réseau, la carte d'un trajet revient d'elle-même, même si le téléphone n'annonce pas le retour du réseau.
-- Avec un texte agrandi, la mesure du panneau se relançait d'elle-même.
+- Avec un texte agrandi, le panneau reste sous l'en-tête et garde son bouton principal à l'écran.
 - Dans Safari, une conduite réelle n'était pas notée.
 - La page d'un proche ne joint plus que le serveur qui tient le partage.
 - Une suppression de compte efface aussi les messages et les pièces des dossiers d'incident.

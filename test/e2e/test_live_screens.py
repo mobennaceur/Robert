@@ -12,7 +12,9 @@ OUTSIDE = """() => {
   const cut = [...dock.querySelectorAll('button, a, h1, h2, b')].filter((e) => !e.closest('.lieux') && e.scrollWidth > e.clientWidth + 3 && getComputedStyle(e).display !== 'inline');
   const box = dock.querySelector('.corps'), rolls = box && box.scrollHeight > box.clientHeight + 1;
   const low = [...dock.querySelectorAll('.corps .agir')].filter((e) => !rolls && e.getBoundingClientRect().bottom > innerHeight + 1);
+  const head = Math.max(...[...document.querySelectorAll('.haut > *')].map((e) => e.getBoundingClientRect().bottom));
   return [...out, ...cut, ...low].map((e) => `${e.tagName} ${e.className} « ${(e.innerText ?? '').slice(0, 40)} »`)
+    .concat(dock.matches('.panneau') && dock.getBoundingClientRect().top < head ? ['le panneau passe sous l’en-tête'] : [])
     .concat(rolls && getComputedStyle(document.documentElement).fontSize === '16px' && innerHeight > 800 ? ['le panneau doit défiler au lieu de tenir à l’écran'] : []);
 }"""
 

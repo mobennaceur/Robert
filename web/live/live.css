@@ -208,11 +208,11 @@ p {
   border-radius: 0 44px 0 0;
   container: panneau / inline-size;
 }
-/* Avec un très grand texte, le panneau défile au lieu de couvrir la carte entière. */
+/* Avec un très grand texte, le panneau défile au lieu de couvrir la carte entière : une bande reste visible sous l'en-tête. */
 .corps {
   margin-top: 6px;
   padding: 20px 22px calc(20px + env(safe-area-inset-bottom));
-  max-height: calc(100dvh - env(safe-area-inset-top) - 150px);
+  max-height: calc(100dvh - env(safe-area-inset-top) - var(--rail, 0px) - 104px);
   overflow: hidden auto;
   overscroll-behavior: contain;
   border-radius: 0 38px 0 0;
@@ -1414,6 +1414,12 @@ p.alerte {
 }
 .rang .calme {
   flex: none;
+}
+/* Avec un très grand texte, l'aperçu du chauffeur se réduit à ses chiffres : « Me mettre en ligne » reste à l'écran. */
+@container panneau (max-width: 17rem) {
+  .essentiel small {
+    display: none;
+  }
 }
 .etat {
   flex: none;

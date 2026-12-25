@@ -41,7 +41,7 @@ export function Brief() {
   const hour = d.profit.perHour;
   const due = d.deadlines.find((x) => x.level === 'late' || x.level === 'soon');
   return (
-    <div class="rangs">
+    <div class="rangs essentiel">
       <button type="button" class="rang" onClick={() => openLife(hour === null ? 'spend' : 'profit')}>
         <span class="quoi">
           <span class="vers">Ce que vous laisse une heure</span>

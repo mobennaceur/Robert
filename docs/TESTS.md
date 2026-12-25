@@ -31,7 +31,7 @@ Mesurés sur les machines de GitHub, sauf mention contraire.
 | Vraie carte, dans Chromium et WebKit | Accueil et propositions affichés de jour et de nuit sur le fond en ligne |
 | Déploiement | Image construite, HTTPS, sauvegarde, puis restauration dans une base vide avec ses deux migrations |
 | Bibliothèques et analyse du code | Aucune vulnérabilité connue, aucune alerte CodeQL |
-| iPhone 17 Pro simulé, iOS 26.2 | Version 0.4.0 : 21 étapes réussies sur 22, les cinq piliers compris. La dernière relevait un avertissement de mesure avec un texte agrandi, corrigé dans la version 0.4.1 |
+| iPhone 17 Pro simulé, iOS 26.2 | 22 étapes, toutes réussies : une course de chaque côté, les cinq piliers, une réservation jusqu'à la facture, le texte agrandi, puis le site dans Safari. Chaque photo est comparée à la précédente : l'écran a toujours suivi l'application |
 
 ### Les sept démonstrations
 
@@ -115,6 +115,7 @@ Ces défauts existaient dans le code et ne se voyaient pas à la lecture. Chacun
 | Sur un appareil sans dessin accéléré, la carte pouvait se vider à bord : des images en retard éloignaient la vue de la voiture | Version en ligne parcourue à la main ; un essai rejoue maintenant ces retards |
 | Sur un téléphone lent, la carte dessinait sans relâche et le reste attendait derrière elle. Processeur freiné six fois, l'interface passe de 5 à 30 images par seconde environ | iPhone simulé : des photos montraient encore l'écran précédent |
 | Avec un texte agrandi, la mesure du panneau changeait la taille qu'elle mesurait | iPhone simulé |
+| Avec ce même texte, un panneau bien rempli passait sous l'en-tête et repoussait le bouton principal hors de l'écran | iPhone simulé, captures regardées ; un contrôle le vérifie sur chaque écran |
 | Le récit de route racontait à un passager l'accident survenu près de son trajet | iPhone simulé, captures regardées ; une règle écarte ces articles, et le contrôle hebdomadaire la vérifie sur trois lieux de Paris |
 | Ce récit s'arrêtait après les premières rues, et présentait une station ou une place sans histoire | Course jouée sur la version en ligne, avec les vrais articles |
 | Une voiture choisie à 1,3 kg de CO₂e en annonçait 1,2 pendant l'approche : la distance à vide était recalculée | Même course |
