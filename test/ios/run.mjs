@@ -35,11 +35,10 @@ const line = (r) =>
   `${r.ok ? 'ok    ' : 'ÉCHEC '} ${r.what}${r.value == null ? '' : ` : ${typeof r.value === 'string' ? r.value : JSON.stringify(r.value)}`}${r.ms > 1500 ? ` (${(r.ms / 1000).toFixed(1)} s)` : ''}`;
 /**
  * Photographie l'écran. Une photo identique à la précédente veut dire que l'affichage est en retard sur l'application :
- * on le lui laisse rattraper, et on note combien de temps il a pris. Au premier long retard, on relève aussi qui occupe la machine.
+ * on le lui laisse rattraper, et on note combien de temps il a pris.
  */
 const PATIENCE = 150;
 let previous = null;
-let examined = false;
 const delays = [];
 const photograph = async (name) => {
   const path = `${shots}/${name}.png`;
@@ -50,17 +49,8 @@ const photograph = async (name) => {
     first ||= Date.now();
     const picture = readFileSync(path);
     const stale = !!previous?.equals(picture) && !name.startsWith('echec');
-    if (name === '41-recherche' && !examined) {
-      // La recherche ouvre le premier clavier : on relève une fois ce qui retient l'écran à ce moment.
-      examined = true;
-      examine(name);
-    }
     const seconds = Math.round((Date.now() - first) / 1000);
     if (stale && seconds < PATIENCE) {
-      if (seconds > 8 && !examined) {
-        examined = true;
-        examine(name);
-      }
       await new Promise((ok) => setTimeout(ok, 1_000));
       continue;
     }
@@ -69,22 +59,6 @@ const photograph = async (name) => {
     return;
   }
 };
-/** Les processus qui travaillent le plus, puis ce que fait l'application sur son fil principal. */
-const examine = (name) => {
-  console.log(`relevé de la machine à la photo ${name}`);
-  try {
-    const busy = execFileSync('ps', ['-Aro', 'pcpu,pid,comm'], { encoding: 'utf8', maxBuffer: 50e6 }).split('\n');
-    console.log(busy.slice(0, 9).map((l) => l.slice(0, 170)).join('\n'));
-    const pid = busy.find((l) => l.endsWith('.app/App'))?.trim().split(/\s+/)[1];
-    if (!pid) return;
-    const report = `${out}/fil-principal.txt`;
-    execFileSync('sample', [pid, '1', '-mayDie', '-file', report], { stdio: 'ignore', timeout: 60_000 });
-    console.log(readFileSync(report, 'utf8').split('\n').filter((l) => l.trim()).slice(18, 90).map((l) => l.slice(0, 170)).join('\n'));
-  } catch (error) {
-    console.log(`relevé impossible : ${error.message.slice(0, 200)}`);
-  }
-};
-
 let steps = [];
 let finish;
 const server = createServer((request, response) => {

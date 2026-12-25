@@ -150,15 +150,17 @@ async function driver() {
     await wait(600);
     await shot('50-retour');
     await tap('Ouvrir mon retour');
-    const take = () => [...document.querySelectorAll('.agir')].find((b) => b.innerText.startsWith('Prendre') && b.getAttribute('aria-disabled') !== 'true');
-    await until('une demande', take, 200_000);
+    // Une demande qui lui est adressée s'ouvre seule ; une demande faite à tous attend sur le panneau, sous « Mila va vers Odéon ».
+    const button = (says) => [...document.querySelectorAll('.panneau .agir')].find((b) => says(b.innerText) && b.getAttribute('aria-disabled') !== 'true');
+    const next = () => button((t) => t.startsWith('Prendre')) ?? button((t) => t.includes(' va vers '));
+    await until('une demande', next, 200_000);
     await shot('51-demande');
     // Une photo prend plusieurs secondes ici : la demande a pu partir chez un confrère. Le chauffeur prend alors la suivante.
     let offer = '';
     await until(
       'une course prise',
       () => {
-        const b = take();
+        const b = next();
         if (b) {
           offer = b.closest('.panneau').innerText.replace(/\s+/g, ' ').slice(0, 140);
           b.click();
