@@ -44,6 +44,10 @@ Aucune opération du code ne lit le score pour refuser une course ou fermer un c
 
 La note n'est pas une preuve. Elle ne dit pas qui a commis une infraction, et rien n'est transmis à un assureur ou à une autorité.
 
+## Mesurer sur son propre téléphone
+
+En service, le téléphone enregistre la position et, si le chauffeur l'accepte, le capteur de mouvement. La trace est analysée sur place à la fin de chaque trajet, puis effacée ; seule la synthèse part au service. L'écran Score montre que la mesure est en cours et la vitesse lue. Code : [`core/drive/recorder.ts`](../core/drive/recorder.ts), `web/live/state/recorder.ts`.
+
 ## Combinaison avec Green
 
 Une course ajoute les points de distance, d'émissions et de conduite, ligne par ligne. Un chauffeur à la conduite souple dans une voiture sans échappement gagne jusqu'à 2,6 points par kilomètre, contre 1 pour la distance seule. Détail : [REWARDS_ENGINE.md](REWARDS_ENGINE.md).
@@ -69,7 +73,7 @@ Une course ajoute les points de distance, d'émissions et de conduite, ligne par
 
 ## Limites
 
-- La vitesse ne compte que là où la limitation est documentée. Sans service de limitations, elle est retirée du calcul et la note se fait sur les quatre autres parties : voir la méthode.
+- La vitesse ne compte que sur le trajet prévu, là où la limitation est documentée. Sans serveur de limitations (`ROBERT_LIMITS_URL`), elle est retirée du calcul et la note se fait sur les quatre autres parties : voir la méthode.
 - Un téléphone sur un support mou, dans une poche ou tenu à la main mesure mal les mouvements. Le capteur confirme un événement ; il n'en crée aucun.
 - Une application web ne mesure rien écran éteint.
 - Les seuils viennent d'études faites avec d'autres appareils. Ils demandent un essai sur route avant toute récompense de valeur.

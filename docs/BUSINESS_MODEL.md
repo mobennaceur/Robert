@@ -30,20 +30,13 @@ Trois planchers s'appliquent toujours, nets de prélèvement : 9 € par course,
 
 La durée vient du service d'itinéraires, qui ignore la circulation. Elle est multipliée par 1,35 aux heures de pointe et 1,15 aux heures chargées. Ces deux coefficients sont estimés ; le test terrain mesure les durées réelles pour les corriger.
 
-## Fidélité
+## Fidélité et récompenses
 
-Chaque kilomètre parcouru s'ajoute à un compteur, 20 % de plus en véhicule électrique. Un kilomètre vaut 12 mois et n'a pas de valeur en argent. Il ouvre deux niveaux de service et s'échange contre deux bons :
+Un seul programme de points pour le client et pour le chauffeur : distance, émissions, conduite, ponctualité, vigilance et missions. Barème, catalogue, coût et financement : [REWARDS_ENGINE.md](REWARDS_ENGINE.md).
 
-| Bon | Prix | Ce qu'il couvre |
-|---|---:|---|
-| Attente offerte | 200 km | Jusqu'à 5 € d'attente au départ |
-| Annulation tardive couverte | 600 km | Jusqu'à 15 € de frais d'annulation |
+**La dépense est bornée.** Chaque course verse 15 % du revenu net de ROBERT à une cagnotte commune. Un avantage n'est remis que si la cagnotte couvre son coût maximal, en plus de tout ce qui est déjà promis. Le chauffeur est remboursé par la cagnotte et ne finance rien.
 
-À 100 km sur l'année, le client peut réserver 60 jours à l'avance au lieu de 30. À 300 km, les bons coûtent 25 % de moins.
-
-**La dépense est bornée.** Chaque course verse 10 % du revenu net de ROBERT à une cagnotte commune. Un bon n'est délivré que si la cagnotte couvre son coût maximal, en plus de tous les bons déjà promis. Le chauffeur est remboursé par la cagnotte et ne finance rien.
-
-Trois missions par mois existent, chacune pour un besoin du réseau : deux trajets en électrique (quota légal de véhicules à faibles émissions), une réservation 48 heures à l'avance (organisation du chauffeur), un départ entre 10 h et 16 h (heures creuses).
+**Le programme se finance à l'usage attendu.** Le calcul porte sur un mois entier, clients personnels et plafond de commission compris : c'est là que la cagnotte reçoit le moins. De 20 à 300 courses par mois, elle couvre entre 155 % et 101 % de l'usage attendu.
 
 ## Commerces partenaires
 
@@ -51,7 +44,9 @@ Un commerce proche de l'arrivée peut offrir un avantage au passager. Il le déd
 
 ## Récompenses des chauffeurs
 
-Le brief demandait des récompenses kilométriques pour les chauffeurs. Elles sont remplacées par le plafond de commission et par le droit d'apport. Payer un chauffeur au kilomètre revient à lui rendre une partie du prélèvement, avec une incitation à rouler davantage et un risque de requalification en salariat. Le compteur du mois et le montant restant avant le plafond sont affichés dans son écran Revenus.
+Une prime au kilomètre rendrait au chauffeur une partie de son prélèvement en échange de plus d'heures au volant. Le programme évite ce travers de trois façons : l'avantage en euros s'échange une fois par semaine, la fidélité se compte en mois d'activité, et les missions portent sur les kilomètres propres, les retours vendus, la conduite et les vraies pauses.
+
+Le plafond de commission et le droit d'apport restent les deux avantages principaux. Aucun point ne change l'ordre des propositions ni l'accès aux courses. Un programme qui oriente le comportement d'un chauffeur peut être lu comme un indice de direction : ce point est à faire valider par un avocat avant l'ouverture.
 
 ## Pendant l'essai
 

@@ -35,6 +35,7 @@ Ils utilisent les mêmes opérations dans la simulation, dans un salon et sur un
 | Veille du trajet : arrêt, détour, absence de progression, silence, descente ailleurs | Opérationnelle | `safe.test.ts`, `live.test.ts`. Les seuils sont des points de départ |
 | Question au passager et au chauffeur, rappel, puis proche | Opérationnelle | `test_a_long_stop_is_questioned_then_help_is_asked` |
 | Lien de suivi, page du proche, coupure | Opérationnelle | `test_together.py`, avec un serveur et par relais chiffré |
+| Relais par le téléphone du passager quand celui du chauffeur se tait, à bord | Opérationnelle | `live.test.ts`, `town.test.ts`. À l'approche, personne ne peut prendre le relais |
 | Envoi par SMS ou WhatsApp | Partielle | La messagerie s'ouvre avec le texte prêt ; la personne envoie. L'envoi automatique demande un prestataire |
 | Alerte, code d'arrêt, code sous contrainte | Opérationnelle | L'alerte est inscrite en base avec sa position (`test/server/live.test.ts`) |
 | Appel des secours | Partielle | Les numéros officiels se composent depuis le téléphone. **Aucune équipe ne suit les courses** |
@@ -46,8 +47,8 @@ Ils utilisent les mêmes opérations dans la simulation, dans un salon et sur un
 |---|---|---|
 | Analyse d'une trace : freinages, démarrages, virages, régularité, attention | Opérationnelle | `drive.test.ts` |
 | Note, fourchette, classes, évolution, conseil, contestation | Opérationnelle | `pillars.test.ts`, `test_a_driver_measures_contests_and_spends` |
-| Enregistrement d'une vraie conduite par le téléphone | Maquette | Le moteur et l'opération existent. Le branchement du GPS et du capteur de mouvement suit cette version |
-| Vitesse comparée à la limitation | API externe, non reliée | Port `SpeedLimits`. Dans la simulation, les limitations viennent du plan embarqué |
+| Enregistrement d'une vraie conduite par le téléphone | Partielle | Position et capteur de mouvement pendant le service, note calculée dans le téléphone, synthèse en base : `drive.test.ts`, `test_together.py` avec des positions injectées. Aucun trajet sur un vrai téléphone, et rien quand l'écran est éteint |
+| Vitesse comparée à la limitation | API externe, non reliée | Adaptateur Valhalla écrit et essayé. Il demande l'adresse d'un serveur dans `ROBERT_LIMITS_URL`. Dans la simulation, les limitations viennent du plan embarqué |
 
 ### Driver Life
 
@@ -55,8 +56,11 @@ Ils utilisent les mêmes opérations dans la simulation, dans un salon et sur un
 |---|---|---|
 | Ce qui reste par heure et par kilomètre, coût du vide, seuil | Opérationnelle | `pillars.test.ts` |
 | Dépenses, carnet de bord, échéances, entretien | Opérationnelle | Même fichier, `test_a_driver_measures_contests_and_spends` |
+| Rappel de chaque échéance, quatorze jours avant ou au kilométrage prévu | Opérationnelle | `pillars.test.ts`. Dans l'application, et par notification si elle est acceptée |
+| Comparaison des plateformes, par heure et à coûts égaux | Opérationnelle | `pillars.test.ts`. Le chauffeur recopie son relevé : aucune plateforme n'ouvre ses données |
+| Bornes libres et prix des carburants autour du chauffeur | API externe, reliée | Ville de Paris et ministère de l'Économie, sans clé : `adapters.test.ts`, `services.test.ts`. Bornes : Paris seulement |
 | Conseil de position chiffré, puis jugé sur l'attente | Opérationnelle | `live.test.ts`. Les taux sont des hypothèses |
-| Sorties de spectacles et arrivées de trains | Simulation | Événements inventés. Sources ouvertes identifiées |
+| Sorties de spectacles et arrivées de trains | Simulation | Événements inventés. L'agenda « Que faire à Paris » se lit déjà (`adapters.test.ts`), sans écran : il ne donne pas l'affluence |
 | Achats groupés | Opérationnelle | L'intérêt des chauffeurs est compté |
 | Offres de partenaires | Partielle | Aucun contrat signé : aucune offre n'est montrée hors de la simulation |
 
@@ -64,9 +68,11 @@ Ils utilisent les mêmes opérations dans la simulation, dans un salon et sur un
 
 | Fonction | État | Preuve, ou ce qui manque |
 |---|---|---|
-| Points par course, ligne par ligne, client et chauffeur | Opérationnelle | `pillars.test.ts`, `test/server/live.test.ts` |
+| Points par course, raison par raison, client et chauffeur | Opérationnelle | `pillars.test.ts`, `test/server/live.test.ts` |
+| Points de ponctualité et de vigilance, lus dans l'horaire de la course | Opérationnelle | `live.test.ts` |
 | Missions, niveaux, défi, historique | Opérationnelle | `town.test.ts` |
 | Échange contre un avantage payé par la cagnotte | Opérationnelle | Refusé si la cagnotte ne le couvre pas |
+| Équilibre du programme, points en circulation et leur coût au pilotage | Opérationnelle | `pillars.test.ts`. Les parts d'usage sont des hypothèses |
 | Avantages payés par un partenaire | Partielle | Fermés tant qu'aucun partenaire n'a signé |
 
 ## Carte vivante, côté client
@@ -96,7 +102,7 @@ Ils utilisent les mêmes opérations dans la simulation, dans un salon et sur un
 | Gain réel : net, trajets à vide, effet sur l'heure, ce qui reste tout payé | Opérationnelle | Le coût au kilomètre vient des dépenses notées ; 18 centimes à défaut |
 | Ouvrir son retour, avec remise et détour choisis | Opérationnelle | `live.test.ts` |
 | Parkings du secteur | Partielle | Ouvre une recherche dans Plans. Aucune information sur les places libres |
-| Être suivi pendant un guidage Waze, ou écran éteint | Partielle | iOS suspend une application web. Le suivi reprend au retour ; il demanderait un composant natif et un compte Apple Developer |
+| Être suivi pendant un guidage Waze, ou écran éteint | Partielle | iOS suspend une application web. À bord, le téléphone du passager prend le relais ; à l'approche, le suivi reprend au retour. Un suivi continu demanderait un composant natif et un compte Apple Developer |
 | Journée : courses, retours vendus, part de kilomètres à vide | Opérationnelle | `test_driver_sells_the_way_home` |
 
 ## Temps réel
@@ -118,8 +124,9 @@ Ils utilisent les mêmes opérations dans la simulation, dans un salon et sur un
 | Notifications | API externe, reliée | Relais d'Apple, de Google et de Mozilla. Demande un serveur et deux clés |
 | Paiement en ligne | API externe, non reliée | Prestataire agréé à choisir, après création de la société |
 | Vérification du téléphone et de l'e-mail | API externe, non reliée | Service d'envoi à choisir |
-| Événements et arrivées de trains | API externe, non reliée | Données ouvertes de Paris et de la SNCF, identifiées seulement |
-| Limitations de vitesse | API externe, non reliée | Valhalla, sur les données d'OpenStreetMap |
+| Bornes de recharge et prix des carburants | API externe, reliée | Belib' par la Ville de Paris, prix par le ministère de l'Économie. Lus sur demande, autour d'un point arrondi à cent mètres |
+| Événements et arrivées de trains | API externe, non reliée | Agenda de la Ville de Paris : adaptateur écrit, sans écran. Trains : clé gratuite de la SNCF à demander |
+| Limitations de vitesse | API externe, non reliée | Valhalla, sur les données d'OpenStreetMap : adaptateur écrit, serveur à installer |
 | Envoi automatique de SMS | API externe, non reliée | Prestataire à choisir, port `SmsPort` |
 
 ## « Mon activité »

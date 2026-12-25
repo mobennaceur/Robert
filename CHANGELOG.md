@@ -11,8 +11,10 @@ Cinq piliers deviennent des parcours complets, sur la carte. Chacun utilise les 
 - **Green.** Bilan carbone de chaque course, émissions directes et amont séparées, kilomètres à vide compris, calcul affiché. Émissions mesurées sur les pleins. Quatre niveaux qui ne s'achètent pas, bilans et exports.
 - **Safe.** Veille du trajet, question avant toute alerte, lien de suivi chiffré pour un proche, bouclier sur tous les écrans, code sous contrainte, onze catégories d'incident avec leurs étapes.
 - **Driver Score.** Conduite analysée dans le téléphone, note avec sa fourchette, freinage d'urgence épargné, conseil chiffré, contestation à effet immédiat. Aucune sanction automatique.
-- **Driver Life.** Ce qui reste par heure une fois tout payé, conseil de position jugé sur l'attente constatée, dépenses, carnet, échéances, achats groupés.
-- **Rewards.** Un livre de points pour le client et pour le chauffeur, une ligne par raison, et une cagnotte qui paie les avantages avant de les remettre.
+- **Driver Life.** Ce qui reste par heure une fois tout payé, comparaison des plateformes à coûts égaux, conseil de position jugé sur l'attente constatée, dépenses, carnet, rappels d'échéances, bornes libres et prix des carburants, achats groupés.
+- **Rewards.** Un livre de points pour le client et pour le chauffeur, chaque course avec le détail de ses raisons, et une cagnotte qui paie les avantages avant de les remettre. La ponctualité, la vigilance et les vraies pauses comptent. La fidélité d'un chauffeur suit ses mois d'activité, jamais le nombre de courses.
+- **Relais du passager.** À bord, le téléphone du passager tient le suivi quand celui du chauffeur se tait.
+- **Mesure de la conduite réelle** par la position et le capteur de mouvement du téléphone, pendant le service.
 - **Essais guidés.** Quatre parcours à faire soi-même, validés par ce qui s'est réellement passé.
 - Une page pour le proche, sans compte ni installation.
 
@@ -26,9 +28,10 @@ Cinq piliers deviennent des parcours complets, sur la carte. Chacun utilise les 
 ### Limites connues
 
 - Aucune équipe ne répond aux alertes ni aux dossiers.
-- La vitesse n'est comparée à la limitation que dans la simulation : le service de limitations n'est pas relié.
+- La vitesse n'est comparée à la limitation que dans la simulation, ou avec un serveur Valhalla à installer.
+- La mesure de la conduite n'a pas été essayée sur un vrai téléphone en voiture.
 - Aucun partenaire n'a signé ; aucune offre n'est montrée hors de la simulation.
-- Le suivi s'arrête quand l'écran s'éteint.
+- Le suivi s'arrête quand l'écran du chauffeur s'éteint avant la prise en charge.
 
 ## [0.3.0] - 2026-12-24
 

@@ -57,11 +57,13 @@ Texte JSON, 4 Ko au plus dans le sens du téléphone vers l'hôte. Chaque messag
 | | `position` | Point et cap |
 | | `frame` | Tuiles visibles à l'écran, neuf au plus |
 | | `order` | Une action et son numéro unique |
+| | `call` | Une opération d'un pilier et ses données |
 | | `ping` | Signe de vie, quand le transport n'en donne pas |
 | Vers le téléphone | `welcome` | Identifiant, monde, réglage d'affichage |
 | | `city` | Contenu des tuiles qui ont changé |
 | | `me` | Ma situation : propositions, demande, course, journée |
 | | `reply` | Réponse à un ordre, avec la raison d'un refus |
+| | `result` | Réponse à une opération, ou son erreur |
 | | `bye` | Fin de connexion, avec la raison |
 
 `city` est le même pour tous ceux qui regardent la même tuile avec le même rôle. Il est écrit une fois et envoyé à tous. `me` ne part que s'il a changé. Un tracé de rue ne voyage qu'une fois par connexion, ensuite son numéro suffit (`lines.ts`).
@@ -74,7 +76,8 @@ Le rythme dépend de l'usage qui en est fait (`cadence.ts`).
 |---|---|---|
 | Client présent ou en recherche | Toutes les 60 s | Non |
 | Client qui attend sa voiture | Toutes les 6 s | Oui |
-| Client à bord | Toutes les 60 s, la voiture fait foi | Non |
+| Client à bord | Toutes les 45 s, la voiture fait foi | Non |
+| Client à bord, chauffeur silencieux | Toutes les 4 s | Oui |
 | Chauffeur libre ou en retour | Toutes les 15 s | Non |
 | Chauffeur en approche | Toutes les 2 s | Oui |
 | Chauffeur avec un client | Toutes les 4 s | Oui |
@@ -83,6 +86,8 @@ Le rythme dépend de l'usage qui en est fait (`cadence.ts`).
 Un téléphone immobile n'envoie qu'un signe de vie toutes les 20 secondes. Entre deux nouvelles, l'écran anime le déplacement.
 
 **Âge.** Au-delà de 15 secondes, le client de la course lit l'âge de la dernière position. Au-delà de 45, la voiture quitte la carte et les propositions. Une course en cours ne s'arrête jamais pour cette raison.
+
+**Relais.** À bord, quinze secondes sans nouvelles du chauffeur suffisent pour que le téléphone du passager donne la position de la course. La veille du trajet, l'heure d'arrivée et la page du proche continuent. La voiture reprend la main dès que son téléphone revient.
 
 **Vraisemblance.** Un saut qui suppose plus de 200 km/h est ignoré et inscrit au journal.
 
@@ -115,6 +120,12 @@ Une donnée non autorisée ne quitte pas l'hôte : `sight.ts` est le seul endroi
 Le retard est calculé entre deux mesures, à l'instant exact : une voiture avance d'un pas régulier au lieu de sauter. Celle qui vient de se connecter n'apparaît qu'après 20 secondes. Une voiture disparaît à moins de 280 mètres du départ et de l'arrivée d'une course, et trois minutes encore après la dépose. Le début d'un retour est retiré de son tracé public.
 
 **Conservation.** Les positions vivent en mémoire. Aucune n'est écrite en base ni dans le journal, ce que vérifie un essai.
+
+## Veille et sécurité
+
+Le monde garde pour chaque course à bord une veille (`core/safe/watch.ts`). Elle reçoit les mêmes positions que l'écran, pose au plus une question à la fois et inscrit ses faits dans le bilan. L'écran du chauffeur ne reçoit jamais la réponse inquiète du passager ni son alerte : `sight.ts` les retire avant l'envoi.
+
+Une alerte sort du battement régulier : l'hôte la transmet aussitôt, avant les étapes en attente.
 
 ## Coupures
 

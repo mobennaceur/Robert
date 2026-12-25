@@ -565,6 +565,16 @@ export function scenarios(makeStore: () => Promise<Store>) {
     await assert.rejects(w.call(claire, 'me.delete', { confirm: 'SUPPRIMER' }), refuses('wrong_state'));
     await w.accept(karim.id);
     await w.drive(karim.id, ride.id);
+    const file = await w.call(claire, 'incidents.create', {
+      category: 'behaviour',
+      rideId: ride.id,
+      text: 'Claire Martin, propos déplacés.',
+    });
+    await w.call(claire, 'incidents.add', {
+      id: file.id,
+      text: 'Rappelez Claire au même numéro.',
+      proof: { name: 'claire-martin.jpg', content: `data:image/jpeg;base64,${'A'.repeat(40)}` },
+    });
     const copy = await w.call(claire, 'me.export');
     assert.equal(copy.rides.length, 1);
     assert.ok(!JSON.stringify(copy).includes('test:un-long-secret'));

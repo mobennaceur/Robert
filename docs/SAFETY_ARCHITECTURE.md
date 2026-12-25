@@ -49,7 +49,7 @@ Un essai vérifie que l'état du chauffeur ne contient ni l'inquiétude, ni l'al
 |---|---|---|
 | Alerte déclenchée par erreur | Appui long, motif « erreur » à la levée | |
 | Personne contrainte d'arrêter l'alerte | Code sous contrainte | La personne doit l'avoir choisi avant |
-| Chauffeur qui coupe son téléphone | Silence repéré en deux minutes, téléphone du passager indépendant | Écran du passager éteint |
+| Chauffeur qui coupe son téléphone | Le téléphone du passager prend le relais après quinze secondes ; si les deux se taisent, question après deux minutes | Écran du passager éteint |
 | Lien intercepté | Révocation, durée courte, données réduites | Un lien transféré donne accès |
 | Faux signalement | Étude humaine, les deux parties entendues | |
 | Client qui harcèle par ses demandes | Mise à l'écart, limite de demandes par compte | |

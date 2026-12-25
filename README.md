@@ -7,7 +7,7 @@ Un service de VTC où chaque trajet se compare sur trois critères : son prix, s
 | **Green** | Le bilan carbone de chaque course, avec son calcul, et des niveaux qui ne s'achètent pas | [ROBERT_GREEN](docs/ROBERT_GREEN.md) |
 | **Safe** | Une veille du trajet qui pose une question avant d'alerter, et un lien de suivi chiffré pour un proche | [ROBERT_SAFE](docs/ROBERT_SAFE.md) |
 | **Driver Score** | Une conduite mesurée dans le téléphone, avec sa marge d'erreur, sans effet sur l'accès aux courses | [DRIVER_SCORE](docs/DRIVER_SCORE.md) |
-| **Driver Life** | Le revenu par heure une fois tout payé, un conseil de position qui rend des comptes, les échéances | [DRIVER_LIFE](docs/DRIVER_LIFE.md) |
+| **Driver Life** | Le revenu par heure une fois tout payé, plateforme par plateforme, un conseil de position qui rend des comptes, les échéances | [DRIVER_LIFE](docs/DRIVER_LIFE.md) |
 | **Rewards** | Des points pour le client et le chauffeur, financés avant d'être remis | [REWARDS_ENGINE](docs/REWARDS_ENGINE.md) |
 
 Les retours à vide des chauffeurs restent visibles sur la carte : un client qui va dans le même sens monte pour environ 30 % de moins.
@@ -100,8 +100,8 @@ Les essais du serveur et des navigateurs demandent PostgreSQL et Playwright. Tou
 
 - Aucun argent ne passe par ROBERT. Le client paie son chauffeur à bord ou par le lien de paiement de celui-ci ; les prélèvements sont calculés pour information.
 - Aucune équipe ne répond aux alertes ni aux dossiers. L'application met les numéros officiels sous le doigt et prévient les proches.
-- La vitesse n'est comparée à la limitation que dans la simulation : le service de limitations n'est pas encore relié.
-- La position du chauffeur n'est partagée que si l'application reste à l'écran. Un iPhone suspend une application web dès qu'une autre passe devant, un guidage par exemple. Le client lit alors l'âge de la dernière position.
+- La vitesse n'est comparée à la limitation que dans la simulation, ou avec un serveur de limitations à installer. La mesure de la conduite n'a pas encore été essayée sur un vrai téléphone en voiture.
+- La position du chauffeur n'est partagée que si l'application reste à l'écran. Un iPhone suspend une application web dès qu'une autre passe devant, un guidage par exemple. À bord, le téléphone du passager prend le relais ; à l'approche, le client lit l'âge de la dernière position.
 - Avant une réservation, la loi française interdit de montrer à la fois où se trouve un VTC et s'il est disponible. La carte montre donc des voitures en différé et sans nom ; la disponibilité n'apparaît que dans les propositions.
 - Le salon d'essai passe par un relais public, sans garantie de service. Il n'a pas encore été essayé entre deux vrais iPhones.
 - Les coefficients de circulation et les règles économiques sont des hypothèses. Le test terrain doit les confirmer.

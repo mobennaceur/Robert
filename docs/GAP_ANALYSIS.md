@@ -43,6 +43,7 @@ Relevé du 24 décembre 2026, sur la version 0.3.0 en ligne, puis sur le code de
 | SOS pendant toute la course | Non | Bouclier permanent, appui long, numéros officiels, textes prêts, code d'arrêt et code sous contrainte | Bouclier en haut de l'écran |
 | Détection d'anomalies, vérification avant alerte | Non | Cinq situations, une question, un rappel, puis le proche | Onglet Safe à bord, « Éprouver la veille » |
 | Route prévue et écart visibles | Route seule | Fil du trajet, deux tracés sur la carte, kilomètres ajoutés | Provoquer un détour |
+| Le suivi continue si le téléphone du chauffeur s'éteint | Non | À bord, celui du passager prend le relais au bout de quinze secondes | Onglet Safe à bord, « Le téléphone du chauffeur s'éteint » |
 | Protection du chauffeur | Non | Mêmes outils, faits sur le compte du client, mise à l'écart | Demande côté chauffeur |
 | Incidents : catégories, suivi, pièces, procédures | Signalement simple | Onze catégories, étapes écrites, échanges, pièces, mise à l'écart | Onglet Safe, « Déclarer un incident » |
 
@@ -50,7 +51,7 @@ Relevé du 24 décembre 2026, sur la version 0.3.0 en ligne, puis sur le code de
 
 | Demandé | Existant | Développé | Comment l'éprouver |
 |---|---|---|---|
-| Score sur 100 depuis le GPS et les capteurs | Non | Analyse dans le téléphone, seuls les événements en sortent | `test/core/drive.test.ts`, une course simulée |
+| Score sur 100 depuis le GPS et les capteurs | Non | Position et capteur de mouvement enregistrés en service, analysés dans le téléphone ; seuls les événements en sortent | `test/core/drive.test.ts`, une course simulée, ou une vraie sur un serveur |
 | Limites de mesure et incertitude | Non | Fourchette, conduite provisoire sous 100 km, secondes imprécises écartées | Onglet Score |
 | Limitations fiables, jamais une supposition | Non | Port `SpeedLimits`, valeurs « documentée » et « supposée » | Rues sans valeur sûre dans la simulation |
 | Freinage d'urgence épargné | Non | Un freinage isolé est gardé en mémoire et ne compte pas | `drive.test.ts` |
@@ -62,6 +63,7 @@ Relevé du 24 décembre 2026, sur la version 0.3.0 en ligne, puis sur le code de
 | Demandé | Existant | Développé | Comment l'éprouver |
 |---|---|---|---|
 | Rentabilité réelle | Net après commission | Prélèvements, énergie, entretien, charges, cotisations, à vide | Onglet Life |
+| Utile même sans course | Rien | Comparaison des plateformes à coûts égaux, bornes libres et prix des carburants, rappels d'échéances | Onglet Life, « Ce que laisse chaque plateforme, par heure » |
 | Positionnement argumenté | Secteur le plus demandé | Gain par heure comparé à rester, raisons, bilan des conseils suivis | Chauffeur en ligne, « Y aller » |
 | Dépenses, documents, échéances, entretien, carnet | Documents seuls | Tout, avec export du carnet | Onglet Life |
 | Avantages partenaires | Commerces | Offres signées seulement, achats groupés | Onglet Life, « Avantages » |
@@ -70,17 +72,18 @@ Relevé du 24 décembre 2026, sur la version 0.3.0 en ligne, puis sur le code de
 
 | Demandé | Existant | Développé | Comment l'éprouver |
 |---|---|---|---|
-| Points pour distance, écologie, conduite, partage, missions | Kilomètres du client | Même moteur pour client et chauffeur, lignes détaillées | Onglet Rewards après un trajet |
+| Points pour distance, écologie, conduite, fidélité, participation, qualité de service, sécurité | Kilomètres du client | Même moteur pour client et chauffeur, raisons détaillées. Ponctualité et vigilance se lisent dans l'horaire de la course | Onglet Rewards après un trajet |
 | Portefeuille, historique, niveaux, missions | Page « Mon activité » | Sur la carte | Onglet Rewards |
-| Points distincts de l'argent, coût et financement calculés | Cagnotte | Cagnotte affichée, avantage remis seulement s'il est couvert | « Qui paie, et comment on gagne » |
+| Points distincts de l'argent, coût et financement calculés | Cagnotte | Cagnotte affichée, avantage remis seulement s'il est couvert, équilibre calculé sur un mois et vérifié par un essai | « Qui paie, et comment on gagne », pilotage |
 
 ## Ce qui reste à faire, et pourquoi
 
 | Manque | Raison | Ce qui est prêt |
 |---|---|---|
-| Limitations de vitesse réelles | Un service de rapprochement cartographique est nécessaire | Port `SpeedLimits`, contrat documenté |
+| Limitations de vitesse réelles | Une machine à installer, avec les données d'OpenStreetMap | Adaptateur Valhalla, essayé sur un serveur public ; une adresse à donner dans `ROBERT_LIMITS_URL` |
+| Note de conduite éprouvée sur route | Aucun trajet sur un vrai téléphone | Protocole de validation dans [DRIVER_SCORING_METHODOLOGY.md](DRIVER_SCORING_METHODOLOGY.md) |
 | Envoi automatique d'un SMS | Contrat avec un prestataire | Port `SmsPort`, messages préparés, envoi par le téléphone de la personne |
 | Équipe d'astreinte pour les alertes et les dossiers | Recrutement et procédure | File des dossiers dans le pilotage, délais visés |
-| Suivi écran éteint | iOS suspend une application web | Analyse et textes indépendants de l'interface |
+| Suivi écran éteint avant la montée à bord | iOS suspend une application web | Relais du passager à bord ; analyse et textes indépendants de l'interface |
 | Contrats partenaires | Aucun signé | Rien ne s'affiche sans contrat |
-| Horaires de spectacles et de trains | Données ouvertes à relier, puis à vérifier | Le moteur de conseil les accepte déjà |
+| Horaires de spectacles et de trains | L'agenda de la Ville de Paris ne donne pas l'affluence ; la SNCF demande une clé | Adaptateur de l'agenda écrit ; le moteur de conseil accepte déjà ces événements |

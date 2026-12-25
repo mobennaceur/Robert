@@ -20,24 +20,27 @@ flowchart LR
     ign["IGN<br/>adresses, itinéraires"]
     ofm["OpenFreeMap<br/>fond de carte"]
     wiki["Wikipédia<br/>lieux à voir"]
+    energie["Ville de Paris, ministère de l'Économie<br/>bornes, carburants"]
   end
   ecrans -- "mode connecté" --> http
-  ecrans --> ofm
+  ecrans --> ofm & energie
   noyau1 -- "mode autonome" --> ign & wiki
   noyau2 --> ign & wiki
   http -- "notifications chiffrées" --> relais["Apple, Google, Mozilla, Microsoft"]
 ```
 
-L'application a deux moitiés : des écrans et un noyau. Le noyau contient toutes les règles. Il s'exécute dans le téléphone en mode autonome et sur le serveur en mode connecté. Un prix, une commission ou une facture se calculent donc avec le même code dans les deux cas, et les mêmes essais les vérifient.
+L'application a deux moitiés : des écrans et un noyau. Le noyau contient toutes les règles. Il s'exécute dans le téléphone en mode autonome et sur le serveur en mode connecté. Un prix, un bilan carbone ou une note de conduite se calculent donc avec le même code dans les deux cas, et les mêmes essais les vérifient.
 
 ## Le noyau
 
-`core/` ne dépend d'aucune bibliothèque. Il se lit en quatre niveaux.
+`core/` ne dépend d'aucune bibliothèque. Il se lit par dossier.
 
 | Dossier | Contenu |
 |---|---|
 | `domain/` | Fonctions pures : prix, états d'une course, agenda, attribution, fidélité, conformité, heure de Paris. Tous les paramètres économiques sont réunis dans `params.ts`. |
-| `api/` | Le contrat : près de 80 opérations, chacune avec son adresse, le rôle requis, la forme des données acceptées et son exécution. |
+| `green/`, `safe/`, `drive/`, `life/`, `rewards/` | Les moteurs des cinq piliers. Du calcul seulement : ils ne connaissent ni la base, ni le réseau, ni l'écran. |
+| `live/` | Le monde temps réel et la simulation. |
+| `api/` | Le contrat : 114 opérations, dont 30 pour les piliers côté client et chauffeur, chacune avec son adresse, le rôle requis, la forme des données acceptées et son exécution. |
 | `store/` | Le modèle de données et deux magasins qui l'appliquent, en mémoire et dans PostgreSQL. |
 | `ports.ts` | Ce que le noyau demande au monde extérieur : heure, identifiants, mots de passe, adresses, lieux, événements, journal. |
 
@@ -50,6 +53,36 @@ Une opération suit toujours le même chemin, dans `core/api/index.ts` :
 5. Les écrans concernés sont prévenus, une fois les écritures validées.
 
 `docs/openapi.json` et la liste de [API.md](API.md) sont produits à partir de ce contrat. Un contrôle refuse une modification du code qui ne les met pas à jour.
+
+## Les cinq piliers
+
+```mermaid
+flowchart LR
+  gps["Position, mouvement<br/>téléphone"] --> trace["Trace d'une conduite<br/>core/drive/recorder"]
+  trace -- "effacée après analyse" --> events["Événements et synthèse<br/>core/drive/events"]
+  events --> score["Note et classe<br/>core/drive/score"]
+  monde["Course vécue<br/>core/live"] --> veille["Veille du trajet<br/>core/safe/watch"]
+  veille --> proche["Question, puis proche<br/>core/safe/share"]
+  monde --> bilan["Kilomètres avec client et à vide"]
+  bilan --> carbone["Bilan carbone<br/>core/green/carbon"]
+  bilan --> cout["Ce qui reste, tout payé<br/>core/life/costs"]
+  score --> points["Points d'une course<br/>core/rewards/rules"]
+  carbone --> points
+  monde -- "horaire : ponctualité, vigilance" --> points
+  points --> caisse["Avantage remis si la cagnotte le couvre<br/>core/rewards/cost"]
+```
+
+Un pilier se lit toujours au même endroit : son moteur dans `core/<pilier>/`, ses opérations dans `core/api/operations/`, ses écrans dans `web/live/app/`, son document dans `docs/`.
+
+| Pilier | Moteur | Opérations | Écran | Document |
+|---|---|---|---|---|
+| Green | `core/green/` | `green.ts` | `green.tsx` | [Calcul carbone](CARBON_CALCULATION.md) |
+| Safe | `core/safe/`, `core/live/escort.ts` | `safe.ts` | `safe.tsx`, `watching.tsx`, `web/live/near/` | [Protection des personnes](SAFETY_ARCHITECTURE.md) |
+| Driver Score | `core/drive/` | `drive.ts` | `score.tsx` | [Méthode](DRIVER_SCORING_METHODOLOGY.md) |
+| Driver Life | `core/life/` | `life.ts` | `life.tsx`, `energy.tsx`, `advice.tsx` | [Quotidien](DRIVER_LIFE.md) |
+| Rewards | `core/rewards/` | `points.ts` | `rewards.tsx` | [Récompenses](REWARDS_ENGINE.md) |
+
+La carte appelle ces opérations par sa liaison temps réel, quel que soit l'hôte. Dans la simulation et dans un salon, la plateforme entière tourne en mémoire dans le téléphone (`core/local/`) : les données y sont fictives ou locales, le calcul est celui du serveur. L'[ADR 0018](adr/0018-un-seul-contrat-pour-la-carte.md) explique ce choix.
 
 ## Écritures simultanées
 
@@ -96,7 +129,7 @@ Le serveur donne signe de vie toutes les 25 secondes. Après une minute de silen
 
 ## Application web
 
-TypeScript et Preact, assemblés par esbuild. Deux pages : `index.html`, la carte, et `activite.html`. La carte demande 141 Ko compressés à l'ouverture, polices comprises ; la construction échoue au-delà de 260 Ko. Le moteur de carte, 416 Ko avec son travail de fond, n'est chargé qu'à la première carte affichée.
+TypeScript et Preact, assemblés par esbuild. Deux pages : `index.html`, la carte, et `activite.html`. La carte demande 160 Ko compressés à l'ouverture, polices comprises ; la construction échoue au-delà de 260 Ko. Le moteur de carte, 416 Ko avec son travail de fond, n'est chargé qu'à la première carte affichée.
 
 Un service worker garde l'application dans le téléphone. Elle s'ouvre sans réseau, y compris en mode connecté, où elle attend alors le serveur et se rétablit seule. Une nouvelle version se cherche à chaque ouverture. Une fois gardée, elle remplace la page affichée dès que celle-ci est libre : jamais pendant une course, une recherche ou une saisie. Les pages d'avant la version 0.3, qui ne savent pas répondre, sont rouvertes d'office.
 
@@ -114,7 +147,9 @@ En mode autonome, les données vivent dans IndexedDB. Le navigateur peut les eff
 | Photon, OSRM (FOSSGIS) | Secours pour les adresses et les itinéraires, si l'IGN tarde | Gratuit, sans clé, sans garantie de service | Les mêmes | `core/adapters/photon.ts`, `osrm.ts` |
 | OpenFreeMap | Fond de carte | Gratuit, sans clé, sans garantie de service | Adresse réseau, zone affichée | `web/design/map-style.ts`, ou un serveur de tuiles à vous |
 | Wikipédia | Lieux proches du trajet | Gratuit | Points du trajet, si le client l'accepte | `core/adapters/wikipedia.ts` |
-| Relais MQTT publics | Salon d'essai seulement | Gratuit, sans garantie | Messages chiffrés, adresse réseau | Un relais à soi, dans l'écran du salon |
+| Ville de Paris, ministère de l'Économie | Bornes libres, prix des carburants, à la demande du chauffeur | Gratuit, licence ouverte | Point arrondi à 100 m | `core/adapters/energie.ts` |
+| Valhalla, à installer | Limitations de vitesse du trajet prévu | Libre, une machine à prévoir | Départ et arrivée d'une course, sans nom | `core/adapters/valhalla.ts` |
+| Relais MQTT publics | Salon d'essai et suivi d'un proche sans serveur | Gratuit, sans garantie | Messages chiffrés, adresse réseau | Un relais à soi, dans l'écran du salon |
 | Apple, Google, Mozilla, Microsoft | Acheminement des notifications | Gratuit | Message chiffré, illisible pour eux | `server/push.ts` |
 
 Aucun n'est indispensable pour réserver. Si l'IGN ne répond pas, la distance est estimée et l'écran le dit. Si le fond de carte manque, le tracé du trajet reste affiché. Un contrôle hebdomadaire vérifie que ces services répondent toujours sous la forme attendue.

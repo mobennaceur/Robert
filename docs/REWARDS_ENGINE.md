@@ -17,8 +17,16 @@ Il ne s'achète pas, ne se vend pas, ne se transmet pas et ne se rembourse pas. 
 | Sous 130 g de CO₂e par km | 0,4 par km | oui | oui |
 | Retour partagé | 0,5 par km | oui | oui |
 | Conduite Advanced, Expert, Elite | 0,2, 0,4, 0,6 par km | | oui |
+| Voiture arrivée à l'heure annoncée, à deux minutes près | 2 | | oui |
+| Client à bord dans les trois minutes | 1 | oui | |
+| Réponse à une vérification du trajet, explication du chauffeur | 2 | oui | oui |
+| Porte refermée : le chauffeur attend, le client confirme | 1 | oui | oui |
 | Mission du mois | 10 à 60 | oui | oui |
 | Défi collectif atteint | 25 | oui | |
+
+Le service et la sécurité se lisent dans l'horaire de la course. Aucun avis donné par quelqu'un n'entre dans le calcul. Une réponse inquiète rapporte autant qu'une réponse rassurante : signaler un doute ne doit rien coûter.
+
+Pour une réservation à l'avance, l'heure annoncée est celle du rendez-vous. Après un redémarrage du serveur pendant l'approche, la ponctualité de la course n'est pas jugée et ne rapporte rien.
 
 Au plus 60 points par course et par personne. Une entreprise ne gagne pas de points : ils iraient à une autre personne que le voyageur.
 
@@ -34,28 +42,37 @@ Au plus 60 points par course et par personne. Une entreprise ne gagne pas de poi
 | Chauffeur | Cinq cents kilomètres sans échappement | 60 | Une flotte plus propre |
 | Chauffeur | Cinq retours vendus | 50 | Moins de kilomètres à vide |
 | Chauffeur | Conduite à 85, bas de la fourchette | 60 | Moins de risques, moins d'énergie |
+| Chauffeur | Cinq services de plus de 2 h 30 avec une vraie pause toutes les deux heures | 40 | Moins de fatigue au volant |
 
 Une mission ne paie qu'une fois par mois : son identifiant porte le mois.
+
+## Monter en fidélité
+
+| Niveau | Client : points gagnés sur douze mois | Chauffeur : mois d'activité sur douze | Effet |
+|---|---:|---:|---|
+| Orange | 0 | 0 | |
+| Magenta | 300 | 3 | Client : réservation 60 jours à l'avance. Chauffeur : avantages 10 % moins chers en points |
+| Cyan | 1 200 | 9 | Avantages 25 % moins chers en points |
+
+Un mois compte pour un chauffeur à partir de huit courses. Au-delà, le volume ne change rien : un niveau qui demande toujours plus de courses pousse à conduire fatigué.
 
 ## Dépenser
 
 | Avantage | Points | Valeur maximale | Payé par | Condition |
 |---|---:|---:|---|---|
-| Attente offerte | 350 | 5 € | Cagnotte | |
-| 3 € sur un trajet électrique | 400 | 3 € | Cagnotte | |
-| Annulation tardive couverte | 1 000 | 15 € | Cagnotte | |
-| 4 € de prélèvement rendus | 500 | 4 € | Cagnotte | |
+| Attente offerte | 500 | 5 € | Cagnotte | |
+| 3 € sur un trajet électrique | 300 | 3 € | Cagnotte | |
+| Annulation tardive couverte | 1 500 | 15 € | Cagnotte | |
+| 4 € de prélèvement rendus | 500 | 4 € | Cagnotte | Une fois par semaine |
 | Recharge négociée | 300 | | Partenaire | Green Gold, contrat signé |
 | Lavage intérieur | 250 | | Partenaire | Contrat signé |
 | Remise sur l'entretien | 600 | | Partenaire | Conduite Expert, contrat signé |
 
-Le chauffeur touche toujours son prix entier : la cagnotte paie la différence.
-
-Le dernier niveau de fidélité réduit d'un quart le nombre de points demandé.
+Le chauffeur touche toujours son prix entier : la cagnotte paie la différence. Un avantage payé par la cagnotte demande au moins un point par centime de sa valeur maximale.
 
 ## Qui paie
 
-1. Chaque course verse 10 % du revenu net de la plateforme dans la cagnotte.
+1. Chaque course verse 15 % du revenu net de la plateforme dans la cagnotte.
 2. Un échange est accepté si la cagnotte couvre sa valeur maximale, en plus de tout ce qui est déjà promis.
 3. Sinon l'avantage attend, et l'écran le dit.
 4. Un avantage non utilisé rend sa réserve à son expiration.
@@ -66,13 +83,20 @@ Le dernier niveau de fidélité réduit d'un quart le nombre de points demandé.
 
 La plateforme ne peut donc pas distribuer plus qu'elle n'a gagné. En revanche un avantage peut attendre, si beaucoup de personnes échangent en même temps : c'est le risque accepté, et il est visible.
 
+### Équilibre sur un mois
+
+`programme()` calcule un mois d'un chauffeur et de ses clients avec les règles du produit, plafond de commission compris. Au-delà du plafond, la cagnotte reçoit moins alors que les points continuent : juger une course isolée ferait paraître le programme plus rentable qu'il ne l'est.
+
 | Mesure | Valeur | Origine |
 |---|---:|---|
-| Coût maximal d'un point client | 1,5 centime | Annulation couverte, 15 € pour 1 000 points |
-| Coût maximal d'un point chauffeur | 0,8 centime | 4 € pour 500 points |
-| Course électrique de 10 km à 25 € | 42 centimes versés | 20 points client et 24 points chauffeur, 49 centimes au plus, 22 attendus |
+| Coût d'un point client | 1,1 centime | 1 centime au catalogue, réduction Cyan comprise |
+| Coût d'un point chauffeur | 0,96 centime | 0,8 centime au catalogue, réductions comprises |
+| Couverture à l'usage attendu | de 155 % à 101 % | De 20 à 300 courses par mois |
+| Couverture si presque tout est échangé | de 98 % à 71 % | Mêmes volumes : des avantages attendent |
 
-La dernière ligne montre la limite du réglage : au pire, les points d'une course électrique coûtent un peu plus que ce qu'elle verse. La règle d'échange protège la caisse, et l'usage attendu reste sous le versement. Le taux d'usage retenu, 65 % des points et 70 % du plafond, est une hypothèse. Le pilotage doit le suivre dès les premiers échanges.
+Hypothèses, à remplacer par les valeurs constatées : 35 % de courses avec les clients du chauffeur, 10 % avec ceux d'un confrère, 55 % apportées par la plateforme ; 65 % des points échangés et 70 % du plafond consommé. Un essai refuse toute modification du barème, du catalogue ou de la part versée qui ferait passer l'usage attendu sous 100 %.
+
+Le pilotage affiche les points en circulation, leur coût à l'usage attendu et la cagnotte disponible. Quand la cagnotte ne couvre plus l'usage attendu, trois réglages existent : la part versée, le prix des avantages, le délai entre deux échanges.
 
 ## Garde-fous
 
@@ -82,7 +106,8 @@ La dernière ligne montre la limite du réglage : au pire, les points d'une cour
 | Longue course pour des points | Plafond de 60 points |
 | Compte multiple | Téléphone vérifié, moyen de paiement unique, à relier avant l'ouverture |
 | Points achetés | Aucune opération ne crée un point sans course, mission ou défi |
-| Conduite dangereuse pour gagner du temps | Aucun point ne récompense la rapidité |
+| Conduite dangereuse pour gagner du temps | Aucun point ne récompense la rapidité. L'heure annoncée est celle de l'itinéraire, avec deux minutes de marge |
+| Enchaîner les courses pour les points | Fidélité à l'ancienneté, prélèvement rendu une fois par semaine, mission sur les vraies pauses |
 
 ## Ce que les points ne font jamais
 
@@ -94,7 +119,8 @@ La dernière ligne montre la limite du réglage : au pire, les points d'une cour
 
 | Table | Contenu |
 |---|---|
-| `point` | Une ligne par raison : montant, course, date, expiration |
+| `point` | Une ligne par course, mission ou échange : montant, détail des raisons, date, expiration |
+| `shift` | Service terminé, avec la plus longue conduite sans vraie pause |
 | `voucher` | Avantage remis, plafond, code, coût réel |
 | `fund` | Entrées et sorties de la cagnotte |
 | `benefit` | Offre partenaire signée |

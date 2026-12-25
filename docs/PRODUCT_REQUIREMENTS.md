@@ -57,7 +57,7 @@ Dans le mode autonome, la demande et la réponse voyagent par SMS ou WhatsApp, s
 | Estimation du prix | Prix ferme et détail du calcul | Tests du moteur de prix |
 | Suivi du chauffeur | Carte, temps d'approche, notifications, lien à partager à un proche | `test_whole_ride_seen_from_both_sides` |
 | Historique | Trajets à venir et passés, factures | `test_screens` |
-| Fidélité, missions, récompenses | Kilomètres, trois niveaux, deux bons, trois missions, cagnotte plafonnée | Scénarios « bon de fidélité » et « annulation » |
+| Fidélité, missions, récompenses | Points, trois niveaux, sept avantages, neuf missions, défi collectif, cagnotte plafonnée | Scénarios « bon de fidélité » et « annulation » |
 | Avantages écologiques | Bonus de 20 % en électrique, CO₂ évité avec la source du calcul, filtre à la réservation | Tests du moteur de fidélité |
 | Informations touristiques | Lieux proches du trajet, tirés de Wikipédia, si le client l'accepte | Vérification hebdomadaire |
 | Offres commerciales | Avantage d'un commerce proche de l'arrivée, payé à la visite, si le client l'accepte | Scénario « commerce » |

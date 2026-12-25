@@ -34,9 +34,14 @@ export async function forget(ctx: Ctx, id: string) {
     if (n.data.about === id) await tx.remove('notice', n.id);
   for (const t of ['point', 'voucher', 'share', 'alarm'] as const)
     for (const r of await tx.find(t, { accountId: id }, { only: ['id'] })) await tx.remove(t, r.id);
-  // Un dossier d'incident survit à un compte, sans nom ni message : l'autre personne y a droit.
-  for (const i of await tx.find('incident', { accountId: id }, { only: ['id'] }))
-    await tx.update('incident', i.id, { text: 'Message effacé avec le compte.', context: {} });
+  // Un dossier d'incident survit à un compte, sans nom, sans message et sans pièce : l'autre personne y a droit.
+  const gone = 'Message effacé avec le compte.';
+  for (const i of await tx.find('incident', { accountId: id }, { only: ['id'] })) {
+    await tx.update('incident', i.id, { text: gone, context: {} });
+    for (const n of await tx.find('incidentNote', { incidentId: i.id, author: 'person' }, { only: ['id'] }))
+      await tx.update('incidentNote', n.id, { text: gone });
+    for (const p of await tx.find('proof', { incidentId: i.id }, { only: ['id'] })) await tx.remove('proof', p.id);
+  }
   if (await tx.get('client', id)) await forgetClient(ctx, id);
   if (await tx.get('driver', id)) await forgetDriver(ctx, id);
 }

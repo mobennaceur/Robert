@@ -28,6 +28,12 @@ Les seuils sont des points de départ. Un bouchon parisien dure souvent trois mi
 
 La même question ne revient pas avant douze minutes. Le prix ne change jamais à cause d'un détour.
 
+## Relais du passager
+
+Un téléphone de chauffeur se tait souvent : écran éteint, guidage ouvert dans une autre application, batterie. À bord, les deux téléphones sont dans la même voiture. Au bout de quinze secondes sans nouvelles, celui du passager donne la position : le suivi, la veille et la page du proche continuent. L'écran l'indique.
+
+Une course ne dépend donc plus du seul téléphone du chauffeur, y compris si quelqu'un l'éteint volontairement. À l'approche, avant la montée à bord, ce relais n'existe pas.
+
 ## Partage
 
 Un lien, ouvert par un proche sans compte ni installation. Il montre la voiture, sa plaque, le prénom du chauffeur, la progression, l'heure d'arrivée, un écart, une alerte. Il ne montre ni le prix, ni un numéro de téléphone, ni un autre trajet. Il s'éteint trente minutes après l'arrivée, ou dès que la personne le coupe.
@@ -80,13 +86,13 @@ La course, ses horaires et ses vérifications sont joints d'office. La personne 
 
 ## Limites
 
-- Une application web est suspendue quand l'écran s'éteint. Le proche voit alors l'âge de la dernière position.
+- Une application web est suspendue quand l'écran s'éteint. Si les deux téléphones se taisent, le proche voit l'âge de la dernière position.
 - Le GPS d'un téléphone se trompe de plusieurs mètres et se tait dans un tunnel. Un silence de deux minutes pose une question ; il n'affirme rien.
 - Un relais public ne garantit ni sa présence, ni ses délais. Il sert aux essais. Le service passe par son serveur.
 - Les délais de réponse supposent une équipe. Elle n'existe pas tant que le service n'est pas ouvert.
 
 ## L'essayer
 
-À bord d'un trajet simulé : onglet Safe, puis « Un détour », « Un arrêt long », « Une perte de réseau » ou « Une descente trop tôt ». Le moteur ne sait pas que la situation est provoquée. Pour le partage, ouvrir le lien sur un second téléphone pendant le trajet.
+À bord d'un trajet simulé : onglet Safe, puis « Un détour », « Un arrêt long », « Une perte de réseau », « Le téléphone du chauffeur s'éteint » ou « Une descente trop tôt ». Le moteur ne sait pas que la situation est provoquée. Pour le partage, ouvrir le lien sur un second téléphone pendant le trajet.
 
 Essais automatiques : `test/core/safe.test.ts`, `test/core/live.test.ts`, `test/core/town.test.ts`, `test/e2e/test_pillars.py`.

@@ -31,6 +31,19 @@ La question du chauffeur est « combien me reste-t-il de l'heure, une fois tout 
 
 Les cotisations d'un micro-entrepreneur valent 21,2 % du chiffre d'affaires en 2026 ([economie.gouv.fr](https://www.economie.gouv.fr/micro-entreprises-quel-est-le-montant-de-vos-cotisations-sociales)). Une société ou une entreprise individuelle au réel saisit son propre taux.
 
+## Comparer les plateformes
+
+Un chauffeur travaille souvent avec plusieurs applications. Aucune ne lui montre ce que les autres lui laissent. Il recopie son relevé de la semaine : payé par les clients, prélevé, heures en ligne, kilomètres, courses. Le calcul est dans [`core/life/elsewhere.ts`](../core/life/elsewhere.ts).
+
+1. Chaque plateforme porte les mêmes coûts au kilomètre et les mêmes cotisations.
+2. Le résultat est ce qui reste par heure en ligne, avant les charges fixes, qui ne dépendent d'aucune plateforme.
+3. Sous deux heures en ligne, l'écran dit qu'il ne peut pas conclure.
+4. Le relevé s'ajoute au revenu, au montant à déclarer et au coût des kilomètres : le résultat du mois réunit toute l'activité.
+
+ROBERT apparaît dans la même liste, à sa place, même quand il n'est pas premier. Quand le plafond mensuel de commission est atteint, la ligne le dit.
+
+La saisie est manuelle : aucune plateforme n'ouvre ces données à un service tiers choisi par le chauffeur.
+
 ## Où aller maintenant
 
 Le conseil compare rester et partir. Code : [`core/life/position.ts`](../core/life/position.ts).
@@ -57,7 +70,8 @@ Le chauffeur lit les raisons : nombre de recherches, de demandes, de confrères 
 
 - **Dépenses.** Dix natures, ponctuelles ou mensuelles. Un plein ou une recharge porte sa quantité : elle sert au coût, à la consommation réelle et au bilan carbone.
 - **Carnet de bord.** Chaque service avec ses heures, ses kilomètres avec et sans client. Export CSV.
-- **Échéances.** Pièces du dossier, entretien par date ou par kilomètres au rythme constaté, déclarations trimestrielles et cotisation foncière. La plus urgente s'affiche en tête.
+- **Échéances.** Pièces du dossier, entretien par date ou par kilomètres au rythme constaté, déclarations trimestrielles et cotisation foncière. La plus urgente s'affiche en tête. Chaque échéance donne un rappel quatorze jours avant, ou à l'approche du kilométrage, une seule fois.
+- **Recharger, faire le plein.** Sur demande : bornes Belib' libres à moins de deux kilomètres, ou stations les moins chères à moins de cinq. Un toucher ouvre l'itinéraire dans Plans.
 - **Fatigue.** Une pause est conseillée après deux heures de service, comme le recommande la Sécurité routière. Après dix heures, le conseil est de rentrer. Personne n'est déconnecté.
 
 ## Avantages et achats groupés
@@ -72,7 +86,7 @@ Une offre partenaire n'apparaît que si un contrat est signé (`ops.benefit`). E
 | Avant de sortir | Conseil de position, sorties prévues |
 | Fin de trimestre | Montant à déclarer, export du carnet |
 | Changement de voiture | Coût au kilomètre, seuil de rentabilité, bilan carbone |
-| Course prise sur une autre plateforme | Dépenses et kilomètres comptent dans le même carnet ; la recette se saisit à la main, en projet |
+| Semaine passée sur une autre plateforme | Relevé recopié en une minute, comparaison par heure |
 
 ## Données et opérations
 
@@ -82,9 +96,10 @@ Une offre partenaire n'apparaît que si un contrat est signé (`ops.benefit`). E
 | Heures et kilomètres | Service enregistré par la carte | `shift` |
 | Dépenses | Saisies | `expense` |
 | Entretien | Liste usuelle, réglée par le chauffeur | `upkeep` |
+| Relevés des autres plateformes | Recopiés par le chauffeur | `elsewhere` |
 | Activité de la ville | Recherches et demandes comptées par alvéole de 500 m, oubliées après une heure | Mémoire du serveur |
 
-`life.overview`, `life.days`, `life.expenses`, `life.expense`, `life.expenseRemove`, `life.upkeep`, `life.settings`, `life.benefits`, `life.interest`, `ops.benefit`. Détail : [API.md](API.md).
+`life.overview`, `life.days`, `life.expenses`, `life.expense`, `life.expenseRemove`, `life.upkeep`, `life.settings`, `life.elsewhere`, `life.elsewhereAdd`, `life.elsewhereRemove`, `life.benefits`, `life.interest`, `ops.benefit`. Détail : [API.md](API.md).
 
 Le chauffeur est seul à voir ses dépenses et son résultat. Le pilotage n'a aucune opération pour les lire.
 
@@ -93,8 +108,8 @@ Le chauffeur est seul à voir ses dépenses et son résultat. Le pilotage n'a au
 | Besoin | Aujourd'hui | Source possible | Coût |
 |---|---|---|---|
 | Sorties de spectacles | Événements fictifs dans la simulation | Données ouvertes de la Ville de Paris | Gratuit, licence ouverte |
-| Bornes de recharge | Non affichées | Belib', données ouvertes de Paris | Gratuit |
-| Prix des carburants | Prix réel des pleins du chauffeur | Prix des carburants, données publiques de l'État | Gratuit |
+| Bornes de recharge | Affichées sur demande, à Paris | Belib', données ouvertes de Paris. Ailleurs : base nationale des bornes, sans disponibilité | Gratuit |
+| Prix des carburants | Affichés sur demande, partout en France. Le coût au kilomètre garde le prix réel des pleins | Données publiques du ministère de l'Économie | Gratuit |
 | Arrivées de trains | Événements fictifs dans la simulation | API SNCF | Gratuit avec une clé, dans une limite d'appels |
 | Arrivées d'avions | Non prévu | Fournisseurs commerciaux | Payant |
 

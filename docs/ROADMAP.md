@@ -5,7 +5,7 @@ Chaque étape se termine par une décision. La suivante ne commence que si les c
 | Étape | Contenu | Décision à la fin |
 |---|---|---|
 | **Version 0.4, aujourd'hui** | Carte vivante et cinq piliers : Green, Safe, Driver Score, Driver Life, Rewards | Prête pour des essais entre proches |
-| **Version 0.4.x** | Mesure d'une vraie conduite par le téléphone, limitations de vitesse, données ouvertes de Paris | La note se confirme-t-elle sur route ? |
+| **Version 0.4.x** | Mesure de la conduite essayée sur route, serveur de limitations de vitesse, sorties de spectacles à l'écran | La note se confirme-t-elle sur route ? |
 | **Essai à quelques téléphones, 2 semaines** | Salon, puis serveur, avec deux ou trois chauffeurs connus | La carte se comprend-elle sans explication ? |
 | **Test terrain, 8 semaines** | Une direction, l'est parisien par exemple, et les chauffeurs qui l'empruntent | Une demande sur deux trouve-t-elle un retour ? |
 | **Version 0.5** | Position écran éteint, comptes vérifiés, paiement en ligne | Prête pour des inconnus |
@@ -28,7 +28,7 @@ L'ordre dépendra de ce que diront les dix chauffeurs. À ce jour :
 
 | Priorité | Fonction | Pourquoi | Ce qui bloque |
 |---|---|---|---|
-| 1 | Position partagée téléphone verrouillé | Le client perd le suivi dès que le chauffeur ouvre Waze : c'est la première limite de la carte | Compte Apple Developer, composant Swift |
+| 1 | Position partagée téléphone verrouillé | À l'approche, le client perd le suivi dès que le chauffeur ouvre Waze. À bord, son propre téléphone prend le relais | Compte Apple Developer, composant Swift |
 | 2 | Vérification du téléphone et de l'e-mail, mot de passe oublié | Sans elle, un inconnu peut réserver au nom d'un autre | Service d'envoi de SMS et d'e-mails |
 | 3 | Paiement en ligne | Garantir le chauffeur en cas d'absence du client | Société, contrat avec un prestataire agréé |
 | 4 | Facturer aux lieux la part qu'ils prennent en charge | La somme est déjà déduite et inscrite sur la course | Conditions à écrire avec les premiers lieux |

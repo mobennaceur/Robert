@@ -43,4 +43,4 @@ Ces points ne se règlent pas par du code.
 
 ## Relation avec les chauffeurs
 
-Quatre choix limitent le risque de requalification en salariat : le chauffeur fixe ses prix pour sa clientèle, un refus n'a aucune conséquence, aucune exclusivité n'est demandée, aucune prime ne dépend du volume. Ils ne le suppriment pas. La directive européenne 2024/2831 sur le travail de plateforme doit encore être transposée en France, et ses règles pourront changer ce document.
+Cinq choix limitent le risque de requalification en salariat : le chauffeur fixe ses prix pour sa clientèle, un refus n'a aucune conséquence, aucune exclusivité n'est demandée, et les récompenses ne poussent pas au volume : la fidélité d'un chauffeur se compte en mois d'activité, l'avantage en euros s'échange une fois par semaine, aucun point n'ouvre l'accès aux courses. La note de conduite informe le chauffeur ; elle ne décide de rien. Ils ne le suppriment pas. La directive européenne 2024/2831 sur le travail de plateforme doit encore être transposée en France, et ses règles pourront changer ce document.
