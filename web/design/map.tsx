@@ -66,6 +66,7 @@ export function RideMap(p: Props) {
   const handle = useRef<MapHandle | null>(null);
   const [flat, setFlat] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const tries = useRef(0);
   const state = { line: p.line, approach: p.approach ?? null, car: p.car ?? null, theme: theme.value };
   const latest = useRef(state);
   latest.current = state;
@@ -92,17 +93,24 @@ export function RideMap(p: Props) {
   }, [attempt]);
   useEffect(() => {
     if (!flat) return;
-    // À la sortie d'un tunnel ou au retour d'une autre application, le fond de carte revient sans quitter l'écran.
     const again = () => {
       if (document.hidden) return;
       setFlat(false);
       setAttempt((n) => n + 1);
     };
-    addEventListener('online', again);
-    document.addEventListener('visibilitychange', again);
+    // À la sortie d'un tunnel ou au retour d'une autre application, le fond de carte revient sans quitter l'écran.
+    const wake = () => {
+      tries.current = 0;
+      again();
+    };
+    // Le réseau peut revenir juste avant que l'échec soit constaté : aucun signal ne suivrait. Trois essais, de plus en plus espacés.
+    const retry = tries.current < 3 ? setTimeout(again, 5_000 * 3 ** tries.current++) : undefined;
+    addEventListener('online', wake);
+    document.addEventListener('visibilitychange', wake);
     return () => {
-      removeEventListener('online', again);
-      document.removeEventListener('visibilitychange', again);
+      clearTimeout(retry);
+      removeEventListener('online', wake);
+      document.removeEventListener('visibilitychange', wake);
     };
   }, [flat]);
   useEffect(() => {

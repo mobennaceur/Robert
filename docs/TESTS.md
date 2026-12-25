@@ -118,6 +118,7 @@ Ces défauts existaient dans le code et ne se voyaient pas à la lecture. Chacun
 | Le récit de route racontait à un passager l'accident survenu près de son trajet | iPhone simulé, captures regardées ; une règle écarte ces articles, et le contrôle hebdomadaire la vérifie sur trois lieux de Paris |
 | Ce récit s'arrêtait après les premières rues, et présentait une station ou une place sans histoire | Course jouée sur la version en ligne, avec les vrais articles |
 | Une voiture choisie à 1,3 kg de CO₂e en annonçait 1,2 pendant l'approche : la distance à vide était recalculée | Même course |
+| Dans « Mon activité », la carte restait absente quand le réseau revenait juste avant que la panne soit constatée | WebKit, sur une machine lente |
 
 ## Ce qui n'est pas vérifié
 

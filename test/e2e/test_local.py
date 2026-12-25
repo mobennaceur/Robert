@@ -101,21 +101,21 @@ class Local(Case):
         p.page.locator('a.course').first.click()
         p.at('trajet/')
         background = p.page.locator('.fond-de-carte')
-        # Sans fond de carte, le tracé du trajet reste visible.
-        expect(background).to_be_hidden()
+        # Sans fond de carte, le tracé du trajet reste visible. L'attribut dit que l'échec a bien été constaté.
+        expect(background).to_have_attribute('hidden', '', timeout=30_000)
         expect(p.page.locator('.schema path').first).to_be_visible()
+        # Le réseau revient sans prévenir : la carte revient d'elle-même.
         p.requests.down = False
-        p.page.evaluate("dispatchEvent(new Event('online'))")
         ready = p.page.locator('.fond-de-carte[data-pret]')
         # Sans carte graphique, WebKit met parfois plus de dix secondes à dessiner la première image.
-        expect(ready).to_be_visible(timeout=30_000)
+        expect(ready).to_be_visible(timeout=60_000)
         self.assertGreater(p.photo(lambda: route_seen(p.page)), 0.5, 'le trajet n’est pas visible sur la carte')
         # Le téléphone reprend la mémoire graphique pendant un guidage : le tracé reste, puis la carte revient avec l'application.
         p.page.evaluate("document.querySelector('.maplibregl-canvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()")
         expect(background).to_be_hidden(timeout=8_000)
         expect(p.page.locator('.schema path').first).to_be_visible()
         p.page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
-        expect(ready).to_be_visible()
+        expect(ready).to_be_visible(timeout=30_000)
         self.assertGreater(p.photo(lambda: route_seen(p.page)), 0.5, 'le trajet a disparu au retour de la carte')
 
     def test_backup_moves_to_another_phone(self):
