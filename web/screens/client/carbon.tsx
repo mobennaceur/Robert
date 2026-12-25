@@ -32,7 +32,7 @@ export function CompanyCarbon() {
   const from = startOf(span, to);
   const { data: d } = useData('green.report', { from, to });
   return (
-    <Screen cap="Bilan carbone" title="Déplacements professionnels">
+    <Screen cap="Bilan carbone" title="Les trajets de l’entreprise">
       <div style={{ marginTop: 18 }}>
         <Choice label="Période" value={span} options={SPANS} onChange={setSpan} />
       </div>

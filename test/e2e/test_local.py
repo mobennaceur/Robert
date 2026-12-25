@@ -101,7 +101,8 @@ class Local(Case):
         p.requests.down = False
         p.page.evaluate("dispatchEvent(new Event('online'))")
         ready = p.page.locator('.fond-de-carte[data-pret]')
-        expect(ready).to_be_visible()
+        # Sans carte graphique, WebKit met parfois plus de dix secondes à dessiner la première image.
+        expect(ready).to_be_visible(timeout=30_000)
         self.assertGreater(p.photo(lambda: route_seen(p.page)), 0.5, 'le trajet n’est pas visible sur la carte')
         # Le téléphone reprend la mémoire graphique pendant un guidage : le tracé reste, puis la carte revient avec l'application.
         p.page.evaluate("document.querySelector('.maplibregl-canvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()")
