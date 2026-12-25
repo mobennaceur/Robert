@@ -15,15 +15,17 @@ Les retours à vide des chauffeurs restent visibles sur la carte : un client qui
 ROBERT est un nom de travail ; il est écrit à un seul endroit, `core/name.ts`.
 
 <p>
-<img src="docs/images/carte.webp" width="156" alt="Accueil : la carte de nuit, les retours ouverts en rubans, et une question, où allez-vous">
-<img src="docs/images/propositions.webp" width="156" alt="Trois propositions pour la place de la Bastille, dont deux chauffeurs déjà sur la route">
-<img src="docs/images/approche.webp" width="156" alt="La voiture approche, six minutes d'attente">
-<img src="docs/images/signal.webp" width="156" alt="Signal de rencontre : trois rubans colorés, la plaque et le modèle">
-<img src="docs/images/a-bord.webp" width="156" alt="À bord : heure d'arrivée et reste du trajet">
-<img src="docs/images/demande.webp" width="156" alt="Côté chauffeur : le gain net d'une demande et son effet sur l'heure de travail">
+<img src="docs/images/carte.webp" width="200" alt="Accueil : la carte de nuit, les retours à vide en rubans, et une question, où allez-vous">
+<img src="docs/images/propositions.webp" width="200" alt="Trois propositions rangées par émissions, avec prix, conduite et points de chacune">
+<img src="docs/images/a-bord.webp" width="200" alt="À bord : heure d'arrivée, trajet suivi, une proche qui regarde, et un bouton si ça ne va pas">
+<img src="docs/images/safe.webp" width="200" alt="Demander de l'aide : danger par appui long, malaise signalé en silence, numéros d'urgence">
+<img src="docs/images/green.webp" width="200" alt="Bilan carbone d'un trajet, ligne par ligne, avec sa marge d'erreur">
+<img src="docs/images/life.webp" width="200" alt="Driver Life : ce qu'il reste au chauffeur par heure une fois tout payé">
+<img src="docs/images/score.webp" width="200" alt="Driver Score : la note, sa fourchette, un conseil et son évolution">
+<img src="docs/images/rewards.webp" width="200" alt="Rewards : points, niveau et missions du mois d'une cliente">
 </p>
 
-*Captures d'un iPhone 17 Pro simulé, dans la ville de simulation. Cette machine n'a pas d'accélération graphique : le fond de carte est ici le plan de secours, dessiné par l'application.*
+*Ville de simulation, dans un navigateur au format d'un iPhone. Le fond de carte est ici le plan de secours, dessiné par l'application.*
 
 ## Ouvrir l'application
 
