@@ -4,6 +4,26 @@ Le tableau de bord du métier : ce que la voiture rapporte vraiment, où aller, 
 
 État de chaque fonction : [ETAT_DES_FONCTIONS.md](ETAT_DES_FONCTIONS.md).
 
+## Quinze problèmes, une réponse dans l'application
+
+| Problème | Réponse | Où la trouver |
+|---|---|---|
+| Charges professionnelles | Dix natures de dépenses, réparties au jour ou au kilomètre | Life, « Dépenses » |
+| Carburant | Prix des stations à moins de cinq kilomètres, consommation mesurée sur ses propres pleins | Life ; Green |
+| Recharge électrique | Bornes Belib' libres à moins de deux kilomètres, à Paris | Life |
+| Entretien | Plan par kilomètres et par date, rappel avant l'échéance, coût lissé sur six mois | Life, « Échéances » |
+| Assurance | Part de l'assurance dans chaque jour travaillé, achat groupé | Life |
+| Nettoyage | Dépense suivie, achat groupé | Life |
+| Gestion administrative | Pièces, carnet de bord, factures et exports | Life ; « Mon activité » |
+| Fiscalité | Montant à déclarer toutes plateformes réunies, dates de déclaration, cotisations mises de côté | Life, « Échéances » |
+| Temps d'attente | Conseil de position, avec le gain par heure comparé à rester | Life ; carte |
+| Kilomètres à vide | Retour ouvert à la vente, coût du vide affiché | Carte ; Life |
+| Rentabilité | Ce qui reste par heure et par kilomètre, tout payé, plateforme par plateforme | Life |
+| Organisation des journées | Agenda des réservations, fins de spectacles, carnet | « Mon activité » ; Life |
+| Fatigue | Pause conseillée après deux heures, mission sur les vraies pauses, fidélité sans prime au volume | Carte ; Rewards |
+| Sécurité | Bouclier, partage, faits sur le compte du client avant d'accepter, mise à l'écart | Safe |
+| Recherche de clients | Retours visibles sur la carte, page et code du chauffeur, clientèle qui lui reste | Carte ; « Mon activité » |
+
 ## Rentabilité réelle
 
 La question du chauffeur est « combien me reste-t-il de l'heure, une fois tout payé ? ». Le calcul est dans [`core/life/costs.ts`](../core/life/costs.ts).
@@ -83,7 +103,7 @@ Une offre partenaire n'apparaît que si un contrat est signé (`ops.benefit`). E
 | Moment | Ce qui sert |
 |---|---|
 | Un matin de repos | Échéances, dépenses à noter, bilan de la semaine |
-| Avant de sortir | Conseil de position, sorties prévues |
+| Avant de sortir | Conseil de position, fins de spectacles de la soirée |
 | Fin de trimestre | Montant à déclarer, export du carnet |
 | Changement de voiture | Coût au kilomètre, seuil de rentabilité, bilan carbone |
 | Semaine passée sur une autre plateforme | Relevé recopié en une minute, comparaison par heure |
@@ -103,11 +123,26 @@ Une offre partenaire n'apparaît que si un contrat est signé (`ops.benefit`). E
 
 Le chauffeur est seul à voir ses dépenses et son résultat. Le pilotage n'a aucune opération pour les lire.
 
+## Fiche
+
+| Point | Réponse |
+|---|---|
+| Données | Recettes, prélèvements, heures, kilomètres, dépenses, entretien, relevés d'autres plateformes, activité de la ville |
+| Provenance | Courses et services enregistrés, saisies du chauffeur, données ouvertes |
+| Calcul | Ce qui reste par heure et par kilomètre ; gain par heure d'un secteur, comparé à rester |
+| Règles | Une donnée absente est dite, jamais devinée ; aucun conseil sous 15 % et 2 € de gain par heure |
+| API | `life.*`, `ops.benefit` |
+| Traitement | Service écrit au carnet à chaque arrêt, rappels d'échéances chaque jour, attente constatée après un conseil |
+| Interfaces | Onglet Life, conseil sur la carte, coût affiché sur chaque demande |
+| Essais | `pillars.test.ts`, `live.test.ts`, `adapters.test.ts`, `test_pillars.py` |
+| Limites | Section « Limites » ci-dessous |
+| Statut | [ETAT_DES_FONCTIONS.md](ETAT_DES_FONCTIONS.md#driver-life) |
+
 ## Dépendances et coûts
 
 | Besoin | Aujourd'hui | Source possible | Coût |
 |---|---|---|---|
-| Sorties de spectacles | Événements fictifs dans la simulation | Données ouvertes de la Ville de Paris | Gratuit, licence ouverte |
+| Fins de spectacles | Affichées sur demande, à Paris : heure et lieu | « Que faire à Paris ». Aucune affluence publiée : le conseil n'en tient pas compte hors de la simulation | Gratuit, licence ouverte |
 | Bornes de recharge | Affichées sur demande, à Paris | Belib', données ouvertes de Paris. Ailleurs : base nationale des bornes, sans disponibilité | Gratuit |
 | Prix des carburants | Affichés sur demande, partout en France. Le coût au kilomètre garde le prix réel des pleins | Données publiques du ministère de l'Économie | Gratuit |
 | Arrivées de trains | Événements fictifs dans la simulation | API SNCF | Gratuit avec une clé, dans une limite d'appels |

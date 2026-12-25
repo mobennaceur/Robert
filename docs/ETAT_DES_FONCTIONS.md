@@ -60,7 +60,8 @@ Ils utilisent les mêmes opérations dans la simulation, dans un salon et sur un
 | Comparaison des plateformes, par heure et à coûts égaux | Opérationnelle | `pillars.test.ts`. Le chauffeur recopie son relevé : aucune plateforme n'ouvre ses données |
 | Bornes libres et prix des carburants autour du chauffeur | API externe, reliée | Ville de Paris et ministère de l'Économie, sans clé : `adapters.test.ts`, `services.test.ts`. Bornes : Paris seulement |
 | Conseil de position chiffré, puis jugé sur l'attente | Opérationnelle | `live.test.ts`. Les taux sont des hypothèses |
-| Sorties de spectacles et arrivées de trains | Simulation | Événements inventés. L'agenda « Que faire à Paris » se lit déjà (`adapters.test.ts`), sans écran : il ne donne pas l'affluence |
+| Fins de spectacles à Paris, avec l'heure et la distance | API externe, reliée | « Que faire à Paris », sans clé : `adapters.test.ts`, `test_pillars.py`. L'affluence n'est pas publiée, le conseil n'en tient pas compte |
+| Spectacles et trains dans le conseil de position | Simulation | Événements et affluences inventés |
 | Achats groupés | Opérationnelle | L'intérêt des chauffeurs est compté |
 | Offres de partenaires | Partielle | Aucun contrat signé : aucune offre n'est montrée hors de la simulation |
 
@@ -125,7 +126,8 @@ Ils utilisent les mêmes opérations dans la simulation, dans un salon et sur un
 | Paiement en ligne | API externe, non reliée | Prestataire agréé à choisir, après création de la société |
 | Vérification du téléphone et de l'e-mail | API externe, non reliée | Service d'envoi à choisir |
 | Bornes de recharge et prix des carburants | API externe, reliée | Belib' par la Ville de Paris, prix par le ministère de l'Économie. Lus sur demande, autour d'un point arrondi à cent mètres |
-| Événements et arrivées de trains | API externe, non reliée | Agenda de la Ville de Paris : adaptateur écrit, sans écran. Trains : clé gratuite de la SNCF à demander |
+| Fins de spectacles | API externe, reliée | Agenda « Que faire à Paris », lu sur demande |
+| Arrivées de trains | API externe, non reliée | Clé gratuite de la SNCF à demander par l'exploitant |
 | Limitations de vitesse | API externe, non reliée | Valhalla, sur les données d'OpenStreetMap : adaptateur écrit, serveur à installer |
 | Envoi automatique de SMS | API externe, non reliée | Prestataire à choisir, port `SmsPort` |
 

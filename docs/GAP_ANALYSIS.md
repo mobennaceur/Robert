@@ -63,7 +63,7 @@ Relevé du 24 décembre 2026, sur la version 0.3.0 en ligne, puis sur le code de
 | Demandé | Existant | Développé | Comment l'éprouver |
 |---|---|---|---|
 | Rentabilité réelle | Net après commission | Prélèvements, énergie, entretien, charges, cotisations, à vide | Onglet Life |
-| Utile même sans course | Rien | Comparaison des plateformes à coûts égaux, bornes libres et prix des carburants, rappels d'échéances | Onglet Life, « Ce que laisse chaque plateforme, par heure » |
+| Utile même sans course | Rien | Comparaison des plateformes à coûts égaux, bornes libres, prix des carburants, fins de spectacles, rappels d'échéances | Onglet Life, « Ce que laisse chaque plateforme, par heure » |
 | Positionnement argumenté | Secteur le plus demandé | Gain par heure comparé à rester, raisons, bilan des conseils suivis | Chauffeur en ligne, « Y aller » |
 | Dépenses, documents, échéances, entretien, carnet | Documents seuls | Tout, avec export du carnet | Onglet Life |
 | Avantages partenaires | Commerces | Offres signées seulement, achats groupés | Onglet Life, « Avantages » |
@@ -86,4 +86,4 @@ Relevé du 24 décembre 2026, sur la version 0.3.0 en ligne, puis sur le code de
 | Équipe d'astreinte pour les alertes et les dossiers | Recrutement et procédure | File des dossiers dans le pilotage, délais visés |
 | Suivi écran éteint avant la montée à bord | iOS suspend une application web | Relais du passager à bord ; analyse et textes indépendants de l'interface |
 | Contrats partenaires | Aucun signé | Rien ne s'affiche sans contrat |
-| Horaires de spectacles et de trains | L'agenda de la Ville de Paris ne donne pas l'affluence ; la SNCF demande une clé | Adaptateur de l'agenda écrit ; le moteur de conseil accepte déjà ces événements |
+| Spectacles et trains dans le conseil de position | L'agenda de la Ville de Paris ne donne pas l'affluence ; la SNCF demande une clé | Les fins de spectacles s'affichent ; le moteur de conseil accepte déjà ces événements |

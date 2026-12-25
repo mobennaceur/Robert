@@ -84,6 +84,21 @@ La course, ses horaires et ses vérifications sont joints d'office. La personne 
 | Réponse aux alertes | Aucune équipe | Astreinte humaine, interne ou externalisée | À chiffrer avant l'ouverture : c'est le premier coût de Safe |
 | Enregistrement sonore | Non prévu | À étudier avec un juriste : il touche les deux personnes | |
 
+## Fiche
+
+| Point | Réponse |
+|---|---|
+| Données | Positions des deux téléphones, trajet prévu, réponses, alertes, dossiers |
+| Provenance | GPS pendant la course, itinéraire de la réservation, gestes des personnes |
+| Calcul | Écart au trajet, distance ajoutée, progression, durée d'immobilité et de silence |
+| Règles | Une question avant toute alerte ; rien d'inquiétant sur l'écran de l'autre ; aucune décision automatique contre quelqu'un |
+| API | `safe.*`, `incidents.*`, `ops.incident`, `ops.incidents` |
+| Traitement | Veille en mémoire chez l'hôte, alerte écrite en base avant tout le reste, effacement périodique |
+| Interfaces | Bouclier, fil du trajet, onglet Safe, page du proche, file des dossiers du pilotage |
+| Essais | `safe.test.ts`, `live.test.ts`, `town.test.ts`, `test_pillars.py`, `test_together.py` |
+| Limites | Section suivante |
+| Statut | [ETAT_DES_FONCTIONS.md](ETAT_DES_FONCTIONS.md#safe) |
+
 ## Limites
 
 - Une application web est suspendue quand l'écran s'éteint. Si les deux téléphones se taisent, le proche voit l'âge de la dernière position.

@@ -5,7 +5,7 @@ Chaque étape se termine par une décision. La suivante ne commence que si les c
 | Étape | Contenu | Décision à la fin |
 |---|---|---|
 | **Version 0.4, aujourd'hui** | Carte vivante et cinq piliers : Green, Safe, Driver Score, Driver Life, Rewards | Prête pour des essais entre proches |
-| **Version 0.4.x** | Mesure de la conduite essayée sur route, serveur de limitations de vitesse, sorties de spectacles à l'écran | La note se confirme-t-elle sur route ? |
+| **Version 0.4.x** | Mesure de la conduite essayée sur route, serveur de limitations de vitesse, arrivées de trains | La note se confirme-t-elle sur route ? |
 | **Essai à quelques téléphones, 2 semaines** | Salon, puis serveur, avec deux ou trois chauffeurs connus | La carte se comprend-elle sans explication ? |
 | **Test terrain, 8 semaines** | Une direction, l'est parisien par exemple, et les chauffeurs qui l'empruntent | Une demande sur deux trouve-t-elle un retour ? |
 | **Version 0.5** | Position écran éteint, comptes vérifiés, paiement en ligne | Prête pour des inconnus |

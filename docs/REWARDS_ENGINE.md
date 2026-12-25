@@ -129,6 +129,28 @@ Le pilotage affiche les points en circulation, leur coût à l'usage attendu et 
 
 Le solde est toujours recalculé à partir des lignes. Aucun total n'est stocké, aucun ne peut donc diverger.
 
+## Limites
+
+- Les parts d'échange et d'usage sont des hypothèses. Elles se corrigent avec les premiers mois d'activité.
+- La cagnotte ne contient de l'argent réel que le jour où la plateforme encaisse un prélèvement. Aujourd'hui, elle est calculée et affichée.
+- Aucun partenaire n'a signé : trois avantages restent fermés.
+- La nature juridique des points est à confirmer avec un avocat avant l'ouverture, pour le client comme pour le chauffeur.
+
+## Fiche
+
+| Point | Réponse |
+|---|---|
+| Données | Kilomètres, émissions, classe de conduite, horaire de la course, missions, mois d'activité |
+| Provenance | La course terminée, le bilan Green, le Driver Score, le carnet de bord |
+| Calcul | Points par raison, plafonnés à 60 ; équilibre sur un mois |
+| Règles | Un avantage n'est remis que s'il est couvert ; aucun point ne s'achète ni n'ouvre l'accès aux courses |
+| API | `points.wallet`, `points.redeem`, `ops.overview` |
+| Traitement | Une ligne par course, missions réglées à la suite, défi relu par le travail périodique |
+| Interfaces | Onglet Rewards des deux côtés, fin de trajet, pilotage |
+| Essais | `pillars.test.ts`, `domain.test.ts`, `town.test.ts`, `test_pillars.py` |
+| Limites | Section ci-dessus |
+| Statut | [ETAT_DES_FONCTIONS.md](ETAT_DES_FONCTIONS.md#rewards) |
+
 ## L'essayer
 
 Terminer un trajet simulé, puis ouvrir l'onglet Rewards : les lignes de points de la course y sont. « Qui paie, et comment on gagne » montre la cagnotte.

@@ -64,6 +64,21 @@ Une course ajoute les points de distance, d'émissions et de conduite, ligne par
 
 `drive.record`, `drive.score`, `drive.contest`, `ops.contests`, `ops.contest`. Détail : [API.md](API.md).
 
+## Fiche
+
+| Point | Réponse |
+|---|---|
+| Données | Position, vitesse, cap et mouvement chaque seconde, limitation de la rue |
+| Provenance | GPS et capteur de mouvement du téléphone, serveur de limitations s'il est branché |
+| Calcul | Taux d'événements au kilomètre, cinq parties pondérées, fourchette à 90 % |
+| Règles | Provisoire sous 100 km ; un freinage isolé ne compte pas ; une limitation supposée ne juge personne |
+| API | `drive.*`, `ops.contests`, `ops.contest` |
+| Traitement | Analyse dans le téléphone, synthèse en base, classe recalculée, effacement après 180 jours |
+| Interfaces | Onglet Score du chauffeur, classe sur les propositions, contestations au pilotage |
+| Essais | `drive.test.ts`, `pillars.test.ts`, `live.test.ts`, `test_pillars.py`, `test_together.py` |
+| Limites | Section « Limites » ci-dessous |
+| Statut | [ETAT_DES_FONCTIONS.md](ETAT_DES_FONCTIONS.md#driver-score) |
+
 ## Contestation
 
 1. Le chauffeur choisit un motif : danger évité, geste du passager, téléphone, limitation fausse, GPS, autre.

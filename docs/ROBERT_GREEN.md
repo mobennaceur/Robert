@@ -66,6 +66,21 @@ Détail des entrées et sorties : [API.md](API.md).
 - Le nombre de passagers vaut un pour un départ immédiat : la carte ne le demande pas encore.
 - Les consommations des voitures de la simulation sont indicatives. Facteurs et calculs sont ceux du service.
 
+## Fiche
+
+| Point | Réponse |
+|---|---|
+| Données | Distance avec client et à vide, énergie, consommation, pleins et recharges, passagers |
+| Provenance | Itinéraire, position du chauffeur, fiche du véhicule, saisies, facteurs réglementaires |
+| Calcul | Énergie consommée × facteur, à l'échappement puis à la production ; détail dans [CARBON_CALCULATION.md](CARBON_CALCULATION.md) |
+| Règles | Estimé, évité et mesuré séparés ; niveaux sur 90 jours ; carte grise contrôlée ; bilan figé à l'arrivée |
+| API | `green.*`, `ops.green`, `ops.vehicle` |
+| Traitement | Bilan écrit à la fin de chaque course, niveau recalculé, défi relu par le travail périodique |
+| Interfaces | Propositions, fin de trajet, calcul, onglet Green des deux côtés, « Bilan » d'une entreprise |
+| Essais | `pillars.test.ts`, `town.test.ts`, `test_pillars.py`, `test_screens.py` |
+| Limites | Section « Limites » ci-dessus |
+| Statut | [ETAT_DES_FONCTIONS.md](ETAT_DES_FONCTIONS.md#green) |
+
 ## Dépendances
 
 Aucune. Le calcul se fait dans le téléphone comme sur le serveur, sans service extérieur ni coût.

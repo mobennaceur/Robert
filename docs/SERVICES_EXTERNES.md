@@ -11,6 +11,7 @@ Chaque service passe par une interface écrite dans le noyau. Le remplacer deman
 | Récit de route | Wikipédia | `Sights`, `core/adapters/wikipedia.ts` | Points du trajet | Gratuit |
 | Bornes de recharge libres | Belib', Ville de Paris | `EnergyAround`, `core/adapters/energie.ts` | Point arrondi à 100 m, sur demande | Gratuit, licence ouverte |
 | Prix des carburants | Ministère de l'Économie | Même fichier | Point arrondi à 100 m, sur demande | Gratuit, licence ouverte |
+| Fins de spectacles | « Que faire à Paris », Ville de Paris | `core/adapters/sorties.ts` | Point arrondi à 100 m, sur demande | Gratuit, licence ouverte |
 
 ## Prêts, à relier par l'exploitant
 
@@ -37,7 +38,7 @@ Chaque service passe par une interface écrite dans le noyau. Le remplacer deman
 
 | Besoin | Source | Ce qui manque |
 |---|---|---|
-| Sorties de spectacles | « Que faire à Paris » ; adaptateur `core/adapters/sorties.ts` | La source ne donne pas l'affluence. Le conseil ne peut donc pas en tenir compte ; l'affichage seul est à dessiner |
+| Affluence des spectacles | Aucune source publique trouvée | Les fins de spectacles s'affichent sans entrer dans le conseil de position |
 | Arrivées de trains | API de la SNCF | Une clé gratuite, demandée par l'exploitant |
 | Arrivées d'avions | Fournisseurs commerciaux | Un contrat |
 | Paiement | Prestataire agréé | La société, puis un contrat |
