@@ -15,36 +15,50 @@
 | Services publics | IGN, Photon, OSRM, Valhalla, OpenFreeMap, Wikipédia, bornes Belib', prix des carburants, « Que faire à Paris » et les relais du salon répondent sous la forme attendue | `test/live/`, chaque semaine |
 | Vraie carte | L'accueil, de jour et de nuit, et un trajet, dans Chromium et WebKit, avec le vrai fond de carte | `test/live/carte.py`, chaque semaine |
 
-## Résultats du 24 décembre 2026, version 0.3.0
+## Résultats du 25 décembre 2026, version 0.4.0
 
 Mesurés sur les machines de GitHub, sauf mention contraire.
 
 | Niveau | Résultat |
 |---|---|
-| Règles métier, moteur temps réel, parcours en mémoire | 150 essais, tous réussis |
-| Serveur sur PostgreSQL 17, dont 7 essais par WebSocket | 64 essais, tous réussis |
-| Chromium | 33 essais, tous réussis |
-| WebKit, le moteur de Safari | 32 essais réussis. Un essai est ignoré : la coupure du réseau ne se simule qu'avec Chromium |
-| Accessibilité de « Mon activité » | 36 écrans dans les deux thèmes, aucune anomalie aux règles automatiques WCAG 2.2 niveau AA |
-| Accessibilité de la carte | 14 écrans du client et 10 du chauffeur, de jour, de nuit, sur un écran de 320 points et avec un texte agrandi deux fois. Aucune anomalie, aucun débordement |
-| iPhone 17 Pro simulé, iOS 26.2 | 21 étapes, toutes réussies : une course de chaque côté de la carte, une réservation jusqu'à la facture, réouverture, texte agrandi, Safari |
-| Vraie carte, dans Chromium et WebKit | Accueil et propositions affichés de jour et de nuit sur le fond en ligne, tracé visible sur le trajet de « Mon activité » |
-| Services publics | IGN, Photon, OSRM, OpenFreeMap et Wikipédia répondent. Deux relais publics sur quatre transmettent un message |
-| Déploiement | Image construite, HTTPS, sauvegarde, puis restauration dans une base vide |
+| Règles métier, piliers, moteur temps réel, parcours en mémoire | 219 essais, tous réussis |
+| Serveur sur PostgreSQL 17, dont la liaison de la carte par WebSocket | 81 essais, tous réussis |
+| Chromium | 39 essais, tous réussis |
+| WebKit, le moteur de Safari | 38 essais réussis. Un essai est ignoré : la coupure du réseau ne se simule qu'avec Chromium |
+| Accessibilité de « Mon activité » | 37 écrans dans les deux thèmes, aucune anomalie aux règles automatiques WCAG 2.2 niveau AA |
+| Accessibilité de la carte | 25 écrans du client et 20 du chauffeur, de jour, de nuit, sur un écran de 320 points et avec un texte agrandi deux fois. Aucune anomalie, aucun débordement, et un contraste mesuré aussi sur les dégradés |
+| Services publics | 18 contrôles réussis : adresses, itinéraires, limitations de vitesse, bornes, carburants, spectacles, carte. Trois relais publics sur quatre transmettent un message |
+| Vraie carte, dans Chromium et WebKit | Accueil et propositions affichés de jour et de nuit sur le fond en ligne |
+| Déploiement | Image construite, HTTPS, sauvegarde, puis restauration dans une base vide avec ses deux migrations |
 | Bibliothèques et analyse du code | Aucune vulnérabilité connue, aucune alerte CodeQL |
+| iPhone 17 Pro simulé, iOS 26.2 | Essai en attente d’une machine Apple chez GitHub. La version 0.3.0 avait réussi ses 21 étapes |
+
+### Les sept démonstrations
+
+Chacune se joue de bout en bout : dans le noyau (`test/core/town.test.ts`), puis par les gestes d'une personne dans le navigateur (`test/e2e/test_pillars.py`).
+
+| Démonstration | Ce que l'essai vérifie |
+|---|---|
+| Un trajet électrique | « Plus propre » choisit une voiture sans échappement, et la course va jusqu'à la porte |
+| Le calcul des émissions | Le reçu montre chaque étape et ses facteurs ; le même bilan est enregistré avec la course |
+| L'attribution de points écologiques | Le solde monte des points annoncés, avec le détail de leurs raisons |
+| L'évolution du score de conduite | La conduite de la course est mesurée puis notée ; un événement contesté cesse de compter |
+| Une alerte de sécurité | Un arrêt trop long pose une question aux deux personnes. Sans réponse, le lien du proche l'écrit. L'alerte part d'un appui long, le proche y répond, un code la referme |
+| Le partage d'un trajet | Un second téléphone suit la voiture par le lien, reçoit l'alerte et y répond. Coupé, le lien d'un vrai serveur ne rend plus rien |
+| Les avantages du chauffeur | Un avantage payé par la cagnotte rejoint ses revenus |
 
 ### Charge du temps réel
 
-Mesurée avec `test/server/charge-live.ts` : un serveur dans son propre processus, et des milliers de téléphones qui parlent le protocole de l'application. Un quart sont des chauffeurs qui roulent, les autres des clients. Des recherches, des demandes et des courses entières se déroulent pendant la mesure. La base est remplacée par une attente de 3 ms. La machine a deux cœurs, partagés entre le serveur et les faux téléphones.
+Mesurée avec `test/server/charge-live.ts`, sur la version 0.4.0 et ses cinq piliers : un serveur dans son propre processus, et des milliers de téléphones qui parlent le protocole de l'application. Un quart sont des chauffeurs qui roulent, les autres des clients. Des recherches, des demandes et des courses entières se déroulent pendant la mesure. La base est remplacée par une attente de 3 ms. La machine a deux cœurs, partagés entre le serveur et les faux téléphones.
 
 | Téléphones reliés | Réponse à un ordre, 95 % sous | Battement du monde, 95 % sous | Processeur | Mémoire | Données reçues par téléphone |
 |---:|---:|---:|---:|---:|---:|
-| 500 | 8 ms | 10 ms | 2 % | 150 Mo | 54 Ko par minute |
-| 2 000 | 37 ms | 49 ms | 5 % | 184 Mo | 88 Ko par minute |
-| 5 000 | 132 ms | 163 ms | 14 % | 283 Mo | 107 Ko par minute |
-| 9 000 | 318 ms | 397 ms | 33 % | 356 Mo | 146 Ko par minute |
+| 500 | 12 ms | 14 ms | 2 % | 160 Mo | 79 Ko par minute |
+| 2 000 | 61 ms | 67 ms | 7 % | 209 Mo | 118 Ko par minute |
+| 5 000 | 156 ms | 178 ms | 18 % | 318 Mo | 130 Ko par minute |
+| 9 000 | 580 ms | 640 ms | 52 % | 579 Mo | 154 Ko par minute |
 
-Aucune connexion perdue. Le processeur est compté pour un cœur. Tous ces téléphones sont dans Paris : c'est le cas le plus dense.
+Aucune connexion perdue. À 9 000 téléphones, la version 0.3.0 répondait sous 318 ms avec un tiers du processeur : la veille du trajet, les faits de chaque proposition et les points ont un coût, sans effet sensible jusqu'à 5 000. Le processeur est compté pour un cœur. Tous ces téléphones sont dans Paris : c'est le cas le plus dense.
 
 Avant réglage, la même mesure donnait à 2 000 téléphones un battement de 198 ms et 1 Mo par minute et par téléphone. Trois changements expliquent l'écart : ranger les personnes par cases, écrire les positions en deux nombres, envoyer la ville par tiers.
 

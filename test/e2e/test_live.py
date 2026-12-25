@@ -9,9 +9,11 @@ FAST = 14
 
 
 class Live(Case):
-    def city(self, role='client', **settings):
-        """Ouvre la carte. Le temps accéléré ne concerne que les trajets : les décisions gardent leur rythme."""
+    def city(self, role='client', phone='', **settings):
+        """Ouvre la carte. Le temps accéléré ne concerne que les trajets : les décisions gardent leur rythme. `phone` : particularité du téléphone."""
         p = self.phone(service_workers='block')
+        if phone:
+            p.context.add_init_script(phone)
         kept = json.dumps({'role': role, 'pace': FAST, 'display': 'network', 'light': 'nuit', **settings})
         p.context.add_init_script(f"localStorage.getItem('robert.reglages') || localStorage.setItem('robert.reglages', {json.dumps(kept)})")
         p.page.goto(p.root)
@@ -63,15 +65,12 @@ class Live(Case):
 
     def test_a_phone_that_skips_images_keeps_its_map(self):
         """Sans dessin accéléré, et avec des images datées cinq secondes trop tôt : la carte à plat se cadre quand même sur le trajet."""
-        p = self.city()
-        p.context.add_init_script("""
+        p = self.city(phone="""
             const { getContext } = HTMLCanvasElement.prototype;
             HTMLCanvasElement.prototype.getContext = function (kind, ...rest) { return kind.startsWith('webgl') ? null : getContext.call(this, kind, ...rest); };
             const later = window.requestAnimationFrame.bind(window);
             window.requestAnimationFrame = (run) => later((t) => run(t - 5000));
         """)
-        p.page.goto(p.root)
-        p.page.reload()
         self.panel(p, 'Destination')
         expect(p.page.locator('.ville')).to_have_attribute('data-fond', 'plan', timeout=15_000)
         self.tap(p, 'Place d’Italie')
