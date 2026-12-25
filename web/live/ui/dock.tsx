@@ -39,9 +39,17 @@ export function Dock({
       dockSize.value = high;
     };
     measure();
-    const eye = new ResizeObserver(measure);
+    // La mesure attend l'image suivante : changer une taille pendant qu'elle est observée ferait boucler l'observateur.
+    let frame = 0;
+    const eye = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(measure);
+    });
     eye.observe(el);
-    return () => eye.disconnect();
+    return () => {
+      cancelAnimationFrame(frame);
+      eye.disconnect();
+    };
   }, [rail]);
   const [w, h] = size;
   const d = `M0 3H${w - R}A${R - 3} ${R - 3} 0 0 1 ${w - 3} ${R}V${h}`;

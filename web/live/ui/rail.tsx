@@ -47,9 +47,15 @@ function Tabs() {
       document.documentElement.style.setProperty('--rail', `${el.offsetHeight}px`);
     };
     measure();
-    const eye = new ResizeObserver(measure);
+    // Comme le panneau : la mesure attend l'image suivante.
+    let frame = 0;
+    const eye = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(measure);
+    });
     eye.observe(el);
     return () => {
+      cancelAnimationFrame(frame);
       eye.disconnect();
       railSize.value = 0;
       document.documentElement.style.setProperty('--rail', '0px');

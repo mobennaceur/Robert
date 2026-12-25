@@ -1157,7 +1157,8 @@ p.alerte {
   align-content: center;
   gap: 3px;
   min-height: 52px;
-  font-size: 0.75rem;
+  /* Avec un très grand texte, cinq noms doivent encore se lire séparément. */
+  font-size: min(0.75rem, 4.3vw);
   font-weight: 600;
   color: var(--texte-2);
 }

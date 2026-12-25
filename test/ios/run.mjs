@@ -28,9 +28,56 @@ execFileSync('plutil', ['-replace', 'NSAppTransportSecurity', '-json', '{"NSAllo
 
 const phone = pickPhone();
 console.log(`${phone.name}, ${phone.system}`);
+// Heure figée dans la barre d'état : deux photos identiques veulent alors dire que l'écran n'a pas suivi l'application.
+sh('simctl', 'status_bar', phone.id, 'override', '--time', '9:41');
 
 const line = (r) =>
   `${r.ok ? 'ok    ' : 'ÉCHEC '} ${r.what}${r.value == null ? '' : ` : ${typeof r.value === 'string' ? r.value : JSON.stringify(r.value)}`}${r.ms > 1500 ? ` (${(r.ms / 1000).toFixed(1)} s)` : ''}`;
+/**
+ * Photographie l'écran. Une photo identique à la précédente veut dire que l'affichage est en retard sur l'application :
+ * on le lui laisse rattraper, et on note combien de temps il a pris. Au premier long retard, on relève aussi qui occupe la machine.
+ */
+const PATIENCE = 150;
+let previous = null;
+let examined = false;
+const delays = [];
+const photograph = async (name) => {
+  const path = `${shots}/${name}.png`;
+  const began = Date.now();
+  for (;;) {
+    sh('simctl', 'io', phone.id, 'screenshot', path);
+    const picture = readFileSync(path);
+    const stale = !!previous?.equals(picture) && !name.startsWith('echec');
+    const seconds = Math.round((Date.now() - began) / 1000);
+    if (stale && seconds < PATIENCE) {
+      if (seconds > 8 && !examined) {
+        examined = true;
+        examine(name);
+      }
+      await new Promise((ok) => setTimeout(ok, 1_000));
+      continue;
+    }
+    delays.push({ name, seconds, stuck: stale });
+    previous = picture;
+    return;
+  }
+};
+/** Les processus qui travaillent le plus, puis ce que fait l'application sur son fil principal. */
+const examine = (name) => {
+  console.log(`écran en retard à la photo ${name}`);
+  try {
+    const busy = execFileSync('ps', ['-Aro', 'pcpu,pid,comm'], { encoding: 'utf8', maxBuffer: 50e6 }).split('\n');
+    console.log(busy.slice(0, 9).map((l) => l.slice(0, 170)).join('\n'));
+    const pid = busy.find((l) => l.endsWith('.app/App'))?.trim().split(/\s+/)[1];
+    if (!pid) return;
+    const report = `${out}/fil-principal.txt`;
+    execFileSync('sample', [pid, '1', '-mayDie', '-file', report], { stdio: 'ignore', timeout: 60_000 });
+    console.log(readFileSync(report, 'utf8').split('\n').filter((l) => l.trim()).slice(18, 90).map((l) => l.slice(0, 170)).join('\n'));
+  } catch (error) {
+    console.log(`relevé impossible : ${error.message.slice(0, 200)}`);
+  }
+};
+
 let steps = [];
 let finish;
 const server = createServer((request, response) => {
@@ -38,11 +85,11 @@ const server = createServer((request, response) => {
   const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
   let body = '';
   request.on('data', (d) => (body += d));
-  request.on('end', () => {
+  request.on('end', async () => {
     if (request.method === 'POST' && url.pathname === '/capture') {
       const name = (url.searchParams.get('nom') ?? 'sans-nom').replace(/[^\w-]/g, '');
       try {
-        sh('simctl', 'io', phone.id, 'screenshot', `${shots}/${name}.png`);
+        await photograph(name);
       } catch (error) {
         console.log(`capture manquée ${name} : ${error.message}`);
       }
@@ -95,6 +142,12 @@ const site = serveSite(9100, true);
 await run('Site ouvert dans Safari', 300, () => sh('simctl', 'openurl', phone.id, 'http://localhost:9100/activite.html'));
 site.close();
 server.close();
+const stuck = delays.filter((d) => d.stuck).map((d) => d.name);
+const slow = delays.filter((d) => !d.stuck && d.seconds > 5).map((d) => `${d.name} ${d.seconds} s`);
+parts.push({
+  title: 'Affichage',
+  steps: [{ what: 'l’écran suit l’application', ok: !stuck.length, value: { photos: delays.length, figées: stuck, enRetard: slow } }],
+});
 
 const text = [`${phone.name}, ${phone.system}`, ...parts.flatMap((p) => [p.title, ...p.steps.map(line)])].join('\n');
 const failed = parts.flatMap((p) => p.steps).filter((r) => !r.ok).length;

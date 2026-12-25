@@ -146,12 +146,24 @@ async function driver() {
     await wait(600);
     await shot('50-retour');
     await tap('Ouvrir mon retour');
-    const take = await until('une demande', () => [...document.querySelectorAll('.agir')].find((b) => b.innerText.startsWith('Prendre')), 200_000);
-    const offer = take.closest('.panneau').innerText.replace(/\s+/g, ' ').slice(0, 140);
-    await wait(1_200);
+    const take = () => [...document.querySelectorAll('.agir')].find((b) => b.innerText.startsWith('Prendre') && b.getAttribute('aria-disabled') !== 'true');
+    await until('une demande', take, 200_000);
     await shot('51-demande');
-    take.click();
-    await see('Je suis sur place', 20_000);
+    // Une photo prend plusieurs secondes ici : la demande a pu partir chez un confrère. Le chauffeur prend alors la suivante.
+    let offer = '';
+    await until(
+      'une course prise',
+      () => {
+        const b = take();
+        if (b) {
+          offer = b.closest('.panneau').innerText.replace(/\s+/g, ' ').slice(0, 140);
+          b.click();
+        }
+        return document.querySelector('.panneau[aria-label="En route vers votre client"], .panneau[aria-label="Client attendu"]');
+      },
+      200_000,
+    );
+    await wait(600);
     await shot('52-vers-le-client');
     fits();
     return offer;
