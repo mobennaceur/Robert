@@ -104,7 +104,8 @@ jobs:
             sleep 15
           done
           docker compose exec -T robert node -e "fetch('http://127.0.0.1:8080/v1/health').then((r) => r.json()).then(console.log)"
-          curl -fsSk https://localhost/v1/health
+          # Le serveur HTTPS démarre avant d'écouter : on lui laisse jusqu'à vingt secondes.
+          curl -fsSk --retry 20 --retry-delay 1 --retry-connrefused https://localhost/v1/health
           curl -fsSk https://localhost/ | grep -q 'name="robert-api" content="self"'
       - name: Sauvegarde puis restauration, dans l'ordre du guide
         run: |
