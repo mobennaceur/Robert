@@ -243,6 +243,8 @@ function Tags({ city }: { city: City }) {
 function animate(c: City, el: HTMLElement, setAway: (away: boolean) => void) {
   map = c;
   c.overlay.picture = () => (role.value === 'client' ? clientPicture() : driverPicture());
+  // Un panneau ouvert en grand ne laisse voir qu'une bande de carte : elle bouge encore, et la batterie est ménagée.
+  c.overlay.rhythm = () => (innerWidth < 760 && dockSize.peek() > innerHeight * 0.8 ? 200 : 30);
   el.addEventListener('pointermove', (e) => e.buttons && hold(true));
   el.addEventListener('wheel', () => hold(true), { passive: true });
   onHold(el, (point) => void aimAt(c, point));

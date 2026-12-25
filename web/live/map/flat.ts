@@ -1,4 +1,5 @@
 import type { Network } from '../../../core/live/network.ts';
+import { Pace } from './pace.ts';
 import { LIGHT, SEINE, type Theme } from './style.ts';
 
 type LngLat = [number, number];
@@ -29,6 +30,7 @@ export class FlatMap {
   private move: { from: Framed; to: Framed; began: number; ms: number } | null = null;
   private frame = 0;
   private dirty = 0;
+  private pace = new Pace();
   private eye: ResizeObserver;
 
   constructor(host: HTMLElement, network: Network | null, theme: Theme, view: View) {
@@ -152,8 +154,14 @@ export class FlatMap {
     this.move = { from, to, began: performance.now(), ms: o.duration ?? 800 };
     cancelAnimationFrame(this.frame);
     const step = () => {
-      this.advance();
-      this.paint();
+      const now = performance.now();
+      const { move } = this;
+      // La dernière place est toujours peinte. Entre les deux, la carte n'avance qu'au rythme tenu par le téléphone.
+      if (!move || now - move.began >= move.ms || this.pace.ready(now)) {
+        this.advance();
+        this.paint();
+        this.pace.done(now);
+      }
       if (this.move) this.frame = requestAnimationFrame(step);
       else this.emit('moveend');
     };

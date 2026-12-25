@@ -1,4 +1,5 @@
 import { type Line, simplify } from '../../../core/domain/geo.ts';
+import { Pace } from './pace.ts';
 import { cut, offset, since, trace, type XY } from './path.ts';
 
 /** Ce que le calque attend d'une carte, quelle que soit la façon dont elle est dessinée. */
@@ -67,6 +68,8 @@ export class Overlay {
   readonly canvas = document.createElement('canvas');
   picture: () => Picture = () => EMPTY;
   night = true;
+  /** Délai voulu entre deux dessins, en ms. Trente images par seconde suffisent à des voitures. */
+  rhythm = () => 30;
   /** Image arrêtée, pour les captures. */
   still = false;
   private ctx = this.canvas.getContext('2d')!;
@@ -74,6 +77,7 @@ export class Overlay {
   private ratio = Math.min(devicePixelRatio || 1, 2);
   private frame = 0;
   private last = 0;
+  private pace = new Pace();
   private sprites = new Map<string, HTMLCanvasElement>();
   private calm = matchMedia('(prefers-reduced-motion: reduce)');
   private map: Ground;
@@ -87,9 +91,9 @@ export class Overlay {
     const loop = () => {
       this.frame = requestAnimationFrame(loop);
       const t = performance.now();
-      // Trente images par seconde suffisent à des voitures ; la carte, elle, dessine à sa cadence quand on la déplace.
-      const wait = this.still ? 1500 : this.calm.matches ? 480 : 30;
-      if (t - this.last > wait && !document.hidden) this.draw(t);
+      // La carte, elle, dessine à sa cadence quand on la déplace.
+      const wait = this.still ? 1500 : this.calm.matches ? 480 : this.rhythm();
+      if (this.pace.ready(t, wait) && !document.hidden) this.draw(t);
     };
     this.frame = requestAnimationFrame(loop);
   }
@@ -134,8 +138,9 @@ export class Overlay {
   }
 
   private draw(t: number) {
-    const dt = Math.min(0.1, (t - this.last) / 1000);
+    const dt = Math.min(0.4, (t - this.last) / 1000);
     this.last = t;
+    this.pace.done(t);
     const { ctx } = this;
     const p = this.picture();
     ctx.setTransform(this.ratio, 0, 0, this.ratio, 0, 0);
