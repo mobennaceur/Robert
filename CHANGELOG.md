@@ -13,6 +13,7 @@ Corrections trouvées en parcourant la version 0.4.0 en ligne, dans WebKit et su
 - « Plus propre » et « Mieux conduit » suivent exactement la valeur affichée ; la prévision s'annonce au dixième de kilo.
 - Quand aucun relais ne répond, l'écran de partage montre le message qui part et propose de réessayer.
 - Les boutons d'alerte et d'embarquement manquaient de contraste, surtout de jour.
+- Le récit de route racontait un accident au passager. Accidents, crimes et deuils sont maintenant écartés.
 - Avec un texte agrandi, la mesure du panneau se relançait d'elle-même.
 - Dans Safari, une conduite réelle n'était pas notée.
 - La page d'un proche ne joint plus que le serveur qui tient le partage.

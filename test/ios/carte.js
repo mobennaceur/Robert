@@ -69,6 +69,10 @@ async function client() {
     type(field, 'bastille');
     const found = await until('Place de la Bastille', () => [...document.querySelectorAll('.resultats button')].find((b) => b.innerText.includes('Bastille')));
     await shot('41-recherche');
+    // Au premier champ touché, un simulateur met plusieurs secondes à charger son clavier : la seconde photo le montre en place.
+    await wait(8_000);
+    await shot('41b-recherche');
+    fits();
     found.click();
     await panel('Propositions');
     await until('des voitures', () => document.querySelector('.offre'));

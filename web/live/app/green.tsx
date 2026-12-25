@@ -114,10 +114,10 @@ export function ClientGreen() {
             tone="vert"
             part={c.km / c.goal}
             label="Kilomètres sans échappement"
-            value={`${c.km} sur ${c.goal}`}
+            value={c.reachedAt ? `${c.km} km` : `${c.km} sur ${c.goal}`}
             note={
               c.reachedAt
-                ? 'Objectif atteint : 25 points versés à chaque personne qui a fait au moins 5 km.'
+                ? `Objectif de ${c.goal} km atteint : 25 points versés à chaque personne qui a fait au moins 5 km.`
                 : `Vous en avez fait ${Math.round(d.month.zeroM / 1000)}. À l’arrivée, 25 points pour chaque participant.`
             }
           />

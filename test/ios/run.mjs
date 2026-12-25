@@ -43,12 +43,19 @@ let examined = false;
 const delays = [];
 const photograph = async (name) => {
   const path = `${shots}/${name}.png`;
-  const began = Date.now();
+  let first = 0;
   for (;;) {
     sh('simctl', 'io', phone.id, 'screenshot', path);
+    // La photo elle-même prend plusieurs secondes : le retard se compte à partir de la première.
+    first ||= Date.now();
     const picture = readFileSync(path);
     const stale = !!previous?.equals(picture) && !name.startsWith('echec');
-    const seconds = Math.round((Date.now() - began) / 1000);
+    if (name === '41-recherche' && !examined) {
+      // La recherche ouvre le premier clavier : on relève une fois ce qui retient l'écran à ce moment.
+      examined = true;
+      examine(name);
+    }
+    const seconds = Math.round((Date.now() - first) / 1000);
     if (stale && seconds < PATIENCE) {
       if (seconds > 8 && !examined) {
         examined = true;
@@ -64,7 +71,7 @@ const photograph = async (name) => {
 };
 /** Les processus qui travaillent le plus, puis ce que fait l'application sur son fil principal. */
 const examine = (name) => {
-  console.log(`écran en retard à la photo ${name}`);
+  console.log(`relevé de la machine à la photo ${name}`);
   try {
     const busy = execFileSync('ps', ['-Aro', 'pcpu,pid,comm'], { encoding: 'utf8', maxBuffer: 50e6 }).split('\n');
     console.log(busy.slice(0, 9).map((l) => l.slice(0, 170)).join('\n'));

@@ -145,6 +145,36 @@ test('lieux à voir : gares et rues écartées, un lieu sans texte aussi', async
   );
 });
 
+test('récit de route : ni accident, ni crime, ni deuil, et aucun lieu écarté pour un mot qui ressemble', async () => {
+  const page = (title: string, extract: string) => ({
+    title,
+    extract,
+    fullurl: 'https://fr.wikipedia.org/wiki/x',
+    coordinates: [{ lat: 48.85, lon: 2.35 }],
+  });
+  const seen = async (...pages: [string, string][]) => {
+    answers({ query: { pages: Object.fromEntries(pages.map(([t, x], i) => [i, page(t, x)])) } });
+    return (await makeWikipedia().around([{ lat: 48.85, lon: 2.35 }], 50_000)).map((s) => s.title);
+  };
+  assert.deepEqual(
+    await seen(
+      ['Accident de métro du 30 août 2000 à Paris', 'Un train de la ligne 12 se couche dans la station.'],
+      ['Mort de Lady Diana', 'Elle survient dans la nuit, sous le pont de l’Alma.'],
+      ['Salle de concert', 'En 2015, 90 personnes y sont tuées lors d’un attentat.'],
+      ['Hôtel des poètes', 'Un écrivain y est mort en 1900.'],
+      ['Ancien couvent', 'Une maison close occupe ensuite ses murs.'],
+    ),
+    [],
+  );
+  const kept: [string, string][] = [
+    ['Hôtel de Mortemart', 'Bâti pour la famille de Mortemart.'],
+    ['Atelier de Viollet-le-Duc', 'L’architecte y dessine ses plans ; une façade violette donne sur la cour.'],
+    ['Ministère des Affaires étrangères', 'Il occupe le quai d’Orsay.'],
+    ['Hôtel de ville', 'Reconstruit après l’incendie de 1871, il est décoré de statues exécutées par cent sculpteurs.'],
+  ];
+  assert.deepEqual((await seen(...kept)).sort(), kept.map(([t]) => t).sort());
+});
+
 const CONCORDE = { lat: 48.8656, lon: 2.3212 };
 test('recharge : les bornes d’une station sont réunies, une borne en panne ne compte pas, une station pleine passe après', async () => {
   const pdc = (adresse_station: string, statut_pdc: string, lon: number, last_updated = '2026-12-24T20:00:00+00:00') => ({

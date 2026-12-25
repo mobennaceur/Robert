@@ -21,13 +21,13 @@ Mesurés sur les machines de GitHub, sauf mention contraire.
 
 | Niveau | Résultat |
 |---|---|
-| Règles métier, piliers, moteur temps réel, parcours en mémoire | 223 essais, tous réussis |
+| Règles métier, piliers, moteur temps réel, parcours en mémoire | 224 essais, tous réussis |
 | Serveur sur PostgreSQL 17, dont la liaison de la carte par WebSocket | 81 essais, tous réussis |
 | Chromium | 40 essais, tous réussis |
 | WebKit, le moteur de Safari | 39 essais réussis. Un essai est ignoré : la coupure du réseau ne se simule qu'avec Chromium |
 | Accessibilité de « Mon activité » | 37 écrans dans les deux thèmes, aucune anomalie aux règles automatiques WCAG 2.2 niveau AA |
 | Accessibilité de la carte | 25 écrans du client et 20 du chauffeur, de jour, de nuit, sur un écran de 320 points et avec un texte agrandi deux fois. Aucune anomalie, aucun débordement, et un contraste mesuré aussi sur les dégradés |
-| Services publics | 18 contrôles réussis : adresses, itinéraires, limitations de vitesse, bornes, carburants, spectacles, carte. Trois relais publics sur quatre transmettent un message |
+| Services publics | 19 contrôles réussis : adresses, itinéraires, limitations de vitesse, bornes, carburants, spectacles, carte. Trois relais publics sur quatre transmettent un message |
 | Vraie carte, dans Chromium et WebKit | Accueil et propositions affichés de jour et de nuit sur le fond en ligne |
 | Déploiement | Image construite, HTTPS, sauvegarde, puis restauration dans une base vide avec ses deux migrations |
 | Bibliothèques et analyse du code | Aucune vulnérabilité connue, aucune alerte CodeQL |
@@ -115,6 +115,7 @@ Ces défauts existaient dans le code et ne se voyaient pas à la lecture. Chacun
 | Sur un appareil sans dessin accéléré, la carte pouvait se vider à bord : des images en retard éloignaient la vue de la voiture | Version en ligne parcourue à la main ; un essai rejoue maintenant ces retards |
 | Sur un téléphone lent, la carte dessinait sans relâche et le reste attendait derrière elle. Processeur freiné six fois, l'interface passe de 5 à 30 images par seconde environ | iPhone simulé : des photos montraient encore l'écran précédent |
 | Avec un texte agrandi, la mesure du panneau changeait la taille qu'elle mesurait | iPhone simulé |
+| Le récit de route racontait à un passager l'accident survenu près de son trajet | iPhone simulé, captures regardées ; une règle écarte ces articles, et le contrôle hebdomadaire la vérifie sur trois lieux de Paris |
 
 ## Ce qui n'est pas vérifié
 

@@ -171,3 +171,21 @@ test('Wikipédia : des lieux à voir autour d’un trajet', async () => {
   assert.ok(sights.length > 0, 'aucune réponse après trois essais');
   for (const s of sights) assert.ok(s.title && s.text && s.url.startsWith('https://fr.wikipedia.org/'));
 });
+
+test('Wikipédia : le récit de route passe à côté des drames', async () => {
+  const wikipedia = makeWikipedia('ROBERT, contrôle hebdomadaire (https://github.com/mobennaceur/Robert)');
+  // Notre-Dame-de-Lorette, le Bataclan et le pont de l'Alma ont chacun leur article douloureux.
+  const places = [
+    { lat: 48.876, lon: 2.338 },
+    { lat: 48.863, lon: 2.3706 },
+    { lat: 48.8643, lon: 2.3011 },
+  ];
+  let sights = await wikipedia.around(places, 320);
+  for (let i = 0; i < 2 && !sights.length; i++) {
+    await new Promise((ok) => setTimeout(ok, 20_000));
+    sights = await wikipedia.around(places, 320);
+  }
+  assert.ok(sights.length > 0, 'aucune réponse après trois essais');
+  console.log(sights.map((s) => s.title).join(', '));
+  for (const s of sights) assert.doesNotMatch(`${s.title}. ${s.text}`, /attentat|accident de|tuées|mort de/i);
+});
