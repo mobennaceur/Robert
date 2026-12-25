@@ -15,13 +15,13 @@
 | Services publics | IGN, Photon, OSRM, Valhalla, OpenFreeMap, Wikipédia, bornes Belib', prix des carburants, « Que faire à Paris » et les relais du salon répondent sous la forme attendue | `test/live/`, chaque semaine |
 | Vraie carte | L'accueil, de jour et de nuit, et un trajet, dans Chromium et WebKit, avec le vrai fond de carte | `test/live/carte.py`, chaque semaine |
 
-## Résultats du 25 décembre 2026, version 0.4.0
+## Résultats du 25 décembre 2026, version 0.4.1
 
 Mesurés sur les machines de GitHub, sauf mention contraire.
 
 | Niveau | Résultat |
 |---|---|
-| Règles métier, piliers, moteur temps réel, parcours en mémoire | 219 essais, tous réussis |
+| Règles métier, piliers, moteur temps réel, parcours en mémoire | 223 essais, tous réussis |
 | Serveur sur PostgreSQL 17, dont la liaison de la carte par WebSocket | 81 essais, tous réussis |
 | Chromium | 40 essais, tous réussis |
 | WebKit, le moteur de Safari | 39 essais réussis. Un essai est ignoré : la coupure du réseau ne se simule qu'avec Chromium |
@@ -31,7 +31,7 @@ Mesurés sur les machines de GitHub, sauf mention contraire.
 | Vraie carte, dans Chromium et WebKit | Accueil et propositions affichés de jour et de nuit sur le fond en ligne |
 | Déploiement | Image construite, HTTPS, sauvegarde, puis restauration dans une base vide avec ses deux migrations |
 | Bibliothèques et analyse du code | Aucune vulnérabilité connue, aucune alerte CodeQL |
-| iPhone 17 Pro simulé, iOS 26.2 | Essai en attente d’une machine Apple chez GitHub. La version 0.3.0 avait réussi ses 21 étapes |
+| iPhone 17 Pro simulé, iOS 26.2 | Version 0.4.0 : 21 étapes réussies sur 22, les cinq piliers compris. La dernière relevait un avertissement de mesure avec un texte agrandi, corrigé dans la version 0.4.1 |
 
 ### Les sept démonstrations
 
@@ -113,6 +113,8 @@ Ces défauts existaient dans le code et ne se voyaient pas à la lecture. Chacun
 | Quand aucun relais ne répondait, l'écran de partage montrait quand même le suivi en direct, que personne n'aurait vu | Version en ligne parcourue à la main ; l'écran montre maintenant le message qui part, et propose de réessayer |
 | De jour, le bouton « Je suis en danger » portait un texte brun sur fond rouge, presque illisible ; « Je suis à bord » manquait aussi de contraste | Captures regardées ; axe ne juge pas un texte sur un dégradé, un contrôle le mesure maintenant sur chaque écran |
 | Sur un appareil sans dessin accéléré, la carte pouvait se vider à bord : des images en retard éloignaient la vue de la voiture | Version en ligne parcourue à la main ; un essai rejoue maintenant ces retards |
+| Sur un téléphone lent, la carte dessinait sans relâche et le reste attendait derrière elle. Processeur freiné six fois, l'interface passe de 5 à 30 images par seconde environ | iPhone simulé : des photos montraient encore l'écran précédent |
+| Avec un texte agrandi, la mesure du panneau changeait la taille qu'elle mesurait | iPhone simulé |
 
 ## Ce qui n'est pas vérifié
 

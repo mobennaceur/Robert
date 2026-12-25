@@ -2,6 +2,23 @@
 
 Les versions suivent [SemVer](https://semver.org/lang/fr/). Tant que le premier chiffre est 0, une version peut changer l'API.
 
+## [0.4.1] - 2026-12-25
+
+Corrections trouvées en parcourant la version 0.4.0 en ligne, dans WebKit et sur l'iPhone simulé.
+
+### Corrigé
+
+- Sur un appareil sans accélération graphique, la carte pouvait rester vide pendant une course.
+- Sur un téléphone lent, la carte laisse du temps aux gestes et au texte au lieu de dessiner sans relâche.
+- « Plus propre » et « Mieux conduit » suivent exactement la valeur affichée ; la prévision s'annonce au dixième de kilo.
+- Quand aucun relais ne répond, l'écran de partage montre le message qui part et propose de réessayer.
+- Les boutons d'alerte et d'embarquement manquaient de contraste, surtout de jour.
+- Avec un texte agrandi, la mesure du panneau se relançait d'elle-même.
+- Dans Safari, une conduite réelle n'était pas notée.
+- La page d'un proche ne joint plus que le serveur qui tient le partage.
+- Une suppression de compte efface aussi les messages et les pièces des dossiers d'incident.
+- Les actions secondaires se reconnaissent à leur trait, au lieu de se confondre avec un titre.
+
 ## [0.4.0] - 2026-12-25
 
 Cinq piliers deviennent des parcours complets, sur la carte. Chacun utilise les opérations de la plateforme, dans la simulation comme sur un serveur. L'écart avec la version précédente est mesuré dans [docs/GAP_ANALYSIS.md](docs/GAP_ANALYSIS.md).
@@ -24,14 +41,6 @@ Cinq piliers deviennent des parcours complets, sur la carte. Chacun utilise les 
 - Les kilomètres de fidélité deviennent des points, un pour un. La base et les téléphones sont convertis à l'ouverture.
 - **Base de données.** La migration `0002_piliers.sql` convertit les kilomètres. Un retour à la version 0.3 demande de restaurer une sauvegarde.
 - Le lien de la carte porte aussi les opérations des piliers. Les comptes, la réservation et le pilotage gardent l'API.
-
-### Corrigé
-
-- Sur un appareil sans accélération graphique, la carte pouvait rester vide pendant une course.
-- Les boutons d'alerte et d'embarquement manquaient de contraste, surtout de jour.
-- La page d'un proche ne joint plus que le serveur qui tient le partage.
-- Une suppression de compte efface aussi les messages et les pièces des dossiers d'incident.
-- Les actions secondaires se reconnaissent à leur trait, au lieu de se confondre avec un titre.
 
 ### Limites connues
 

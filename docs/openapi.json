@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "API ROBERT",
-    "version": "0.4.0",
+    "version": "0.4.1",
     "description": "Montants en centimes d’euro TTC. Dates en ISO 8601, UTC. Fichier produit à partir du contrat core/api."
   },
   "servers": [

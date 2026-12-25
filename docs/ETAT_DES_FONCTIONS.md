@@ -1,6 +1,6 @@
 # État des fonctions
 
-Version 0.4.0, 25 décembre 2026. Chaque fonction porte un seul des cinq états ci-dessous. Une fonction passe à « opérationnelle » quand un essai automatique la prouve sur des données réelles.
+Version 0.4.1, 25 décembre 2026. Chaque fonction porte un seul des cinq états ci-dessous. Une fonction passe à « opérationnelle » quand un essai automatique la prouve sur des données réelles.
 
 | État | Sens |
 |---|---|
