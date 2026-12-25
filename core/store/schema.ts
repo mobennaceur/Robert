@@ -191,6 +191,8 @@ export const TABLES = {
     kind: 'text',
     points: 'int',
     rideId: 'text?',
+    /** Détail d'une course, raison par raison. */
+    lines: 'json?',
     at: 'ts',
     expiresAt: 'ts',
   },

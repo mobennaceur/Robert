@@ -1,14 +1,34 @@
 import { addMonths, DAY, iso, local, minutesBetween, ms } from '../domain/time.ts';
 import type { Footprint } from '../green/carbon.ts';
-import { clientMissions, driverMissions } from '../rewards/ledger.ts';
-import { CARE, type Care, CHALLENGE, EARN, earn, type Line, MISSIONS, type MissionId, type Side } from '../rewards/rules.ts';
+import { clientMissions, driverMissions, loyalty } from '../rewards/ledger.ts';
+import {
+  CARE,
+  type Care,
+  CHALLENGE,
+  EARN,
+  earn,
+  type Line,
+  MISSIONS,
+  type MissionId,
+  type Move,
+  type Side,
+  total,
+} from '../rewards/rules.ts';
 import type { Row } from '../store/schema.ts';
 import { notify, type Ride } from './lib.ts';
 import type { Ctx } from './op.ts';
 import { asCarbon, CARBON, type CarbonRow, carbonOf, carbonRides, driving, type Standing } from './standing.ts';
 
-/** Écritures du portefeuille de points. Un gain porte toujours sa raison et la course qui l'a produit. */
-const write = (ctx: Ctx, accountId: string, side: Side, kind: string, points: number, rideId: string | null, id = ctx.id()) =>
+/** Écritures du portefeuille de points. Un gain porte toujours ses raisons et la course qui l'a produit. */
+const write = (
+  ctx: Ctx,
+  accountId: string,
+  side: Side,
+  kind: Move,
+  points: number,
+  rideId: string | null,
+  { id = ctx.id(), lines = null as Line[] | null } = {},
+) =>
   ctx.tx.insert('point', {
     id,
     accountId,
@@ -16,15 +36,14 @@ const write = (ctx: Ctx, accountId: string, side: Side, kind: string, points: nu
     kind,
     points,
     rideId,
+    lines,
     at: ctx.now,
     expiresAt: addMonths(ctx.now, EARN.months),
   });
 
-export const yearPoints = async (ctx: Ctx, accountId: string, side: Side = 'client') =>
-  (await ctx.tx.find('point', { accountId, side, at: { gte: iso(ms(ctx.now) - 365 * DAY) } })).reduce(
-    (sum, p) => sum + Math.max(0, p.points),
-    0,
-  );
+/** Avancement en fidélité, sans lire tout le portefeuille : il sert à chaque réservation. */
+export const loyaltyOf = async (ctx: Ctx, accountId: string, side: Side) =>
+  loyalty(side, await ctx.tx.find('point', { accountId, side, at: { gte: iso(ms(ctx.now) - 365 * DAY) } }), ctx.now);
 
 /**
  * Service et sécurité d'une course. La carte les a relevés pendant la course ; pour une réservation à l'avance, l'horaire suffit :
@@ -60,7 +79,7 @@ export async function creditRide(ctx: Ctx, ride: Ride, standing: Standing | null
     care: careIn(ride),
   };
   const put = async (accountId: string, side: Side, lines: Line[]) => {
-    for (const l of lines) await write(ctx, accountId, side, l.reason, l.points, ride.id);
+    if (lines.length) await write(ctx, accountId, side, 'ride', total(lines), ride.id, { lines });
   };
   // Une entreprise paie des trajets professionnels : ses points iraient à la mauvaise personne.
   if (!company) await put(ride.clientId, 'client', earn('client', facts));
@@ -111,7 +130,7 @@ export async function settleMissions(ctx: Ctx, accountId: string, side: Side, ri
   for (const m of await missionsOf(ctx, accountId, side)) {
     const id = `mission:${accountId}:${month}:${m.id}`;
     if (m.done < m.target || (await ctx.tx.get('point', id))) continue;
-    await write(ctx, accountId, side, 'mission', m.points, rideId, id);
+    await write(ctx, accountId, side, 'mission', m.points, rideId, { id });
     await notify(ctx, accountId, 'mission', { points: m.points, what: m.serves }, rideId ?? undefined);
   }
 }
@@ -153,7 +172,7 @@ export async function settleChallenge(ctx: Ctx): Promise<void> {
   for (const [clientId, mine] of share) {
     const client = await ctx.tx.get('client', clientId);
     if (mine < CHALLENGE.minKm || client?.kind !== 'person') continue;
-    await write(ctx, clientId, 'client', 'challenge', CHALLENGE.points, null, `challenge:${clientId}:${month}`);
+    await write(ctx, clientId, 'client', 'challenge', CHALLENGE.points, null, { id: `challenge:${clientId}:${month}` });
     await notify(ctx, clientId, 'challenge', { points: CHALLENGE.points, km: now.km });
   }
 }

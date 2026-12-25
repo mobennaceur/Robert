@@ -1257,7 +1257,11 @@ input[type="search"]::-webkit-search-cancel-button {
   gap: 20px;
 }
 .tri button {
-  min-height: 40px;
+  min-height: 44px;
+  /* Un libellé sur deux lignes garde son trait en dessous, jamais au travers. */
+  padding: 4px 0 11px;
+  line-height: 1.2;
+  text-align: left;
   font-weight: 600;
   color: var(--texte-2);
   position: relative;

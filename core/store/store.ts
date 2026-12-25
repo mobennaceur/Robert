@@ -17,6 +17,8 @@ export interface Tx {
     where?: Where<T>,
     options?: FindOptions<T, K>,
   ): Promise<Pick<Row<T>, K>[]>;
+  /** Total d'une colonne, calculé par la base : une cagnotte de cent mille lignes ne se charge pas pour être additionnée. */
+  sum<T extends TableName>(table: T, column: keyof Row<T>, where?: Where<T>): Promise<number>;
   insert<T extends TableName>(table: T, row: Row<T>): Promise<void>;
   update<T extends TableName>(table: T, id: string, patch: Partial<Row<T>>): Promise<void>;
   remove<T extends TableName>(table: T, id: string): Promise<void>;

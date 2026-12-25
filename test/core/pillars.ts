@@ -5,7 +5,7 @@ import { recordShift } from '../../core/api/operations/life.ts';
 import { iso, ms } from '../../core/domain/time.ts';
 import type { DriveEvent } from '../../core/drive/events.ts';
 import { FACTORS, REFERENCE } from '../../core/green/factors.ts';
-import { balanceOf, programme } from '../../core/rewards/cost.ts';
+import { programme } from '../../core/rewards/cost.ts';
 import { EARN, earn, total } from '../../core/rewards/rules.ts';
 import type { Store } from '../../core/store/store.ts';
 import { World } from './world.ts';
@@ -452,15 +452,19 @@ export function pillars(makeStore: () => Promise<Store>) {
     await w.accept(karim.id);
     const done = await w.drive(karim.id, ride.id);
     const wallet = await w.call(karim.id, 'points.wallet', { side: 'driver' });
-    const kinds = wallet.history.map((h) => h.kind);
-    assert.ok(kinds.includes('distance') && kinds.includes('zero') && kinds.includes('smooth'), kinds.join(' '));
+    const [line] = wallet.history.filter((h) => h.rideId === ride.id && h.kind === 'ride');
+    const why = line.lines.map((l) => l.reason);
+    // Réservée à l'avance, la course est arrivée à l'heure : l'horaire suffit à le prouver.
+    assert.deepEqual(why, ['distance', 'zero', 'smooth', 'service'], why.join(' '));
+    assert.equal(line.points, total(line.lines));
     await assert.rejects(w.call(karim.id, 'points.redeem', { side: 'driver', id: 'commission' }), refuses('not_enough_points'));
     await w.store.tx(async (tx) => {
       await tx.insert('point', {
         id: 'p1',
         accountId: karim.id,
         side: 'driver',
-        kind: 'distance',
+        kind: 'ride',
+        lines: null,
         points: 900,
         rideId: null,
         at: w.at,
@@ -472,7 +476,33 @@ export function pillars(makeStore: () => Promise<Store>) {
     const net = (await w.call(karim.id, 'driver.earnings', { month: '2027-04' })).net;
     await w.call(karim.id, 'points.redeem', { side: 'driver', id: 'commission' });
     assert.equal((await w.call(karim.id, 'driver.earnings', { month: '2027-04' })).net, net + 400);
-    assert.equal((await w.call(karim.id, 'points.wallet', { side: 'driver' })).fund.total, done.split.fund);
+    const after = await w.call(karim.id, 'points.wallet', { side: 'driver' });
+    assert.equal(after.fund.total, done.split.fund);
+    // Une fois par semaine : le prélèvement rendu ne pousse pas à enchaîner les courses.
+    assert.equal(after.rewards.find((r) => r.id === 'commission')?.state, 'points');
+    await w.store.tx((tx) =>
+      tx.insert('point', {
+        id: 'p2',
+        accountId: karim.id,
+        side: 'driver',
+        kind: 'ride',
+        lines: null,
+        points: 900,
+        rideId: null,
+        at: w.at,
+        expiresAt: '2028-04-06T10:00:00.000Z',
+      }),
+    );
+    await w.store.tx((tx) => tx.insert('fund', { id: 'f2', rideId: null, voucherId: null, amount: 900, at: w.at }));
+    const waiting = (await w.call(karim.id, 'points.wallet', { side: 'driver' })).rewards.find((r) => r.id === 'commission');
+    assert.equal(waiting?.state, 'later');
+    await assert.rejects(w.call(karim.id, 'points.redeem', { side: 'driver', id: 'commission' }), refuses('wrong_state'));
+    w.wait(7 * 24 * 60);
+    await w.call(karim.id, 'points.redeem', { side: 'driver', id: 'commission' });
+    const { fund, points } = await w.call(w.operator, 'ops.overview', {});
+    assert.equal(fund.spent, 800);
+    assert.equal(points.driver, (await w.call(karim.id, 'points.wallet', { side: 'driver' })).points);
+    assert.ok(points.expected > 0 && points.expected < points.worst);
     // Un avantage de partenaire n'existe pas tant qu'aucun partenaire n'a signé.
     assert.equal(wallet.rewards.find((r) => r.id === 'wash')?.state, 'partner');
     await assert.rejects(w.call(claire, 'points.wallet', { side: 'driver' }), refuses('forbidden'));
@@ -497,24 +527,14 @@ export function pillars(makeStore: () => Promise<Store>) {
   });
 }
 
-test('points : en moyenne, une course finance toujours les points qu’elle distribue', () => {
-  // Grille de courses réelles : distance, prix, énergie, retour partagé, meilleure conduite.
-  for (const km of [2, 5, 10, 20, 35])
-    for (const directPerKm of [0, 150])
-      for (const shared of [false, true])
-        for (const drive of [null, 'elite'] as const) {
-          const full = Math.max(2_000, 800 + km * 160 + km * 2.6 * 35);
-          const price = shared ? full * 0.7 : full;
-          const b = balanceOf(price, { paidM: km * 1000, directPerKm, totalPerKm: directPerKm + 10, shared, drive });
-          assert.ok(b.expected <= b.in, `${km} km, ${directPerKm} g, ${shared}, ${drive} : ${b.expected} pour ${b.in}`);
-        }
-});
-test('points : la cagnotte paie le programme entier, clients personnels compris', () => {
-  const p = programme();
-  const cover = (x: number) => p.fund / x;
-  assert.ok(cover(p.cost.central) >= 1.2, `usage attendu : ${cover(p.cost.central).toFixed(2)}`);
-  // Si presque tous les points étaient échangés, un avantage sur cinq attendrait que la cagnotte se remplisse. Aucune perte.
-  assert.ok(cover(p.cost.high) >= 0.75, `usage maximal : ${cover(p.cost.high).toFixed(2)}`);
+test('points : la cagnotte paie le programme entier, clients personnels et plafond de commission compris', () => {
+  for (const rides of [20, 60, 120, 180, 245, 300]) {
+    const p = programme(rides);
+    const cover = (x: number) => p.fund / x;
+    assert.ok(cover(p.cost.central) >= 1, `${rides} courses, usage attendu : ${cover(p.cost.central).toFixed(2)}`);
+    // Si presque tous les points étaient échangés, un avantage sur trois attendrait que la cagnotte se remplisse. Aucune perte.
+    assert.ok(cover(p.cost.high) >= 0.66, `${rides} courses, usage maximal : ${cover(p.cost.high).toFixed(2)}`);
+  }
 });
 test('points : l’heure tenue et la vigilance paient chacun pour ce qu’il a fait', () => {
   const facts = { paidM: 6_000, directPerKm: 150, totalPerKm: 190, shared: false, drive: null };

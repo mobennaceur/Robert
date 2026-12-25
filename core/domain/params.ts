@@ -62,14 +62,26 @@ export const PARAMS = {
   },
   loyalty: {
     /** Part du revenu net de ROBERT versée à la cagnotte commune. Rien n'est promis au-delà. Équilibre vérifié par `programme()`. */
-    fundShare: 0.12,
-    /** Points gagnés sur douze mois. Magenta ouvre la réservation 60 jours à l'avance, cyan réduit le prix des avantages. */
-    levels: [
-      { id: 'orange', from: 0 },
-      { id: 'magenta', from: 300 },
-      { id: 'cyan', from: 1_200 },
-    ],
-    cyanDiscount: 0.25,
+    fundShare: 0.15,
+    /**
+     * Fidélité sur douze mois, et réduction du prix des avantages. Un client monte avec ses points ; magenta lui ouvre aussi la
+     * réservation 60 jours à l'avance. Un chauffeur monte avec ses mois d'activité, jamais avec le nombre de courses : un niveau
+     * qui demande du volume pousse à conduire fatigué.
+     */
+    levels: {
+      client: [
+        { id: 'orange', from: 0, off: 0 },
+        { id: 'magenta', from: 300, off: 0 },
+        { id: 'cyan', from: 1_200, off: 0.25 },
+      ],
+      driver: [
+        { id: 'orange', from: 0, off: 0 },
+        { id: 'magenta', from: 3, off: 0.1 },
+        { id: 'cyan', from: 9, off: 0.25 },
+      ],
+    },
+    /** Un mois compte pour un chauffeur à partir de huit courses, soit deux par semaine. */
+    activeRides: 8,
   },
   partners: { visitFee: 200, driverShare: 0.5, radiusM: 1_500 },
   /** Conditions de poursuite fixées pour le test terrain. */

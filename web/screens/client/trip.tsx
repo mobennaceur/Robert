@@ -6,7 +6,8 @@ import { RideMap } from '../../design/map.tsx';
 import { StatusRibbon } from '../../design/ribbon.tsx';
 import { Button, confirm, Field, Loading, Notice, Row, Sheet, toast } from '../../design/ui.tsx';
 import { euros, gco2, place, time, when } from '../../format.ts';
-import { POINT } from '../../live/ui/names.ts';
+import { gains, POINT } from '../../live/ui/names.ts';
+import { sentence } from '../../live/ui/words.ts';
 import { useApproach } from '../../platform/approach.ts';
 import { saveFile, share } from '../../platform/native.ts';
 import { call, follow, me, mode, now, useData } from '../../platform/session.ts';
@@ -255,7 +256,11 @@ function Earned({ ride: r }: { ride: RideView }) {
           icon="gift"
           tone="orange"
           title={`${points}\u00a0points ajoutés à votre portefeuille`}
-          text={lines.map((h) => `${POINT[h.kind as keyof typeof POINT] ?? h.kind} ${h.points}`).join(', ')}
+          text={sentence(
+            lines
+              .map((h) => gains(h.lines) || `${POINT[h.kind as keyof typeof POINT] ?? h.kind} ${h.points}`.toLowerCase())
+              .join(', '),
+          )}
           href="#/avantages"
         />
       )}

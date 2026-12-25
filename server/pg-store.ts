@@ -41,6 +41,16 @@ const check = (table: TableName, columns: string[]) => {
   for (const c of columns) if (!(c in TABLES[table])) throw new Error(`colonne inconnue : ${table}.${c}`);
 };
 
+function filter(table: TableName, where: object, params: unknown[]): string {
+  const wanted = Object.entries(where).filter(([, v]) => v !== undefined);
+  check(
+    table,
+    wanted.map(([c]) => c),
+  );
+  const parts = wanted.map(([c, v]) => condition(table, c, v, params)).filter(Boolean);
+  return parts.length ? ` WHERE ${parts.join(' AND ')}` : '';
+}
+
 function access(client: pg.PoolClient): Tx {
   const run = async (table: TableName, text: string, values: unknown[]) => {
     try {
@@ -59,16 +69,20 @@ function access(client: pg.PoolClient): Tx {
     },
     async find<T extends TableName>(table: T, where: Where<T> = {}, options: FindOptions<T, any> = {}) {
       const params: unknown[] = [];
-      const wanted = Object.entries(where).filter(([, v]) => v !== undefined);
       const only = options.only as string[] | undefined;
-      check(table, [...wanted.map(([c]) => c), ...(options.order ?? []).map(([c]) => c), ...(only ?? [])]);
-      const filter = wanted.map(([c, v]) => condition(table, c, v, params)).filter(Boolean);
+      check(table, [...(options.order ?? []).map(([c]) => c), ...(only ?? [])]);
       const order = [
         ...(options.order ?? []).map(([c, way]) => `${q(c)}${kindOf(table, c) === 'text' ? ' COLLATE "C"' : ''} ${way}`),
         'id COLLATE "C" asc',
       ];
-      const text = `SELECT ${only ? select(only) : LIST[table]} FROM ${q(table)}${filter.length ? ` WHERE ${filter.join(' AND ')}` : ''} ORDER BY ${order.join(', ')}${options.limit ? ` LIMIT ${Number(options.limit)}` : ''}`;
+      const text = `SELECT ${only ? select(only) : LIST[table]} FROM ${q(table)}${filter(table, where, params)} ORDER BY ${order.join(', ')}${options.limit ? ` LIMIT ${Number(options.limit)}` : ''}`;
       return (await run(table, text, params)).rows as any;
+    },
+    async sum(table, column, where = {}) {
+      const params: unknown[] = [];
+      check(table, [column as string]);
+      const text = `SELECT coalesce(sum(${q(column as string)}), 0)::float8 AS total FROM ${q(table)}${filter(table, where, params)}`;
+      return (await run(table, text, params)).rows[0].total;
     },
     async insert(table, row) {
       const columns = Object.keys(row);

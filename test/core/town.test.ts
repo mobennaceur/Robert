@@ -159,12 +159,8 @@ test('un trajet électrique donne un bilan carbone, des points et un partage', a
   assert.equal(book.direct, 0);
   assert.ok(book.avoided > 0 && book.basis === 'homologated');
   const wallet = await s.town.run(s.id, 'points.wallet', { side: 'client' });
-  const lines = wallet.history.filter((h) => h.rideId === end.id && h.kind !== 'mission');
-  assert.deepEqual(
-    lines.map((h) => h.points).sort(),
-    end.points.map((p) => p.points).sort(),
-    'chaque ligne annoncée est au portefeuille',
-  );
+  const line = wallet.history.find((h) => h.rideId === end.id && h.kind === 'ride');
+  assert.deepEqual(line?.lines, end.points, 'chaque ligne annoncée est au portefeuille');
   assert.ok(wallet.points > before);
 });
 
@@ -333,9 +329,10 @@ test('les données d’une version antérieure deviennent des points, une par un
       id: 'k',
       accountId: 'c',
       side: 'client',
-      kind: 'distance',
+      kind: 'ride',
       points: 42,
       rideId: null,
+      lines: null,
       at: '2026-10-01',
       expiresAt: '2027-10-01',
     },

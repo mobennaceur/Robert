@@ -10,10 +10,10 @@ import { sharing } from '../state/near.ts';
 import { recents, split } from '../state/where.ts';
 import { Act, Dock, Face } from '../ui/dock.tsx';
 import { Figures } from '../ui/figures.tsx';
-import { carbon, POINT } from '../ui/names.ts';
+import { carbon, gains } from '../ui/names.ts';
 import { secondsTo, useNow } from '../ui/parts.tsx';
 import { Meter } from '../ui/plots.tsx';
-import { car, clock, euros, initial, kilometers, minutes, plural } from '../ui/words.ts';
+import { car, clock, euros, initial, kilometers, minutes, plural, sentence } from '../ui/words.ts';
 import { cleanSeen, selected, waysSeen } from './picture.ts';
 import { Story } from './story.tsx';
 import { CheckDock, Watching } from './watching.tsx';
@@ -431,8 +431,7 @@ function Done({ end }: { end: NonNullable<ClientView['last']> }) {
       )}
       {points > 0 && (
         <p>
-          <b class="vif">+{points} points.</b>{' '}
-          <span class="doux">{end.points.map((p) => `${POINT[p.reason]} ${p.points}`).join(', ')}.</span>
+          <b class="vif">+{points} points.</b> <span class="doux">{sentence(gains(end.points))}.</span>
         </p>
       )}
       <Act tone={c?.direct === 0 ? 'vert' : 'chaud'} onClick={() => (closed.value = end.id)}>

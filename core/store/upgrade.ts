@@ -6,9 +6,10 @@ import { TABLES, type TableName } from './schema.ts';
  */
 export function modern(table: string, row: any): { table: TableName; row: any } | null {
   if (table === 'kilometer') {
-    const kind = row.kind === 'ride' ? 'distance' : row.kind === 'voucher' ? 'reward' : row.kind;
+    const kind = row.kind === 'voucher' ? 'reward' : row.kind;
     const { id, rideId, at, expiresAt } = row;
-    return { table: 'point', row: { id, accountId: row.clientId, side: 'client', kind, points: row.km, rideId, at, expiresAt } };
+    const point = { id, accountId: row.clientId, side: 'client', kind, points: row.km, rideId, lines: null, at, expiresAt };
+    return { table: 'point', row: point };
   }
   if (table === 'voucher' && row.accountId === undefined)
     return { table, row: { ...row, accountId: row.clientId, points: 0, code: null } };

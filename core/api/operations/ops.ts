@@ -10,7 +10,7 @@ import { confirm, propose, release, tick, withdraw } from '../flow.ts';
 import { audit, BRIEF, brief, fitFor, groupBy, inTurn, must, notify, rideView } from '../lib.ts';
 import { type Ctx, op } from '../op.ts';
 import { s } from '../schema.ts';
-import { FLAGS, flags, fundTotals } from './advantages.ts';
+import { circulating, FLAGS, flags, fundTotals } from './advantages.ts';
 
 const id = () => s.text({ max: 40 });
 
@@ -133,6 +133,7 @@ export const opsOps = {
         partners: await ctx.tx.find('partner', {}, { order: [['name', 'asc']] }),
         tickets: await ctx.tx.find('ticket', { status: 'open' }, { order: [['at', 'asc']] }),
         fund: await fundTotals(ctx),
+        points: await circulating(ctx),
         flags: await flags(ctx),
       };
     },

@@ -1,7 +1,9 @@
 import { distanceM } from '../../domain/geo.ts';
 import { PARAMS } from '../../domain/params.ts';
-import { local } from '../../domain/time.ts';
+import { DAY, iso, local, ms } from '../../domain/time.ts';
 import { digits } from '../../ports.ts';
+import { outstanding } from '../../rewards/cost.ts';
+import type { Side } from '../../rewards/rules.ts';
 import type { Row } from '../../store/schema.ts';
 import { fail } from '../errors.ts';
 import { must, myClient } from '../lib.ts';
@@ -18,15 +20,28 @@ export async function flags(ctx: Ctx): Promise<Record<Flag, boolean>> {
 }
 
 export const fundTotals = async (ctx: Ctx) => {
-  const lines = await ctx.tx.find('fund', {});
-  const active = await ctx.tx.find('voucher', { status: 'active', expiresAt: { gt: ctx.now } });
-  return {
-    total: lines.reduce((t, l) => t + l.amount, 0),
-    fed: lines.filter((l) => l.amount > 0).reduce((t, l) => t + l.amount, 0),
-    spent: -lines.filter((l) => l.amount < 0).reduce((t, l) => t + l.amount, 0),
-    promised: active.reduce((t, v) => t + v.cap, 0),
-  };
+  const fed = await ctx.tx.sum('fund', 'amount', { amount: { gt: 0 } });
+  const spent = 0 - (await ctx.tx.sum('fund', 'amount', { amount: { lt: 0 } }));
+  const promised = await ctx.tx.sum('voucher', 'cap', { status: 'active', expiresAt: { gt: ctx.now } });
+  return { total: fed - spent, fed, spent, promised };
 };
+
+/**
+ * Points encore utilisables et ce qu'ils coûteraient, pour régler la part versée à la cagnotte ou le catalogue.
+ * Un échange consomme d'abord les points les plus vieux, dont une partie a pu expirer depuis : ceux-là ne se retranchent pas.
+ * Le résultat est un plafond, exact tant qu'aucun point n'a expiré.
+ */
+export async function circulating(ctx: Ctx) {
+  const yearAgo = iso(ms(ctx.now) - 365 * DAY);
+  const of = async (side: Side) => {
+    const usable = await ctx.tx.sum('point', 'points', { side, points: { gt: 0 }, expiresAt: { gt: ctx.now } });
+    const expired = await ctx.tx.sum('point', 'points', { side, points: { gt: 0 }, expiresAt: { gt: yearAgo, lte: ctx.now } });
+    const spent = 0 - (await ctx.tx.sum('point', 'points', { side, points: { lt: 0 }, at: { gt: yearAgo } }));
+    return usable - Math.max(0, spent - expired);
+  };
+  const points = { client: await of('client'), driver: await of('driver') };
+  return { ...points, ...outstanding(points) };
+}
 
 const offerView = (p: Row<'partner'>, away: number, offer?: Row<'offer'>) => ({
   id: p.id,

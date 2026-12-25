@@ -1,44 +1,27 @@
 import { PARAMS } from '../domain/params.ts';
 import { type Origin, split } from '../domain/pricing.ts';
-import { type Care, earn, REWARDS, type RideFacts, type Side, total } from './rules.ts';
+import { type Care, earn, REWARDS, type Side, total } from './rules.ts';
 
 /**
  * Ce que coûtent les points, et qui les paie. La cagnotte reçoit une part fixe du revenu net de la plateforme à chaque course ;
  * un avantage n'est remis que si elle le couvre déjà. Le programme ne peut donc pas creuser de perte : au pire, un avantage attend.
  */
-export const fundIn = (price: number) =>
-  split({ price, origin: 'robert', capUsed: 0, introducerActive: false, company: false }).fund;
 
 /** Coût maximal d'un point pour la cagnotte, en centimes : l'avantage le plus cher du catalogue, rapporté à son prix en points. */
 export const centsPerPoint = (side: Side) =>
   Math.max(...REWARDS.filter((r) => r.side === side && r.paidBy === 'fund').map((r) => r.cap / r.points));
-/** Coût moyen attendu : tous les points ne servent pas, et un avantage n'est pas toujours utilisé jusqu'à son plafond. */
-export const EXPECTED = { used: 0.65, filled: 0.7 } as const;
 
-export type Balance = { in: number; worst: number; expected: number; points: { client: number; driver: number } };
-/** Équilibre d'une course type : ce qui entre dans la cagnotte, ce que ses points peuvent coûter au plus, et en moyenne. */
-export function balanceOf(price: number, facts: RideFacts): Balance {
-  const client = total(earn('client', facts));
-  const driver = total(earn('driver', facts));
-  const worst = client * centsPerPoint('client') + driver * centsPerPoint('driver');
-  return {
-    in: fundIn(price),
-    worst: Math.round(worst),
-    expected: Math.round(worst * EXPECTED.used * EXPECTED.filled),
-    points: { client, driver },
-  };
-}
 /**
- * Équilibre du programme entier, sur la clientèle attendue d'un chauffeur. Une course avec son propre client ne verse presque rien,
- * et donne pourtant les mêmes points : juger le programme sur les seules courses apportées par la plateforme le ferait paraître rentable.
- * Les parts et les usages sont des hypothèses. Le pilotage les remplace par les valeurs constatées.
+ * Équilibre du programme entier, sur un mois d'un chauffeur et de ses clients. Deux raisons de ne pas juger course par course :
+ * une course avec son propre client ne verse presque rien et donne pourtant les mêmes points ; et la commission s'arrête au plafond
+ * du mois, quand les points continuent. Les parts et les usages sont des hypothèses, que le pilotage remplace par ce qu'il constate.
  */
 export const MIX = {
   origin: { own: 0.35, peer: 0.1, robert: 0.55 },
   /** Points de missions et de défi, rapportés à une course : un client en fait peu par mois, un chauffeur beaucoup. */
   missions: { client: 11, driver: 3 },
-  /** Points échangés au dernier niveau de fidélité, où un avantage demande un quart de points en moins. */
-  cyan: 0.3,
+  /** Part des points échangés à chaque niveau de fidélité, du premier au dernier : un niveau réduit le prix des avantages. */
+  levels: { client: [0.35, 0.35, 0.3], driver: [0.2, 0.3, 0.5] },
   /** Part des points échangés, multipliée par la part du plafond réellement consommée. */
   use: { low: 0.27, central: 0.455, high: 0.72 },
   rides: [
@@ -49,34 +32,53 @@ export const MIX = {
     { share: 0.1, price: 5_800, km: 32, direct: 0, total: 9, shared: false, drive: 'advanced' },
   ],
 } as const;
+type Use = keyof typeof MIX.use;
+/** Coût d'un point selon les niveaux de fidélité de ceux qui l'échangent, en centimes. */
+export const costOfPoint = (side: Side) =>
+  centsPerPoint(side) * PARAMS.loyalty.levels[side].reduce((t, l, i) => t + MIX.levels[side][i] / (1 - l.off), 0);
+
 export type Programme = {
+  /** Revenu de la plateforme hors taxe et part versée à la cagnotte, sur le mois, en centimes. */
+  revenue: number;
   fund: number;
-  points: { client: number; driver: number };
-  cost: Record<'low' | 'central' | 'high', number>;
+  points: Record<Side, number>;
+  cost: Record<Use, number>;
 };
-/** Pour une course moyenne : ce qui entre dans la cagnotte, les points distribués et ce qu'ils coûteront, en centimes. */
-export function programme(mix: typeof MIX = MIX): Programme {
+/** Un mois à `rides` courses : ce qui entre dans la cagnotte, les points distribués et ce qu'ils coûteront. */
+export function programme(rides: number): Programme {
   const care: Care = { onTime: true, ready: true, answered: { client: false, driver: false }, home: true };
-  const points = { client: mix.missions.client as number, driver: mix.missions.driver as number };
-  let fund = 0;
-  for (const r of mix.rides) {
-    const facts: RideFacts = {
-      paidM: r.km * 1000,
-      directPerKm: r.direct,
-      totalPerKm: r.total,
-      shared: r.shared,
-      drive: r.drive,
-      care,
-    };
-    points.client += r.share * total(earn('client', facts));
-    points.driver += r.share * total(earn('driver', facts));
-    for (const [origin, part] of Object.entries(mix.origin) as [Origin, number][])
-      fund +=
-        r.share * part * split({ price: r.price, origin, capUsed: 0, introducerActive: origin === 'peer', company: false }).fund;
+  const mean = { client: MIX.missions.client as number, driver: MIX.missions.driver as number, fees: 0, commission: 0 };
+  for (const r of MIX.rides) {
+    const facts = { paidM: r.km * 1000, directPerKm: r.direct, totalPerKm: r.total, shared: r.shared, drive: r.drive, care };
+    mean.client += r.share * total(earn('client', facts));
+    mean.driver += r.share * total(earn('driver', facts));
+    for (const [origin, part] of Object.entries(MIX.origin) as [Origin, number][]) {
+      const s = split({ price: r.price, origin, capUsed: 0, introducerActive: origin === 'peer', company: false });
+      mean.fees += r.share * part * (s.technicalFee / (1 + PARAMS.fees.vat) - s.introducer);
+      mean.commission += r.share * part * s.commission;
+    }
   }
-  const discount = 1 + mix.cyan * (1 / (1 - PARAMS.loyalty.cyanDiscount) - 1);
-  const worst = (points.client * centsPerPoint('client') + points.driver * centsPerPoint('driver')) * discount;
-  return { fund, points, cost: { low: worst * mix.use.low, central: worst * mix.use.central, high: worst * mix.use.high } };
+  const commission = Math.min(PARAMS.fees.monthlyCap, rides * mean.commission);
+  const revenue = rides * mean.fees + commission / (1 + PARAMS.fees.vat);
+  const points = { client: rides * mean.client, driver: rides * mean.driver };
+  // Un chauffeur ne récupère une part de prélèvement qu'une fois par semaine : au-delà, ses points attendent.
+  const most = REWARDS.filter((r) => r.side === 'driver' && r.paidBy === 'fund').reduce(
+    (t, r) => t + (r.everyDays ? (r.cap * 365) / 12 / r.everyDays : Number.POSITIVE_INFINITY),
+    0,
+  );
+  const cost = (use: Use) =>
+    points.client * costOfPoint('client') * MIX.use[use] + Math.min(most, points.driver * costOfPoint('driver') * MIX.use[use]);
+  return {
+    revenue,
+    fund: revenue * PARAMS.loyalty.fundShare,
+    points,
+    cost: { low: cost('low'), central: cost('central'), high: cost('high') },
+  };
+}
+/** Ce que coûteraient les points en circulation : tous échangés, puis à l'usage attendu. */
+export function outstanding(points: Record<Side, number>): { worst: number; expected: number } {
+  const worst = points.client * costOfPoint('client') + points.driver * costOfPoint('driver');
+  return { worst: Math.round(worst), expected: Math.round(worst * MIX.use.central) };
 }
 /** Un avantage n'est remis que si la cagnotte couvre son plafond, en plus de tout ce qui est déjà promis. */
 export const covers = (fund: number, promised: number, cap: number) => fund - promised >= cap;

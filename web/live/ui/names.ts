@@ -1,7 +1,7 @@
 import type { DriveKind } from '../../../core/drive/events.ts';
 import type { DriveClass, PartId } from '../../../core/drive/score.ts';
 import type { GreenLevel } from '../../../core/green/levels.ts';
-import type { Reason as PointReason } from '../../../core/rewards/rules.ts';
+import type { Reason as Gain, Move } from '../../../core/rewards/rules.ts';
 import type { Anomaly, Reason } from '../../../core/safe/watch.ts';
 
 /** Mots des piliers, au même endroit pour la carte et pour les tableaux de bord. */
@@ -50,20 +50,26 @@ export const WHY: Record<Reason, string> = {
   signal: 'Plus de réseau',
   other: 'Autre chose',
 };
-export const POINT: Record<PointReason, string> = {
-  distance: 'Kilomètres parcourus',
-  zero: 'Sans échappement',
-  low: 'Faibles émissions',
-  shared: 'Retour partagé',
-  smooth: 'Conduite prouvée',
+export const POINT: Record<Move, string> = {
+  ride: 'Course',
   mission: 'Mission réussie',
   challenge: 'Défi collectif',
-  progress: 'Progrès',
-  service: 'Qualité de service',
-  safety: 'Sécurité',
   reward: 'Avantage échangé',
   opening: 'Solde repris',
 };
+/** Raisons des points d'une course, dans l'ordre où elles se lisent : la route d'abord, puis la façon de la faire. */
+const GAIN: [Gain, string][] = [
+  ['distance', 'distance'],
+  ['zero', 'sans échappement'],
+  ['low', 'faibles émissions'],
+  ['shared', 'retour partagé'],
+  ['smooth', 'conduite'],
+  ['service', 'ponctualité'],
+  ['safety', 'sécurité'],
+];
+/** « distance 5, sans échappement 5, ponctualité 1 » : le détail des points d'une course. */
+export const gains = (list: { reason: string; points: number }[]) =>
+  GAIN.flatMap(([id, label]) => list.filter((l) => l.reason === id).map((l) => `${label} ${l.points}`)).join(', ');
 const nb = '\u00a0';
 /** Émissions : en grammes sous un kilo, en kilos au-delà. */
 export const carbon = (g: number) =>

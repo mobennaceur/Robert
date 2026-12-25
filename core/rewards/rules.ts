@@ -7,19 +7,10 @@ import type { GreenLevel } from '../green/levels.ts';
  * Il donne droit à un avantage, que la cagnotte commune a déjà financé quand il est remis.
  */
 export type Side = 'client' | 'driver';
-export type Reason =
-  | 'distance'
-  | 'zero'
-  | 'low'
-  | 'shared'
-  | 'smooth'
-  | 'mission'
-  | 'challenge'
-  | 'progress'
-  | 'service'
-  | 'safety'
-  | 'reward'
-  | 'opening';
+/** Raisons des points d'une course. */
+export type Reason = 'distance' | 'zero' | 'low' | 'shared' | 'smooth' | 'service' | 'safety';
+/** Écritures du portefeuille. Une course tient sur une ligne, avec le détail de ses raisons. */
+export type Move = 'ride' | 'mission' | 'challenge' | 'reward' | 'opening';
 
 /** Points par kilomètre avec client, puis bonus. Au plus 60 points par course et par personne. */
 export const EARN = {
@@ -137,6 +128,8 @@ export type Reward = {
   cap: number;
   paidBy: 'fund' | 'partner';
   months: number;
+  /** Délai entre deux échanges, en jours. */
+  everyDays?: number;
   label: string;
   what: string;
   /** Niveau exigé. La conduite et l'écologie ouvrent des avantages, jamais l'accès aux courses. */
@@ -182,8 +175,9 @@ export const REWARDS: Reward[] = [
     cap: 400,
     paidBy: 'fund',
     months: 3,
+    everyDays: 7,
     label: '4 € de prélèvement rendus',
-    what: 'Ajoutés à vos revenus dès l’échange.',
+    what: 'Ajoutés à vos revenus dès l’échange, une fois par semaine.',
   },
   {
     id: 'charge',

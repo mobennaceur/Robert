@@ -20,6 +20,8 @@ export const lasting = (seconds: number) => {
   return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`;
 };
 export const kilometers = (m: number) => `${(m / 1000).toFixed(m < 9950 ? 1 : 0).replace('.', ',')}\u00a0km`;
+/** Majuscule en tête de phrase, le reste inchangé. */
+export const sentence = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 export const initial = (name: string) => (name.trim()[0] ?? '?').toUpperCase();
 /** « de Nadia », « d'Inès » : l'élision suit la première lettre. */
 export const of = (name: string) => (/^[aeiouyhâàéèêëîïôûü]/i.test(name) ? `d’${name}` : `de ${name}`);

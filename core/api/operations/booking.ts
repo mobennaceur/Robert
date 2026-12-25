@@ -20,7 +20,7 @@ import {
   rideView,
 } from '../lib.ts';
 import { type Ctx, op } from '../op.ts';
-import { yearPoints } from '../points.ts';
+import { loyaltyOf } from '../points.ts';
 import { s } from '../schema.ts';
 import { phoneField } from './account.ts';
 
@@ -252,7 +252,7 @@ export const bookingOps = {
         fail('forbidden', { message: 'Votre compte entreprise est en cours de validation.' });
       const quote = await ctx.tx.get('quote', i.quoteId);
       if (!quote) fail('quote_expired');
-      checkDate(ctx.now, quote!.pickupAt, (await yearPoints(ctx, client.id)) >= PARAMS.loyalty.levels[1].from);
+      checkDate(ctx.now, quote!.pickupAt, (await loyaltyOf(ctx, client.id, 'client')) >= PARAMS.loyalty.levels.client[1].from);
       const own = client.company ?? `${ctx.me.firstName} ${ctx.me.lastName}`;
       const ride = await book(ctx, client, {
         quoteId: i.quoteId,

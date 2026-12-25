@@ -12,7 +12,7 @@ import { canAdvance, cancelFee, STATUSES, waitedMin } from '../../core/domain/ri
 import { defaultWeekly, fits } from '../../core/domain/schedule.ts';
 import { addDays, addMonths, fromLocal, isNight, local } from '../../core/domain/time.ts';
 import { covers } from '../../core/rewards/cost.ts';
-import { balance, clientMissions, driverMissions, level, priceIn } from '../../core/rewards/ledger.ts';
+import { balance, clientMissions, driverMissions, level, loyalty, priceIn } from '../../core/rewards/ledger.ts';
 
 const tariff = { ...PARAMS.defaultTariff };
 const noon = fromLocal('2027-04-06', 12 * 60);
@@ -221,9 +221,9 @@ describe('fidélité', () => {
     assert.ok(!covers(1_000, 501, 500));
   });
   test('niveaux et missions', () => {
-    assert.deepEqual(level(299), { id: 'orange', next: { id: 'magenta', missing: 1 } });
-    assert.deepEqual(level(1_200), { id: 'cyan', next: null });
-    assert.deepEqual([priceIn(400, 1_199), priceIn(400, 1_200)], [400, 300]);
+    assert.deepEqual(level('client', 299), { id: 'orange', done: 299, next: { id: 'magenta', missing: 1 } });
+    assert.deepEqual(level('client', 1_200), { id: 'cyan', done: 1_200, next: null });
+    assert.deepEqual([priceIn(400, 'client', 1_199), priceIn(400, 'client', 1_200)], [400, 300]);
     const ride = (day: string, hour: number, booked: string) => ({
       pickupAt: fromLocal(day, hour * 60),
       bookedAt: fromLocal(booked, 600),
@@ -237,6 +237,23 @@ describe('fidélité', () => {
       ride('2027-03-07', 11, '2027-03-01'),
     ];
     assert.deepEqual(clientMissions(rides, '2027-04'), { electric: 2, lowCarbon: 15, shared: 1, early: 1, offpeak: 1 });
+  });
+  test('un client monte avec ses points, un chauffeur avec ses mois d’activité et non avec le volume', () => {
+    const rides = (month: string, n: number) =>
+      Array.from({ length: n }, (_, i) => ({
+        kind: 'ride',
+        points: 20,
+        at: fromLocal(`${month}-${String(1 + (i % 28)).padStart(2, '0')}`, 600),
+      }));
+    const now = fromLocal('2027-04-30', 600);
+    const busy = rides('2027-04', 300);
+    assert.equal(loyalty('client', busy, now), 6_000);
+    assert.equal(loyalty('driver', busy, now), 1, 'trois cents courses en un mois font un mois');
+    const steady = ['2027-02', '2027-03', '2027-04'].flatMap((m) => rides(m, 8));
+    assert.equal(loyalty('driver', steady, now), 3);
+    assert.deepEqual(level('driver', 3), { id: 'magenta', done: 3, next: { id: 'cyan', missing: 6 } });
+    assert.equal(loyalty('driver', rides('2027-04', 7), now), 0, 'sept courses ne font pas un mois d’activité');
+    assert.equal(loyalty('driver', rides('2026-03', 20), now), 0, 'un mois de plus d’un an ne compte plus');
   });
   test('un long service ne compte que s’il porte une vraie pause toutes les deux heures', () => {
     const shifts = [

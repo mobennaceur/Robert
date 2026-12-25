@@ -7,9 +7,9 @@ import { useDesk } from '../state/desk.ts';
 import { split } from '../state/where.ts';
 import { Act, Dock } from '../ui/dock.tsx';
 import { Figures } from '../ui/figures.tsx';
-import { carbon } from '../ui/names.ts';
+import { carbon, gains } from '../ui/names.ts';
 import { Head, Slide, secondsTo, useNow } from '../ui/parts.tsx';
-import { clock, initial, kilometers, lasting, minutes, plural, round } from '../ui/words.ts';
+import { clock, initial, kilometers, lasting, minutes, plural, round, sentence } from '../ui/words.ts';
 import { Advice, Fatigue } from './advice.tsx';
 import { closed, Reach, ShareLine, Stale } from './client.tsx';
 import { demand, openRequest } from './picture.ts';
@@ -394,6 +394,9 @@ function Done({ d }: { d: DriverView }) {
       </div>
       <p>
         <b class="vif">+{end.points.reduce((t, p) => t + p.points, 0)} points.</b>{' '}
+        <span class="doux">{sentence(gains(end.points))}.</span>
+      </p>
+      <p>
         {end.carbon && (
           <>
             {carbon(end.carbon.total)} de CO2e estimés, contre {carbon(end.carbon.reference)} en voiture à essence.{' '}

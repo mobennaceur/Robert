@@ -93,6 +93,11 @@ export class MemoryStore implements Store {
         const { only } = options;
         return structuredClone(only ? found.map((r) => Object.fromEntries(only.map((c: any) => [c, r[c]]))) : found) as any;
       },
+      sum: async (t, column, where = {}) => {
+        let total = 0;
+        for (const r of all(t)) if (matches(r, where)) total += (r as any)[column] ?? 0;
+        return total;
+      },
       insert: async (t, row) => {
         if (read(t, row.id)) throw new Duplicate(t);
         write(t, structuredClone(row));

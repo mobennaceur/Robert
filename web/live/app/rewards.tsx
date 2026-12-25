@@ -5,37 +5,26 @@ import { role, say, show } from '../state/app.ts';
 import { act, useDesk } from '../state/desk.ts';
 import { Act, Dock } from '../ui/dock.tsx';
 import { Figures } from '../ui/figures.tsx';
-import { CLASS, comma, LEVEL, POINT, percent } from '../ui/names.ts';
+import { CLASS, comma, gains, LEVEL, POINT, percent } from '../ui/names.ts';
 import { Head } from '../ui/parts.tsx';
 import { Meter, Part, Row } from '../ui/plots.tsx';
 import { dayMonth, euros, plural } from '../ui/words.ts';
 
 type Wallet = Output<'points.wallet'>;
 const TIER = { orange: 'Orange', magenta: 'Magenta', cyan: 'Cyan' } as const;
+/** Un client monte avec ses points. Un chauffeur monte avec ses mois passés ici, jamais avec le nombre d'heures. */
 const PERK = {
-  orange: 'Vous gagnez des points à chaque trajet.',
-  magenta: 'Vous réservez jusqu’à 60 jours à l’avance.',
-  cyan: 'Vos avantages coûtent un quart de points en moins.',
+  client: {
+    orange: 'Vous gagnez des points à chaque trajet.',
+    magenta: 'Vous réservez jusqu’à 60 jours à l’avance.',
+    cyan: 'Vos avantages coûtent un quart de points en moins.',
+  },
+  driver: {
+    orange: 'Votre niveau suit vos mois d’activité, jamais le nombre d’heures.',
+    magenta: 'Vos avantages coûtent un dixième de points en moins.',
+    cyan: 'Vos avantages coûtent un quart de points en moins.',
+  },
 } as const;
-/** Un mouvement par course, avec le détail de ses points : cinq lignes éparses n'expliquent rien. */
-function moves(list: Wallet['history']) {
-  const out: { id: string; what: string; at: string; points: number; why: string[] }[] = [];
-  const rides = new Map<string, (typeof out)[number]>();
-  for (const h of list) {
-    const what = POINT[h.kind as keyof typeof POINT] ?? h.kind;
-    const ride = h.rideId && h.kind !== 'mission' ? h.rideId : null;
-    let line = ride ? rides.get(ride) : undefined;
-    if (!line) {
-      line = { id: h.id, what: ride ? 'Course' : what, at: h.at, points: 0, why: [] };
-      out.push(line);
-      if (ride) rides.set(ride, line);
-    }
-    line.points += h.points;
-    if (ride) line.why.push(`${what.toLowerCase()} ${h.points}`);
-  }
-  return out;
-}
-
 function Offer({ r, w }: { r: Wallet['rewards'][number]; w: Wallet }) {
   const missing = r.points - w.points;
   const why = {
@@ -44,6 +33,7 @@ function Offer({ r, w }: { r: Wallet['rewards'][number]; w: Wallet }) {
     level: `À partir du niveau ${r.green ? LEVEL[r.green] : r.drive ? CLASS[r.drive] : ''}`,
     partner: 'Aucun partenaire signé pour l’instant',
     fund: 'La cagnotte se remplit : disponible bientôt',
+    later: `De nouveau possible le ${r.from ? dayMonth(r.from) : ''}`,
   }[r.state];
   return (
     <li>
@@ -95,7 +85,7 @@ export function RewardsSheet() {
   const next = w.level.next;
   const live = w.vouchers.filter((v) => v.status === 'active');
   return (
-    <Dock tone={tone} lit={next ? w.overYear / (w.overYear + next.missing) : 1} label="Rewards" tall>
+    <Dock tone={tone} lit={next ? w.level.done / (w.level.done + next.missing) : 1} label="Rewards" tall>
       <Head title="Rewards" onClose={() => show(null)} />
       <div class="mesure">
         <Figures value={String(w.points)} height={66} tone={tone} label={`${w.points} points`} />
@@ -106,8 +96,11 @@ export function RewardsSheet() {
         </span>
       </div>
       <p>
-        {PERK[w.level.id]}
-        {next ? ` Encore ${plural(next.missing, 'point gagné', 'points gagnés')} pour le niveau ${TIER[next.id]}.` : ''}
+        {PERK[side][w.level.id]}
+        {next &&
+          (side === 'client'
+            ? ` Encore ${plural(next.missing, 'point gagné', 'points gagnés')} pour le niveau ${TIER[next.id]}.`
+            : ` Encore ${next.missing} mois à ${PARAMS.loyalty.activeRides} courses ou plus pour le niveau ${TIER[next.id]}.`)}
       </p>
       {live.length > 0 && (
         <Part title="Vos avantages en attente">
@@ -148,16 +141,14 @@ export function RewardsSheet() {
       </Part>
       <Part title="Derniers mouvements">
         <div class="rangs">
-          {moves(w.history)
-            .slice(0, 8)
-            .map((m) => (
-              <Row
-                key={m.id}
-                what={`${m.what}, ${dayMonth(m.at)}`}
-                note={m.why.length ? m.why.join(', ') : undefined}
-                value={m.points > 0 ? `+${m.points}` : `−${-m.points}`}
-              />
-            ))}
+          {w.history.slice(0, 8).map((h) => (
+            <Row
+              key={h.id}
+              what={`${POINT[h.kind as keyof typeof POINT] ?? h.kind}, ${dayMonth(h.at)}`}
+              note={gains(h.lines) || undefined}
+              value={h.points > 0 ? `+${h.points}` : `−${-h.points}`}
+            />
+          ))}
         </div>
       </Part>
       <button type="button" class="calme" onClick={() => show({ name: 'method', of: 'rewards' })}>

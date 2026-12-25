@@ -179,6 +179,23 @@ export function Pilotage() {
               <span>Disponible, hors bons promis</span>
               <span class="chiffres">{euros(d.fund.total - d.fund.promised)}</span>
             </div>
+            <div class="rang entre" style={{ minHeight: 40 }}>
+              <span class="doux">Points en circulation, clients et chauffeurs</span>
+              <span class="chiffres">
+                {d.points.client.toLocaleString('fr-FR')} et {d.points.driver.toLocaleString('fr-FR')}
+              </span>
+            </div>
+            <div class="rang entre" style={{ minHeight: 40 }}>
+              <span class="doux">Leur coût à l’usage attendu, puis tous échangés</span>
+              <span class="chiffres">
+                {euros(d.points.expected)} et {euros(d.points.worst)}
+              </span>
+            </div>
+            {d.fund.total - d.fund.promised < d.points.expected && (
+              <p class="petit doux">
+                La cagnotte ne couvre pas encore l’usage attendu : des avantages attendront. Rien n’est promis au-delà.
+              </p>
+            )}
           </Group>
           <Flags flags={d.flags} />
           <Exports />

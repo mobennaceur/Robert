@@ -2,6 +2,7 @@ import { NAME } from '../../design/brand.tsx';
 import { Gauge } from '../../design/ribbon.tsx';
 import { Button, confirm, Loading, Notice, toast } from '../../design/ui.tsx';
 import { euros, plainDate } from '../../format.ts';
+import { POINT } from '../../live/ui/names.ts';
 import { call, me, useData } from '../../platform/session.ts';
 import { Screen } from '../common/screen.tsx';
 
@@ -10,15 +11,6 @@ const LEVEL = {
   magenta: { name: 'Magenta', gives: 'qui ouvre la réservation 60 jours à l’avance' },
   cyan: { name: 'Cyan', gives: 'qui réduit le prix des avantages de 25 %' },
 } as const;
-const GAIN: Record<string, string> = {
-  distance: 'Distance',
-  zero: 'Sans échappement',
-  low: 'Faibles émissions',
-  shared: 'Retour partagé',
-  mission: 'Mission',
-  challenge: 'Défi collectif',
-  reward: 'Avantage obtenu',
-};
 
 export function Advantages() {
   const { data: d } = useData('points.wallet', { side: 'client' });
@@ -71,9 +63,9 @@ export function Advantages() {
       </p>
       <div style={{ marginTop: 16 }}>
         <Gauge
-          value={d.overYear}
-          max={next ? next.missing + d.overYear : Math.max(1, d.overYear)}
-          label={next ? `${d.overYear}\u00a0points sur ${next.missing + d.overYear}` : 'Dernier niveau atteint'}
+          value={d.level.done}
+          max={next ? next.missing + d.level.done : Math.max(1, d.level.done)}
+          label={next ? `${d.level.done}\u00a0points sur ${next.missing + d.level.done}` : 'Dernier niveau atteint'}
         />
       </div>
       {d.nextExpiry && (
@@ -182,7 +174,7 @@ export function Advantages() {
             {d.history.slice(0, 12).map((h) => (
               <div key={h.id} class="rang entre" style={{ minHeight: 46 }}>
                 <span>
-                  {GAIN[h.kind] ?? h.kind} <span class="petit doux">le {plainDate(h.at)}</span>
+                  {POINT[h.kind as keyof typeof POINT] ?? h.kind} <span class="petit doux">le {plainDate(h.at)}</span>
                 </span>
                 <span class="chiffres">{h.points > 0 ? `+${h.points}` : h.points} points</span>
               </div>

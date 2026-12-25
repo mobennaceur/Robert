@@ -25,6 +25,7 @@ CREATE TABLE "point" (
   "kind" text NOT NULL,
   "points" integer NOT NULL,
   "ride_id" text REFERENCES "ride" (id),
+  "lines" jsonb,
   "at" timestamptz NOT NULL,
   "expires_at" timestamptz NOT NULL
 );
@@ -220,5 +221,5 @@ CREATE INDEX apart_driver_id_idx ON "apart" ("driver_id");
 CREATE INDEX interest_category_idx ON "interest" ("category");
 
 INSERT INTO "point" ("id", "account_id", "side", "kind", "points", "ride_id", "at", "expires_at")
-  SELECT "id", "client_id", 'client', CASE "kind" WHEN 'ride' THEN 'distance' WHEN 'voucher' THEN 'reward' ELSE "kind" END, "km", "ride_id", "at", "expires_at" FROM "kilometer";
+  SELECT "id", "client_id", 'client', CASE "kind" WHEN 'voucher' THEN 'reward' ELSE "kind" END, "km", "ride_id", "at", "expires_at" FROM "kilometer";
 DROP TABLE "kilometer";

@@ -1,10 +1,10 @@
 import { PARAMS } from '../domain/params.ts';
-import { local } from '../domain/time.ts';
+import { DAY, iso, local, ms } from '../domain/time.ts';
 import { REST } from '../life/rest.ts';
-import type { MissionId } from './rules.ts';
+import type { MissionId, Side } from './rules.ts';
 
 /** Livre de points : solde, niveau et missions. Aucune de ces règles ne touche à la base. */
-export type Level = (typeof PARAMS.loyalty.levels)[number]['id'];
+export type Level = (typeof PARAMS.loyalty.levels)[Side][number]['id'];
 export type Entry = { id: string; points: number; expiresAt: string; at: string };
 
 /** Solde utilisable : les échanges consomment d'abord les points qui expirent le plus tôt. */
@@ -23,17 +23,24 @@ export function balance(entries: Entry[], now: string): number {
   return gains.reduce((sum, g, i) => sum + (g.expiresAt > now ? left[i] : 0), 0);
 }
 
-/** Niveau de fidélité, selon les points gagnés sur douze mois. Dépenser ses points ne fait pas redescendre. */
-export function level(overYear: number): { id: Level; next: { id: Level; missing: number } | null } {
-  const { levels } = PARAMS.loyalty;
-  let i = 0;
-  while (i + 1 < levels.length && overYear >= levels[i + 1].from) i++;
-  const next = levels[i + 1];
-  return { id: levels[i].id, next: next ? { id: next.id, missing: next.from - overYear } : null };
+/** Ce qui fait monter en fidélité : les points gagnés sur douze mois pour un client, les mois d'activité pour un chauffeur. */
+export function loyalty(side: Side, entries: { kind: string; points: number; at: string }[], now: string): number {
+  const from = iso(ms(now) - 365 * DAY);
+  const year = entries.filter((e) => e.points > 0 && e.at >= from);
+  if (side === 'client') return year.reduce((t, e) => t + e.points, 0);
+  const rides = new Map<string, number>();
+  for (const e of year) if (e.kind === 'ride') rides.set(local(e.at).month, (rides.get(local(e.at).month) ?? 0) + 1);
+  return [...rides.values()].filter((n) => n >= PARAMS.loyalty.activeRides).length;
 }
-/** Prix d'un avantage pour une personne : le dernier niveau de fidélité le réduit d'un quart. */
-export const priceIn = (points: number, overYear: number) =>
-  Math.round(points * (level(overYear).id === 'cyan' ? 1 - PARAMS.loyalty.cyanDiscount : 1));
+const step = (side: Side, done: number) =>
+  PARAMS.loyalty.levels[side].findLast((l) => done >= l.from) ?? PARAMS.loyalty.levels[side][0];
+/** Niveau de fidélité. Dépenser ses points ne fait pas redescendre. */
+export function level(side: Side, done: number): { id: Level; done: number; next: { id: Level; missing: number } | null } {
+  const next = PARAMS.loyalty.levels[side].find((l) => done < l.from);
+  return { id: step(side, done).id, done, next: next ? { id: next.id, missing: next.from - done } : null };
+}
+/** Prix d'un avantage pour une personne, selon son niveau de fidélité. */
+export const priceIn = (points: number, side: Side, done: number) => Math.round(points * (1 - step(side, done).off));
 
 export type ClientRide = { pickupAt: string; bookedAt: string; electric: boolean; zeroM: number; shared: boolean };
 /** Avancement des missions du mois pour un client. */
