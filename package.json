@@ -32,7 +32,7 @@
     "@biomejs/biome": "^2.6.12",
     "@capacitor/core": "^9.2.1",
     "@capacitor/ios": "^9.2.1",
-    "@fontsource-variable/figtree": "^5.3.1",
+    "@fontsource-variable/figtree": "^6.0.0",
     "@fontsource-variable/red-hat-display": "^5.3.1",
     "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
